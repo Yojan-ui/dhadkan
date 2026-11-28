@@ -1,0 +1,165 @@
+// Dhadkan's built-in WhatsApp link.
+//
+// Links to your own WhatsApp as a "linked device" (like WhatsApp Web) and lets Dhadkan send through it:
+//   POST http://127.0.0.1:8650/send   {"to": "+91...", "text": "...", "media": [{"path", "mime", "caption"}]}
+//   GET  http://127.0.0.1:8650/status -> {"ready": true, "me": "91..."}
+// Messages go out from your number, instantly, already in the owner's language (Dhadkan writes them).
+// Replies (text) are forwarded to Dhadkan at DHADKAN_URL/webhooks/waweb, so "1" / "2" / "3" show on the website.
+// Sending to your own number works too (it lands in "Message yourself"; type the reply there), but your phone
+// won't ring for it, so for a demo send to a second phone.
+//
+// Run:  cd tools/wa-web && npm install && npm start   (scan the QR once; the login is kept in ./auth)
+//
+// Safety:
+//   * Listens on 127.0.0.1 only. WA_WEB_TOKEN (read from Dhadkan's .env) is required on every call when set.
+//   * At least WA_WEB_GAP_MS (default 3000 ms) between messages, and at most WA_WEB_CAP (default 30) per hour,
+//     to lower the risk of WhatsApp flagging the number. This is an unofficial link: WhatsApp can still ban it.
+//   * Forwards only new text messages to Dhadkan on this computer; nothing is stored or sent anywhere else.
+import http from "node:http";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from "@whiskeysockets/baileys";
+import pino from "pino";
+import qrcode from "qrcode-terminal";
+
+// Dhadkan's .env (two folders up) fills in anything not set in this terminal, e.g. WA_WEB_TOKEN
+const dotenv = fileURLToPath(new URL("../../.env", import.meta.url));
+if (fs.existsSync(dotenv)) {
+  for (const line of fs.readFileSync(dotenv, "utf-8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (m && !line.trim().startsWith("#") && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+  }
+}
+const PORT = Number(process.env.WA_WEB_PORT || 8650);
+const TOKEN = process.env.WA_WEB_TOKEN || "";
+const GAP_MS = Number(process.env.WA_WEB_GAP_MS || 3000);
+const CAP = Number(process.env.WA_WEB_CAP || 30);
+const DHADKAN_URL = (process.env.DHADKAN_URL || "http://127.0.0.1:8600").replace(/\/$/, "");
+const AUTH_DIR = fileURLToPath(new URL("./auth", import.meta.url));
+
+let sock = null;
+let ready = false;
+let lastSend = 0;
+const sentAt = []; // timestamps in the last hour
+const sentIds = new Set(); // our own messages, so a reply typed in "Message yourself" isn't mistaken for one
+const bare = (id) => String(id || "").split(":")[0].split("@")[0];
+
+async function forward(msg) {
+  const text = msg.message?.conversation || msg.message?.extendedTextMessage?.text;
+  if (!text) return;
+  const from = bare(msg.key.fromMe ? sock.user?.id : msg.key.remoteJid);
+  try {
+    const r = await fetch(`${DHADKAN_URL}/webhooks/waweb`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}) },
+      body: JSON.stringify({ from, text, id: msg.key.id }),
+    });
+    console.log(`reply from +${from.slice(0, 2)}...${from.slice(-3)} -> Dhadkan (${r.status})`);
+  } catch (e) {
+    console.log(`could not reach Dhadkan at ${DHADKAN_URL}: ${e.message}`);
+  }
+}
+
+async function connect() {
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  sock = makeWASocket({ auth: state, version, logger: pino({ level: "warn" }), browser: ["Dhadkan", "Chrome", "1.0"],
+    markOnlineOnConnect: false, syncFullHistory: false });
+  sock.ev.on("creds.update", saveCreds);
+  sock.ev.on("messages.upsert", ({ messages, type }) => {
+    if (type !== "notify") return;
+    for (const msg of messages) {
+      const jidFrom = msg.key.remoteJid || "";
+      if (!jidFrom.endsWith("@s.whatsapp.net") && !jidFrom.endsWith("@lid")) continue; // no groups, no status
+      const selfChat = bare(jidFrom) === bare(sock.user?.id) || bare(jidFrom) === bare(sock.user?.lid);
+      if (!msg.key.fromMe) void forward(msg);
+      // in "Message yourself", wait a moment so our own just-sent alert is recognised and skipped
+      else if (selfChat) setTimeout(() => sentIds.has(msg.key.id) || void forward(msg), 1500);
+    }
+  });
+  sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
+    if (qr) {
+      console.log("\nScan this with WhatsApp on your phone: Settings > Linked devices > Link a device\n");
+      qrcode.generate(qr, { small: true });
+    }
+    if (connection === "open") {
+      ready = true;
+      console.log(`WhatsApp linked as +${sock.user?.id?.split(":")[0]?.split("@")[0]}. Dhadkan can send now.`);
+    }
+    if (connection === "close") {
+      ready = false;
+      const code = lastDisconnect?.error?.output?.statusCode;
+      if (code === DisconnectReason.loggedOut) {
+        console.log("Logged out from the phone. Delete tools/wa-web/auth and run npm start again to relink.");
+        return;
+      }
+      console.log(`Connection closed (${code ?? "unknown"}); reconnecting in 3 s`);
+      setTimeout(connect, 3000);
+    }
+  });
+}
+
+const jid = (to) => {
+  const digits = String(to).replace(/\D/g, "");
+  if (digits.length < 10) throw Object.assign(new Error(`not a phone number: ${to}`), { status: 400 });
+  return `${digits}@s.whatsapp.net`;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let chain = Promise.resolve(); // one message at a time, spaced out
+function send(body) {
+  const run = async () => {
+    const now = Date.now();
+    while (sentAt.length && now - sentAt[0] > 3600_000) sentAt.shift();
+    if (sentAt.length >= CAP) throw Object.assign(new Error(`hourly cap of ${CAP} reached`), { status: 429 });
+    const wait = lastSend + GAP_MS - now;
+    if (wait > 0) await sleep(wait);
+    const to = jid(body.to);
+    const ids = [];
+    if (body.text) ids.push((await sock.sendMessage(to, { text: String(body.text).slice(0, 4000) })).key.id);
+    ids.forEach((i) => sentIds.add(i));
+    for (const m of body.media || []) {
+      if (!m.path || !fs.existsSync(m.path)) continue; // a missing file never blocks the text
+      const msg = m.mime?.startsWith("audio/")
+        ? { audio: { url: m.path }, mimetype: "audio/ogg; codecs=opus", ptt: true }
+        : { image: { url: m.path }, caption: m.caption || "" };
+      const id = (await sock.sendMessage(to, msg)).key.id;
+      sentIds.add(id);
+      ids.push(id);
+    }
+    lastSend = Date.now();
+    sentAt.push(lastSend);
+    return ids;
+  };
+  const p = chain.then(run, run);
+  chain = p.catch(() => {});
+  return p;
+}
+
+const reply = (res, status, obj) => {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(obj));
+};
+
+http
+  .createServer((req, res) => {
+    if (TOKEN && req.headers.authorization !== `Bearer ${TOKEN}`) return reply(res, 401, { error: "bad token" });
+    if (req.method === "GET" && req.url === "/status") {
+      return reply(res, 200, { ready, me: sock?.user?.id?.split(":")[0]?.split("@")[0] ?? null });
+    }
+    if (req.method !== "POST" || req.url !== "/send") return reply(res, 404, { error: "not found" });
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", async () => {
+      if (!ready) return reply(res, 503, { error: "WhatsApp not linked yet: scan the QR in this terminal" });
+      try {
+        const ids = await send(JSON.parse(raw || "{}"));
+        reply(res, 200, { ok: true, ids });
+      } catch (e) {
+        reply(res, e.status || 502, { error: String(e.message || e) });
+      }
+    });
+  })
+  .listen(PORT, "127.0.0.1", () => console.log(`Dhadkan WhatsApp link on http://127.0.0.1:${PORT}`));
+
+connect();

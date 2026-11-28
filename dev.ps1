@@ -11,7 +11,7 @@
   Tasks: setup data demo-data train results demo demo-ims serve dev test lint fmt clean compare rul
          mill mill-pack eval-agent llm-check kb-build
          kb-search demo-agents tunnel live-trial voice-models
-         tts-eval help.  $env:PORT overrides the port (default 8600).
+         tts-eval wa-web help.  $env:PORT overrides the port (default 8600).
   Exits non-zero when any step fails.
 #>
 param(
@@ -112,6 +112,12 @@ switch ($Task) {
     "kb-build" { Assert-Venv; Invoke-Native $Py @("-m", "server.kb", "build") }
     "demo-agents" { Assert-Venv; Invoke-Native $Py (@("-m", "server.a2a.demo_agents") + $Rest) }
     "tunnel" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.tunnel", "--port", $Port) + $Rest) }
+    "wa-web" {
+        # link your own WhatsApp (scan the QR once) so alerts go out from your number (README, tools/wa-web)
+        Push-Location (Join-Path $Root "tools\wa-web")
+        try { Invoke-Native "npm" @("install", "--no-audit", "--no-fund"); Invoke-Native "npm" @("start") }
+        finally { Pop-Location }
+    }
     "live-trial" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.live_trial") + $Rest) }
     "voice-models" {
         # optional: voice notes. CPU torch (PyTorch's CPU index), sherpa-onnx, transformers, then the models
