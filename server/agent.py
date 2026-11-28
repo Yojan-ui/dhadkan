@@ -308,8 +308,9 @@ def days_rising(hist: list[dict[str, Any]]) -> int:
     """Consecutive days (incl. today) the daily mean risk has gone up. 0 = not rising."""
     daily = defaultdict(list)
     for r in hist:
-        daily[r["ts"][:10]].append(r["risk"])
-    means = [sum(v) / len(v) for _, v in sorted(daily.items())]
+        if r.get("risk") is not None:  # a reading with no score yet (e.g. a replay's first rows) is skipped
+            daily[r["ts"][:10]].append(r["risk"])
+    means = [sum(v) / len(v) for _, v in sorted(daily.items()) if v]
     k = 0
     while k + 1 < len(means) and means[-1 - k] > means[-2 - k]:
         k += 1
