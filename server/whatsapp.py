@@ -136,6 +136,7 @@ def send(to: str, text: str, media_urls: list[str] | None = None) -> dict[str, A
     if not (configured() or _wabot_on() or _web_on()) or env.get("DHADKAN_DRY_RUN") == "1":
         return {"sid": None, "status": "dry_run"}
     to = wa(to)
+    text = text.replace("~", "≈")  # WhatsApp reads ~a~ as strikethrough (server/notify/whatsapp.wa_text)
     if _web_on() and _capture.get() is None:
         try:
             return _web_send(to, text)

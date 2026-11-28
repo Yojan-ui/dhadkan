@@ -14,7 +14,8 @@
 //   * Listens on 127.0.0.1 only. WA_WEB_TOKEN (read from Dhadkan's .env) is required on every call when set.
 //   * At least WA_WEB_GAP_MS (default 3000 ms) between messages, and at most WA_WEB_CAP (default 30) per hour,
 //     to lower the risk of WhatsApp flagging the number. This is an unofficial link: WhatsApp can still ban it.
-//   * Forwards only new text messages to Dhadkan on this computer; nothing is stored or sent anywhere else.
+//   * Forwards only new text messages from Dhadkan's own contacts (.env numbers) to Dhadkan on this computer;
+//     other chats and groups are ignored. Nothing is stored or sent anywhere else.
 import http from "node:http";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -34,6 +35,16 @@ const PORT = Number(process.env.WA_WEB_PORT || 8650);
 const TOKEN = process.env.WA_WEB_TOKEN || "";
 const GAP_MS = Number(process.env.WA_WEB_GAP_MS || 3000);
 const CAP = Number(process.env.WA_WEB_CAP || 30);
+// Only replies from Dhadkan's own contacts reach Dhadkan; a friend's message is never forwarded or answered.
+// Numbers come from .env (DHADKAN_PHONE_*, DHADKAN_SUPERVISOR_*, DHADKAN_MECHANIC_*, OWNER_PHONE,
+// DHADKAN_DEMO_TO) plus WA_WEB_ALLOW (comma-separated), and your own "Message yourself" chat.
+const ALLOWED = new Set(
+  Object.entries(process.env)
+    .filter(([k]) => /^(DHADKAN_(PHONE|SUPERVISOR|MECHANIC)_\w+|OWNER_PHONE|DHADKAN_DEMO_TO|WA_WEB_ALLOW)$/.test(k))
+    .flatMap(([, v]) => String(v).split(","))
+    .map((v) => v.replace(/\D/g, ""))
+    .filter((d) => d.length >= 10),
+);
 const DHADKAN_URL = (process.env.DHADKAN_URL || "http://127.0.0.1:8600").replace(/\/$/, "");
 const AUTH_DIR = fileURLToPath(new URL("./auth", import.meta.url));
 
@@ -43,11 +54,13 @@ let lastSend = 0;
 const sentAt = []; // timestamps in the last hour
 const sentIds = new Set(); // our own messages, so a reply typed in "Message yourself" isn't mistaken for one
 const bare = (id) => String(id || "").split(":")[0].split("@")[0];
+// WhatsApp may address a chat by a private "lid" instead of the phone number; use the number when given
+const phoneOf = (key) => bare([key.senderPn, key.remoteJidAlt, key.participantPn, key.remoteJid].find((j) => String(j || "").endsWith("@s.whatsapp.net")) || key.remoteJid);
 
 async function forward(msg) {
   const text = msg.message?.conversation || msg.message?.extendedTextMessage?.text;
   if (!text) return;
-  const from = bare(msg.key.fromMe ? sock.user?.id : msg.key.remoteJid);
+  const from = msg.key.fromMe ? bare(sock.user?.id) : phoneOf(msg.key);
   try {
     const r = await fetch(`${DHADKAN_URL}/webhooks/waweb`, {
       method: "POST",
@@ -72,7 +85,9 @@ async function connect() {
       const jidFrom = msg.key.remoteJid || "";
       if (!jidFrom.endsWith("@s.whatsapp.net") && !jidFrom.endsWith("@lid")) continue; // no groups, no status
       const selfChat = bare(jidFrom) === bare(sock.user?.id) || bare(jidFrom) === bare(sock.user?.lid);
-      if (!msg.key.fromMe) void forward(msg);
+      if (!msg.key.fromMe) {
+        if (ALLOWED.has(phoneOf(msg.key))) void forward(msg); // anyone else: ignored, never sent to Dhadkan
+      }
       // in "Message yourself", wait a moment so our own just-sent alert is recognised and skipped
       else if (selfChat) setTimeout(() => sentIds.has(msg.key.id) || void forward(msg), 1500);
     }
