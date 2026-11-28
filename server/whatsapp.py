@@ -118,10 +118,31 @@ def _wabot_send(to: str, text: str) -> dict[str, Any]:
     return {"sid": None, "status": "sent_wabot"}
 
 
+def _web_on() -> bool:
+    return (env.get("WHATSAPP_PROVIDER") or "").lower() == "web"
+
+
+def _web_send(to: str, text: str) -> dict[str, Any]:
+    """The owner's own WhatsApp through tools/wa-web (see server/notify/whatsapp.WaWeb)."""
+    from .notify.whatsapp import WA_WEB_URL, WaWeb
+
+    res = WaWeb(env.get("WA_WEB_URL", WA_WEB_URL) or WA_WEB_URL, env.get("WA_WEB_TOKEN") or "").send(
+        to, text, []
+    )
+    return {"sid": (res["ids"] or [None])[0], "status": "sent_web"}
+
+
 def send(to: str, text: str, media_urls: list[str] | None = None) -> dict[str, Any]:
-    if not (configured() or _wabot_on()) or env.get("DHADKAN_DRY_RUN") == "1":
+    if not (configured() or _wabot_on() or _web_on()) or env.get("DHADKAN_DRY_RUN") == "1":
         return {"sid": None, "status": "dry_run"}
     to = wa(to)
+    if _web_on() and _capture.get() is None:
+        try:
+            return _web_send(to, text)
+        except Exception as e:  # service down or not linked: fall back to Twilio when it is set up
+            print(f"wa-web send failed ({type(e).__name__}: {e}); falling back to Twilio")
+            if not configured():
+                raise
     if _wabot_on() and _capture.get() is None:
         try:
             return _wabot_send(to, text)

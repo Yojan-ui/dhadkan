@@ -360,13 +360,31 @@ To send for real, copy `.env.example` to `.env` and fill in one provider:
 | Meta WhatsApp Cloud API | `WA_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | free test number; it reaches only the numbers registered on it |
 | Twilio WhatsApp Sandbox | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | the judge first sends the sandbox join code; media needs `PUBLIC_BASE_URL` |
 | Twilio SMS (fallback) | `TWILIO_SMS_FROM` | used when WhatsApp fails |
+| Your own WhatsApp (built-in link) | `WHATSAPP_PROVIDER=web`, `WA_WEB_TOKEN` | instant, free, no templates; unofficial (see below) |
 
 With no keys, every message is built, logged and shown as **dry run**: nothing is sent, and the UI
 says so. Reply webhooks:
 - `/webhooks/whatsapp` (Meta): GET verify, POST signed with `X-Hub-Signature-256`
 - `/webhooks/twilio`: signed with `X-Twilio-Signature`
+- `/webhooks/waweb` (built-in link): `Authorization: Bearer $WA_WEB_TOKEN`, or from this computer only
 
 Badly signed replies are rejected.
+
+**Your own WhatsApp (built-in link, `tools/wa-web`).** Dhadkan sends from your own number by linking to
+it like WhatsApp Web, so an alert arrives the moment it fires, in the owner's language, with the choices
+numbered (1 send mechanic, 2 later, 3 details). The reply comes back the same way and shows on the alert
+card ("owner replied 1 (book)"); booking still needs that yes. Needs Node.js 20+.
+1. In `.env`: `WHATSAPP_PROVIDER=web`, `WA_WEB_TOKEN=<any long random text>`, and the number to alert in
+   `DHADKAN_PHONE_A` (or type it in Demo mode).
+2. `cd tools/wa-web`, `npm install`, `npm start` (it reads `WA_WEB_TOKEN` from the `.env`). Scan the QR
+   it prints with WhatsApp: Settings > Linked devices > Link a device. The login is kept in `tools/wa-web/auth` (git-ignored), so you scan only once.
+3. Start Dhadkan (`make demo` / `.\dev.ps1 demo`) and click Alert.
+
+Alerting your own number works, but it lands in "Message yourself" and your phone won't ring, so for a
+demo alert a second phone. This is not Meta's official API: WhatsApp can ban a number that sends automated
+messages. The link spaces messages 3 s apart and stops at 30 an hour (`WA_WEB_GAP_MS`, `WA_WEB_CAP`); keep
+it to your own factory's alerts and never use it for bulk messages. If the link is down or not scanned yet,
+alerts wait in the outbox and go out when it is back.
 
 ```bash
 make test      # pytest: faults.yaml schema, severity mapping, WhatsApp payloads + webhooks, no-stop guardrail, offline queue, …

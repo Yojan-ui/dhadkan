@@ -1609,6 +1609,19 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         await _incoming(whatsapp.parse_twilio(form), live.alerts.notifier.wa)
         return Response("<Response/>", media_type="application/xml")
 
+    @app.post("/webhooks/waweb")
+    async def waweb_incoming(request: Request) -> dict[str, Any]:
+        """Replies from the owner's own WhatsApp, forwarded by tools/wa-web (local only, token checked)."""
+        token = env.get("WA_WEB_TOKEN")
+        host = request.client.host if request.client else ""
+        if token:
+            if request.headers.get("Authorization") != f"Bearer {token}":
+                raise HTTPException(403, "bad token")
+        elif host not in ("127.0.0.1", "::1", "localhost"):
+            raise HTTPException(403, "set WA_WEB_TOKEN to accept replies from another machine")
+        msgs = whatsapp.parse_waweb(await request.json())
+        return {"handled": await _incoming(msgs, live.alerts.notifier.wa)}
+
     class WaSimIn(BaseModel):
         model_config = ConfigDict(extra="forbid")
         role: str = Field(pattern="^(owner|mechanic)$")

@@ -5,7 +5,7 @@ PYTHON  ?= $(shell command -v python3.12 2>/dev/null || command -v python3 2>/de
 PORT    ?= 8600
 WEB_SRC := $(shell find web/src web/index.html web/public -type f 2>/dev/null) web/package.json web/vite.config.ts
 
-.PHONY: setup data demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial voice-models tts-eval
+.PHONY: setup data demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial voice-models tts-eval wa-web
 
 setup:                       ## venv, Python and web dependencies
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 12) else "Python 3.12+ needed: make setup PYTHON=/path/to/python3.12")'
@@ -81,6 +81,9 @@ tts-eval:                    ## compare the TTS engines on this machine -> docs/
 
 tunnel:                      ## HTTPS for the phone's mic: cloudflared (or ngrok) to the backend, URL + QR code
 	$(PY) -m scripts.tunnel --port $(PORT)
+
+wa-web:                      ## link your own WhatsApp (scan the QR once) so alerts go out from your number
+	cd tools/wa-web && npm install --no-audit --no-fund && npm start
 
 live-trial:                  ## measure the stage trial: make live-trial M=A-F1 (docs/runs/live_<UTC>.json)
 	$(PY) -m scripts.live_trial $(M)

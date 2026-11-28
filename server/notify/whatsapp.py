@@ -2,6 +2,7 @@
 
     MetaCloud        Meta WhatsApp Cloud API (graph.facebook.com), e.g. the free test number
     TwilioWhatsApp   Twilio WhatsApp sandbox (fallback)
+    WaWeb            the owner's own WhatsApp, linked as a device by tools/wa-web (WHATSAPP_PROVIDER=web)
     TwilioSMS        plain SMS (fallback when WhatsApp is unreachable)
     DryRun           no keys configured: records what would have been sent, sends nothing
 
@@ -172,6 +173,45 @@ class TwilioSMS(_Twilio):
         return {"provider": self.name, "ids": [self._send(f"+{_number(to)}", text, [])]}
 
 
+# ---------------------------------------------------------------- built-in link (tools/wa-web)
+WA_WEB_URL = "http://127.0.0.1:8650"
+
+
+def numbered(text: str, buttons: list[str] | None) -> str:
+    """A personal WhatsApp can't show buttons, so the choices go under the text as 1 / 2 / 3."""
+    if not buttons:
+        return text
+    return text + "\n\n" + "\n".join(f"{i}. {b}" for i, b in enumerate(buttons, 1))
+
+
+class WaWeb:
+    """Sends from the owner's own number through tools/wa-web (a linked device, like WhatsApp Web).
+
+    Instant and free, but unofficial: WhatsApp can ban a number that sends automated messages. The service
+    spaces messages out and caps them per hour; replies come back to POST /webhooks/waweb."""
+
+    name = "whatsapp_web"
+
+    def __init__(self, url: str = WA_WEB_URL, token: str = "", client: httpx.Client | None = None) -> None:
+        self.url = url.rstrip("/")
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        self.http = client or httpx.Client(timeout=60, headers=headers)
+
+    def send(self, to: str, text: str, media: list[Media], lang: str = "en", buttons: list[str] | None = None,
+             **_: Any) -> dict[str, Any]:  # fmt: skip
+        body = {"to": _number(to), "text": numbered(text, buttons),
+                "media": [{"path": str(m.path), "mime": m.mime, "caption": m.caption} for m in media]}  # fmt: skip
+        try:
+            r = self.http.post(f"{self.url}/send", json=body)
+        except httpx.TransportError as e:  # the service isn't running: queued and retried
+            raise ConnectionError(f"tools/wa-web not reachable at {self.url}: {e}") from e
+        if r.status_code in (429, 503) or r.status_code >= 500:  # not linked yet / hourly cap: retry later
+            raise ConnectionError(f"wa-web {r.status_code}: {r.text[:200]}")
+        if r.status_code >= 400:
+            raise ValueError(f"wa-web refused: {r.status_code} {r.text[:200]}")
+        return {"provider": self.name, "ids": list(r.json().get("ids", []))}
+
+
 class DryRun:
     """No keys: nothing leaves the machine; the alert log shows what would have been sent."""
 
@@ -192,7 +232,9 @@ def from_env() -> tuple[Any, Any]:
     if env.get("DHADKAN_DRY_RUN") == "1":
         return DryRun(), DryRun()
     wa: Any = DryRun()
-    if env.get("WA_TOKEN") and env.get("WA_PHONE_NUMBER_ID"):
+    if (env.get("WHATSAPP_PROVIDER") or "").lower() == "web":
+        wa = WaWeb(env.get("WA_WEB_URL", WA_WEB_URL) or WA_WEB_URL, env.get("WA_WEB_TOKEN") or "")
+    elif env.get("WA_TOKEN") and env.get("WA_PHONE_NUMBER_ID"):
         wa = MetaCloud(env.get("WA_TOKEN") or "", env.get("WA_PHONE_NUMBER_ID") or "",
                        env.get("WA_API_VERSION", "v21.0") or "v21.0", env.get("WA_TEMPLATE"))  # fmt: skip
     elif env.get("TWILIO_ACCOUNT_SID") and env.get("TWILIO_AUTH_TOKEN"):
@@ -263,6 +305,15 @@ def parse_meta(payload: dict[str, Any]) -> list[dict[str, str]]:
                                 "paper": {"id": x["id"], "mime": x.get("mime_type", "application/pdf"),
                                           "filename": x.get("filename"), "caption": x.get("caption")}})  # fmt: skip
     return out
+
+
+def parse_waweb(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """tools/wa-web forwards each text the owner sends: {"from": "91...", "text": "1", "id": "..."}."""
+    who = "".join(c for c in str(payload.get("from", "")) if c.isdigit())
+    text = payload.get("text")
+    if len(who) < 10 or not isinstance(text, str) or not text.strip():
+        return []
+    return [{"from": "+" + who, "text": text.strip()[:600], "id": str(payload.get("id", ""))}]
 
 
 def parse_twilio(form: dict[str, str]) -> list[dict[str, Any]]:

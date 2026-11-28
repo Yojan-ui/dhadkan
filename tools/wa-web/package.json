@@ -1,0 +1,18 @@
+{
+  "name": "dhadkan-wa-web",
+  "private": true,
+  "description": "Links Dhadkan to your own WhatsApp (as a linked device) so alerts go out instantly from your number",
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "6.7.24",
+    "pino": "9.6.0",
+    "qrcode-terminal": "0.12.0"
+  }
+}
