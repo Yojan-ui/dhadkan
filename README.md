@@ -383,7 +383,9 @@ card ("owner replied 1 (book)"); booking still needs that yes. Needs Node.js 20+
 Alerting your own number works, but it lands in "Message yourself" and your phone won't ring, so for a
 demo alert a second phone. This is not Meta's official API: WhatsApp can ban a number that sends automated
 messages. The link spaces messages 3 s apart and stops at 30 an hour (`WA_WEB_GAP_MS`, `WA_WEB_CAP`); keep
-it to your own factory's alerts and never use it for bulk messages. If the link is down or not scanned yet,
+it to your own factory's alerts and never use it for bulk messages. Only replies from the numbers in `.env` (`DHADKAN_PHONE_*`, `DHADKAN_SUPERVISOR_*`,
+`DHADKAN_MECHANIC_*`, `OWNER_PHONE`, `DHADKAN_DEMO_TO`, plus `WA_WEB_ALLOW`) and from numbers Dhadkan has
+alerted (such as the one typed in Demo mode) reach Dhadkan; other chats and groups are ignored. If the link is down or not scanned yet,
 alerts wait in the outbox and go out when it is back.
 
 ```bash

@@ -116,3 +116,12 @@ def test_reply_from_whatsapp_shows_on_the_website(world):
         if a["machine"] == "A-G1" and a["kind"] == "alert"
     )
     assert card["choice"] == "book"  # what the alert card on the website reads
+
+
+def test_tilde_never_strikes_through_amounts():
+    # "~₹315-680 ... ~₹2,000" made WhatsApp cross out everything between the two ~
+    calls: list[httpx.Request] = []
+    wa.WaWeb(client=service(calls)).send(TO, "अभी ~₹315-680; टूटने पर ~₹2,000", [])
+    assert json.loads(calls[0].content)["text"] == "अभी ≈₹315-680; टूटने पर ≈₹2,000"
+    assert wa.text_payload(TO, "~₹1")["text"]["body"] == "≈₹1"
+    assert wa.interactive_payload(TO, "~₹1", ["a"])["interactive"]["body"]["text"] == "≈₹1"

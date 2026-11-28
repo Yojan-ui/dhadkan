@@ -47,6 +47,11 @@ def _number(to: str) -> str:
     return digits
 
 
+def wa_text(text: str) -> str:
+    """WhatsApp reads ~a~ as strikethrough, which crossed out "~₹315-680 ... ~₹2,000" in alerts: use ≈."""
+    return text.replace("~", "≈")
+
+
 def _post(client: httpx.Client, url: str, **kw: Any) -> dict[str, Any]:
     try:
         r = client.post(url, **kw)
@@ -63,7 +68,7 @@ def _post(client: httpx.Client, url: str, **kw: Any) -> dict[str, Any]:
 # ---------------------------------------------------------------- Meta WhatsApp Cloud API
 def text_payload(to: str, text: str) -> dict[str, Any]:
     return {"messaging_product": "whatsapp", "recipient_type": "individual", "to": _number(to),
-            "type": "text", "text": {"preview_url": False, "body": text}}  # fmt: skip
+            "type": "text", "text": {"preview_url": False, "body": wa_text(text)}}  # fmt: skip
 
 
 def template_payload(to: str, name: str, lang: str, params: list[str]) -> dict[str, Any]:
@@ -75,7 +80,7 @@ def template_payload(to: str, name: str, lang: str, params: list[str]) -> dict[s
         "template": {
             "name": name,
             "language": {"code": lang},
-            "components": [{"type": "body", "parameters": [{"type": "text", "text": p} for p in params]}],
+            "components": [{"type": "body", "parameters": [{"type": "text", "text": wa_text(p)} for p in params]}],
         },
     }
 
@@ -83,7 +88,7 @@ def template_payload(to: str, name: str, lang: str, params: list[str]) -> dict[s
 def interactive_payload(to: str, text: str, buttons: list[str]) -> dict[str, Any]:
     """Reply buttons (inside the 24 h session); ids 1/2/3 are what parse_choice reads back."""
     return {"messaging_product": "whatsapp", "recipient_type": "individual", "to": _number(to), "type": "interactive",
-            "interactive": {"type": "button", "body": {"text": text[:1024]}, "action": {"buttons": [
+            "interactive": {"type": "button", "body": {"text": wa_text(text)[:1024]}, "action": {"buttons": [
                 {"type": "reply", "reply": {"id": str(i), "title": b[:20]}} for i, b in enumerate(buttons[:3], 1)]}}}  # fmt: skip
 
 
@@ -163,7 +168,7 @@ class TwilioWhatsApp(_Twilio):
 
     def send(self, to: str, text: str, media: list[Media], lang: str = "en", **_: Any) -> dict[str, Any]:
         urls = [m.public_url for m in media if m.public_url]  # Twilio fetches media from a public URL
-        return {"provider": self.name, "ids": [self._send(f"whatsapp:+{_number(to)}", text, urls)]}
+        return {"provider": self.name, "ids": [self._send(f"whatsapp:+{_number(to)}", wa_text(text), urls)]}
 
 
 class TwilioSMS(_Twilio):
@@ -179,6 +184,7 @@ WA_WEB_URL = "http://127.0.0.1:8650"
 
 def numbered(text: str, buttons: list[str] | None) -> str:
     """A personal WhatsApp can't show buttons, so the choices go under the text as 1 / 2 / 3."""
+    text = wa_text(text)
     if not buttons:
         return text
     return text + "\n\n" + "\n".join(f"{i}. {b}" for i, b in enumerate(buttons, 1))
