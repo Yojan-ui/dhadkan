@@ -37,7 +37,8 @@ const GAP_MS = Number(process.env.WA_WEB_GAP_MS || 3000);
 const CAP = Number(process.env.WA_WEB_CAP || 30);
 // Only replies from Dhadkan's own contacts reach Dhadkan; a friend's message is never forwarded or answered.
 // Numbers come from .env (DHADKAN_PHONE_*, DHADKAN_SUPERVISOR_*, DHADKAN_MECHANIC_*, OWNER_PHONE,
-// DHADKAN_DEMO_TO) plus WA_WEB_ALLOW (comma-separated), and your own "Message yourself" chat.
+// DHADKAN_DEMO_TO) plus WA_WEB_ALLOW (comma-separated), anyone Dhadkan has alerted since this started (e.g.
+// the number typed in Demo mode), and your own "Message yourself" chat.
 const ALLOWED = new Set(
   Object.entries(process.env)
     .filter(([k]) => /^(DHADKAN_(PHONE|SUPERVISOR|MECHANIC)_\w+|OWNER_PHONE|DHADKAN_DEMO_TO|WA_WEB_ALLOW)$/.test(k))
@@ -130,6 +131,7 @@ function send(body) {
     const wait = lastSend + GAP_MS - now;
     if (wait > 0) await sleep(wait);
     const to = jid(body.to);
+    ALLOWED.add(bare(to)); // their reply ("1" / "2" / "3") may come back to Dhadkan
     const ids = [];
     if (body.text) ids.push((await sock.sendMessage(to, { text: String(body.text).slice(0, 4000) })).key.id);
     ids.forEach((i) => sentIds.add(i));
