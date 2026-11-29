@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from . import coverage, diagnosis, forecast, provider, understand
+from . import coverage, diagnosis, forecast, provider, regional, understand
 from .config import DATA, NODE_DB
 from .notify import env, media, policy, whatsapp
 from .notify.service import Notifier, parse_choice
@@ -53,9 +53,18 @@ PAPER_UNREAD = {
     "mr": "अजून वाचता आले नाही: ऑफिसमधून तपासले जाईल.", "hi_latn": "Abhi padh nahi paya: office se jaanch hogi.",
     "gu": "હજી વાંચી શક્યો નથી: ઓફિસમાંથી તપાસ થશે.",
 }  # fmt: skip
+ESCALATE_HEAD = {"hi": "मालिक ने 2 घंटे में जवाब नहीं दिया। ", "mr": "मालकांनी 2 तासांत उत्तर दिले नाही. ",
+                 "hi_latn": "Maalik ne 2 ghante mein jawab nahi diya. ", "gu": "માલિકે 2 કલાકમાં જવાબ નથી આપ્યો. ",
+                 "en": "The owner has not replied in 2 hours. "}  # fmt: skip
+regional.extend(DETAIL_LABELS, "alert", "details")
+regional.extend(PAPER_ACK, "alert", "paper_ack")
+regional.extend(PAPER_UNREAD, "alert", "paper_unread")
+regional.extend(ESCALATE_HEAD, "alert", "escalate")
 
 
-VOICE_LANGS = ("hi", "mr", "gu", "ta", "en")
+# languages a voice note can be heard in (Whisper) and answered in; Odia has no Whisper model
+WHISPER_LANGS = ("hi", "mr", "gu", "en", *(c for c, w in regional.pick("whisper").items() if w))
+VOICE_LANGS = WHISPER_LANGS
 QUESTION = re.compile(
     r"\?|\b(kya|kaisa|kaisi|kaise|kab|kitna|kitne|kyun|kyon|kaun|kahan|batao|bataiye|status|what|when|how|"
     r"why)\b|क्या|कैसा|कैसी|कब|कितना|क्यों|बताओ|काय|कसा|किती|केव्हा|શું|કેમ|ક્યારે|કેટલું|என்ன|எப்போது",
@@ -80,7 +89,9 @@ class OwnerAlerts:
         # judge only hears about the demo machine (never about other machines' false alarms).
         self.contact_override: dict[str, str] = {}
         self.lang_override: dict[str, str] = {}
-        self.expert: dict[str, dict[str, Any]] = {}  # machine -> Granite's second look (or the rules fallback)
+        self.expert: dict[str, dict[str, Any]] = (
+            {}
+        )  # machine -> Granite's second look (or the rules fallback)
         # the machine's own papers (warranty card, insurance policy, invoice...): server/coverage.py
         self.docs = coverage.DocStore(Path(node_db or NODE_DB).with_name("machine_docs"))
         from .onboard import Onboarding
@@ -516,8 +527,12 @@ class OwnerAlerts:
         )
         path = ALERT_DIR / f"voice_{(a or {}).get('machine', 'owner')}_{int(time.time())}{ext}"
         path.write_bytes(audio)
-        # Whisper has no hi_latn (the speech is Hindi); with no alert to go by, it detects the language
-        lang = None if a is None else (a["lang"] if a["lang"] in ("hi", "mr", "gu", "en") else "hi")
+        # Whisper has no hi_latn (the speech is Hindi) and no Odia; with no alert to go by, it detects the language
+        lang = (
+            None
+            if a is None
+            else "hi" if a["lang"] == "hi_latn" else a["lang"] if a["lang"] in WHISPER_LANGS else None
+        )
         text, heard = folk.transcribe(str(path), language=lang)
         from .wa_loops import command_of
 
@@ -697,10 +712,7 @@ class OwnerAlerts:
             lang = (
                 row["lang"] or self.live.c.factories[row["factory"]]["language"]
             )  # same language as the alert
-            head = {"hi": "मालिक ने 2 घंटे में जवाब नहीं दिया। ", "mr": "मालकांनी 2 तासांत उत्तर दिले नाही. ",
-                    "hi_latn": "Maalik ne 2 ghante mein jawab nahi diya. ",
-                    "gu": "માલિકે 2 કલાકમાં જવાબ નથી આપ્યો. ",
-                    "en": "The owner has not replied in 2 hours. "}.get(lang, "")  # fmt: skip
+            head = ESCALATE_HEAD.get(lang, "")
             return head + row["body"]
 
         self.notifier.escalate(contact, text)

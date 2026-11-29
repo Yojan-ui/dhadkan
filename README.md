@@ -277,7 +277,8 @@ Dhadkan keeps each machine's papers and checks them on every alert ([server/cove
    serial number, invoice, photos, the Dhadkan sound report) and a short claim letter in English, with the
    sound evidence, ready to forward to the company. The owner screen has the same button.
 
-Languages: Hindi, Marathi, Gujarati, English and Hinglish on WhatsApp. The agent answers questions about
+Languages: Hindi, Marathi, Gujarati, Tamil, Telugu, Kannada, Malayalam, Bengali, Punjabi, Odia, English and
+Hinglish on WhatsApp. The agent answers questions about
 the papers in any of its languages ("insurance kab tak hai?") through `read_machine_documents`, and never
 decides coverage itself. The sample papers in [data/sample_docs/](data/sample_docs/) are made up and say
 so; Loom 1 (A-G1) has a warranty card, a machinery breakdown policy and an invoice, Pump 1 (A-P1) has an
@@ -306,7 +307,9 @@ API: `GET/POST /api/docs/{machine}`, `DELETE /api/docs/{machine}/{doc}`, `GET /a
   period ([server/onboard.py](server/onboard.py), [data/presets.yaml](data/presets.yaml)).
 - **Screens:** `?view=owner&f=A&lang=hi` (owner, phone, white, big Devanagari),
   `?view=mechanic&f=A` (visits, parts, history), and the 3D cluster screen.
-- Languages: Hindi, Marathi, Gujarati, English and Hindi in Roman script. Alert timing respects quiet
+- Languages: Hindi, Marathi, Gujarati, English and Hindi in Roman script, plus Tamil, Telugu, Kannada,
+  Malayalam, Bengali, Punjabi and Odia (one block each in `server/regional_langs.yaml`, draft translations
+  awaiting a native speaker's review; their voice notes use MMS-TTS, not yet evaluated). Alert timing respects quiet
   hours and power cuts; watch-level alerts go into one daily digest.
 
 More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/JUDGES.md](docs/JUDGES.md).

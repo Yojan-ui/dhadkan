@@ -13,6 +13,8 @@ power_cuts [["14:00", "16:00"], ...] (the owner is dealing with the cut, machine
 from datetime import datetime, time, timedelta
 from typing import Any
 
+from .. import regional
+
 TEMPLATES = {
     "watch": "alert_watch",
     "repair_soon": "alert_repair",
@@ -33,6 +35,8 @@ DIGEST_HEAD = {
     "mr": "आजचा मशीन अहवाल (लक्ष ठेवा):", "gu": "આજનો મશીન રિપોર્ટ (ધ્યાન રાખો):",
     "en": "Today's machine report (watch):",
 }  # fmt: skip
+regional.extend(BUTTONS, "alert", "buttons")
+regional.extend(DIGEST_HEAD, "alert", "digest_head")
 DEFAULTS = {"quiet_hours": ["21:00", "07:00"], "power_cuts": [], "digest_at": "19:00"}
 
 

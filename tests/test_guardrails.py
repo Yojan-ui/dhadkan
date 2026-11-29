@@ -198,7 +198,8 @@ def test_planner_without_a_local_llm_makes_no_llm_call(monkeypatch):
 def test_no_cloud_llm_sdk_anywhere_in_the_code():
     """The planner's only LLM is Granite on a local Ollama (server/provider.py): no cloud SDK import, no cloud
     model id in the planner, A2A, provider, voice, live-feed or WhatsApp-loop code. (The owner's agent, warranty
-    assistant and command centre may use Claude when ANTHROPIC_API_KEY is set; they are outside this check.)"""
+    assistant and command centre may use Claude when ANTHROPIC_API_KEY is set; they are outside this check.)
+    """
     import re
     from pathlib import Path
 

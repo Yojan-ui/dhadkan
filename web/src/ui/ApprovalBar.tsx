@@ -11,7 +11,20 @@ const WORDS: Record<string, [string, string, string, string]> = {
   mr: ["हो", "Ho", "नाही", "Nahi"],
   en: ["Yes", "", "No", ""],
 };
-const LANG = { hi: "Hindi", mr: "Marathi", en: "English" } as Record<string, string>;
+const LANG = {
+  hi: "Hindi",
+  hi_latn: "Hindi (Roman)",
+  mr: "Marathi",
+  gu: "Gujarati",
+  ta: "Tamil",
+  te: "Telugu",
+  kn: "Kannada",
+  ml: "Malayalam",
+  bn: "Bengali",
+  pa: "Punjabi",
+  or: "Odia",
+  en: "English",
+} as Record<string, string>;
 
 export function ApprovalBar({
   messages,

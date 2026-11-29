@@ -33,7 +33,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from . import costs, diagnosis
+from . import costs, diagnosis, regional
 from .config import DATA, ROOT
 from .notify import env
 
@@ -586,10 +586,16 @@ def _hours(h: int | None, lang: str) -> str:
     if not h:
         return ""
     if h % 24 == 0 and h >= 48:
-        n, u = h // 24, {"hi": "दिन", "mr": "दिवसांत", "gu": "દિવસમાં", "hi_latn": "din", "en": "days"}[lang]
+        n, u = h // 24, UNITS["days"][lang]
     else:
-        n, u = h, {"hi": "घंटे", "mr": "तासांत", "gu": "કલાકમાં", "hi_latn": "ghante", "en": "hours"}[lang]
+        n, u = h, UNITS["hours"][lang]
     return f"{n} {u}"
+
+
+UNITS = {
+    "days": {"hi": "दिन", "mr": "दिवसांत", "gu": "દિવસમાં", "hi_latn": "din", "en": "days"},
+    "hours": {"hi": "घंटे", "mr": "तासांत", "gu": "કલાકમાં", "hi_latn": "ghante", "en": "hours"},
+}
 
 
 KIND_WORD = {
@@ -670,6 +676,7 @@ LINES: dict[str, dict[str, str]] = {
     },
 }  # fmt: skip
 WHY_WORDS = {"expired": {"en": "expired", "hi": "खत्म", "mr": "संपली", "hi_latn": "khatam", "gu": "પૂરી"}}
+TILL = {"en": "till {d}", "hi": "{d} तक", "mr": "{d} पर्यंत", "hi_latn": "{d} tak", "gu": "{d} સુધી"}
 
 
 def _rs(v: int) -> str:
@@ -683,9 +690,7 @@ def line(cov: dict[str, Any], lang: str, reply_hint: bool = False) -> str:
     lang = lang if lang in LINES["claimable"] else "en"
     v = cov.get("verdict")
     if v == "unknown_fault" and cov.get("in_force"):
-        till = {"en": "till {d}", "hi": "{d} तक", "mr": "{d} पर्यंत", "hi_latn": "{d} tak", "gu": "{d} સુધી"}[
-            lang
-        ]
+        till = TILL[lang]
         papers = "; ".join(
             f"{KIND_WORD.get(d['kind'], KIND_WORD['warranty'])[lang]} ({d.get('provider') or d['filename']}"
             + (", " + till.format(d=_date(d["end"], lang)) if d.get("end") else "")
@@ -762,6 +767,18 @@ CLAIM_LABELS = {
     "hi_latn": ("Kadam", "Sampark", "Taiyaar rakhein", "Bhejne ke liye patra (English)"),
     "gu": ("પગલાં", "સંપર્ક", "તૈયાર રાખો", "મોકલવા માટે પત્ર (અંગ્રેજી)"),
 }  # fmt: skip
+
+# Tamil, Telugu, Kannada, Malayalam, Bengali, Punjabi, Odia (server/regional_langs.yaml)
+for _kind in KIND_WORD:
+    regional.extend(KIND_WORD[_kind], "coverage", "kind", _kind)
+for _line in LINES:
+    regional.extend(LINES[_line], "coverage", _line)
+for _unit in UNITS:
+    regional.extend(UNITS[_unit], "coverage", _unit)
+regional.extend(WHY_WORDS["expired"], "coverage", "expired")
+regional.extend(TILL, "coverage", "till")
+regional.extend(CLAIM_HEAD, "coverage", "claim_head")
+CLAIM_LABELS.update({k: tuple(v) for k, v in regional.pick("coverage", "claim_labels").items()})
 
 
 def claim_help(cov: dict[str, Any], machine: dict[str, Any], lang: str, fault_name: str | None,

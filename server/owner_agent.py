@@ -70,7 +70,8 @@ def ist(dt: datetime) -> str:
 
 
 # ---------------------------------------------------------------- language
-SCRIPTS = [("ta", r"[஀-௿]"), ("kn", r"[ಀ-೿]"), ("te", r"[ఀ-౿]"), ("gu", r"[઀-૿]"), ("dev", r"[ऀ-ॿ]")]
+SCRIPTS = [("ta", r"[஀-௿]"), ("kn", r"[ಀ-೿]"), ("te", r"[ఀ-౿]"), ("ml", r"[ഀ-ൿ]"), ("bn", r"[ঀ-৿]"),
+           ("pa", r"[਀-੿]"), ("or", r"[଀-୿]"), ("gu", r"[઀-૿]"), ("dev", r"[ऀ-ॿ]")]  # fmt: skip
 MARATHI_WORDS = {"आहे", "का", "नाही", "काय", "झाला", "झाली", "आवाज", "मशीनचा", "कशामुळे", "बदलला"}
 HINGLISH_WORDS = {"kyun", "kyon", "kya", "hai", "nahi", "awaaz", "aawaz", "badal", "gayi", "gaya", "kaisa", "mein",
                   "theek", "kab", "kitna", "bulao", "machine ki", "ki", "ka", "ho"}  # fmt: skip
@@ -141,7 +142,6 @@ T: dict[str, dict[str, str]] = {
         "kn": "{d} ದಿನ ಕಾದರೆ ಕೆಟ್ಟುಹೋಗುವ ಸಾಧ್ಯತೆ {p}% (~{cost}).", "te": "{d} రోజులు ఆగితే పాడయ్యే అవకాశం {p}% (~{cost}).",
     },
 }  # fmt: skip
-CARD_LANG = {"ta": "en", "kn": "en", "te": "en"}  # faults.yaml has no Tamil/Kannada/Telugu text
 
 
 def _t(key: str, lang: str, **kw: Any) -> str:
@@ -214,7 +214,7 @@ class AgentTools:
                 "summary": f"{ex['word']} {round(ex['lo_hz'])}-{round(ex['hi_hz'])} Hz, {ex['change_pct']:+.0f}%"}  # fmt: skip
 
     def diagnose_fault(self, mid: str) -> dict[str, Any]:
-        card = self.live.alerts.card(mid, CARD_LANG.get(self.lang, self.lang))
+        card = self.live.alerts.card(mid, self.lang)
         if not card:
             return {"fault": None, "summary": "no alert: nothing to diagnose"}
         name = (card.get("name") or {}).get("en") if card.get("fault") else None
@@ -251,7 +251,7 @@ class AgentTools:
 
         card = self.live.alerts.card(mid, "en")
         cov = (card or {}).get("coverage") or self.live.alerts.coverage(mid, card)
-        lang = CARD_LANG.get(self.lang, self.lang)
+        lang = self.lang
         b = cov.get("best") or {}
         summary = {"claimable": f"likely claimable under {b.get('kind')} ({b.get('provider')})",
                    "check": f"{b.get('kind')} ({b.get('provider')}) active, fault not named: ask them",
@@ -436,7 +436,7 @@ def run_rules(live: Any, text: str, factory: str | None, lang: str) -> dict[str,
     if not card.get("fault"):
         reply = _t("unsure", lang, m=name)
     else:
-        what = card["what"].get(CARD_LANG.get(lang, lang)) or card["what"]["en"]
+        what = card["what"].get(lang) or card["what"]["en"]
         lo, hi = cost.get("fix_now_inr", [0, 0])
         wait = _t("wait", lang, d=cost.get("wait_days", 7), p=round((cost.get("p_breakdown") or 0) * 100),
                   cost=inr(cost.get("breakdown_inr") or 0, words=False))  # fmt: skip
