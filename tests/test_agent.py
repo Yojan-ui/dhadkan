@@ -184,3 +184,13 @@ def test_new_machine_learns_before_it_can_alarm(tmp_path):
     rows = agent.Tools(c, "view", "test").get_risk_ranking()
     assert rows and all(r["status"] == "learning" and r["rupees_at_risk"] == 0 for r in rows)
     assert rows[0]["learning"] == {"day": 1, "of": 7}
+
+
+def test_days_rising_skips_readings_without_a_risk():
+    # Demo mode crashed composing the WhatsApp alert when a reading had risk None (TypeError in sum)
+    from server.agent import days_rising
+
+    hist = [{"ts": "2026-11-01T10:00", "risk": 0.2}, {"ts": "2026-11-02T10:00", "risk": None},
+            {"ts": "2026-11-02T11:00", "risk": 0.5}, {"ts": "2026-11-03T10:00", "risk": 0.9}]  # fmt: skip
+    assert days_rising(hist) == 3
+    assert days_rising([{"ts": "2026-11-01T10:00", "risk": None}]) == 0
