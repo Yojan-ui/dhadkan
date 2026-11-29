@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import { MechanicScreen } from "./screens/Mechanic";
 import { MillScreen } from "./screens/Mill";
 import { CommandCentre } from "./cc/CommandCentre";
+import { LANGS, type Lang } from "./langs";
 import { OwnerScreen } from "./screens/Owner";
 import { RecorderScreen } from "./screens/Recorder";
 import { PhonesScreen } from "./screens/Phones";
@@ -30,13 +31,8 @@ export default function App() {
   const q = new URLSearchParams(location.search);
   const view = q.get("view"); // phone screens: ?view=owner&f=A&lang=hi, ?view=mechanic&f=A
   if (view === "owner") {
-    const lang = (q.get("lang") ?? "hi") as "hi" | "hi_latn" | "mr" | "gu" | "en";
-    return (
-      <OwnerScreen
-        factory={q.get("f") ?? "A"}
-        lang={["hi", "hi_latn", "mr", "gu", "en"].includes(lang) ? lang : "hi"}
-      />
-    );
+    const lang = (q.get("lang") ?? "hi") as Lang;
+    return <OwnerScreen factory={q.get("f") ?? "A"} lang={LANGS.includes(lang) ? lang : "hi"} />;
   }
   if (view === "mechanic") return <MechanicScreen factory={q.get("f")} />;
   if (view === "mill") return <MillScreen />;

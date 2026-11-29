@@ -9,10 +9,12 @@ from typing import Any
 
 import yaml
 
-from . import costs, forecast
+from . import costs, forecast, regional
 from .config import FAULTS
 
-LANGS = ("en", "hi", "mr", "hi_latn", "gu")  # hi_latn: Hindi in Latin script, as many owners type on WhatsApp
+# hi_latn: Hindi in Latin script, as many owners type on WhatsApp. The regional languages (Tamil, Telugu, Kannada,
+# Malayalam, Bengali, Punjabi, Odia) come from server/regional_langs.yaml (server/regional.py).
+LANGS = ("en", "hi", "mr", "hi_latn", "gu", *regional.codes())
 SEVERITIES = ("watch", "repair_soon", "stop_now", "replace")
 WAIT_DAYS = 7  # "if you wait a week"
 
@@ -25,13 +27,13 @@ class KnowledgeBaseError(ValueError):
 
 @cache
 def load() -> dict[str, Any]:
-    kb = yaml.safe_load(FAULTS.read_text(encoding="utf-8"))
+    kb = regional.merge_faults(yaml.safe_load(FAULTS.read_text(encoding="utf-8")))
     validate(kb)
     return kb
 
 
 def validate(kb: dict[str, Any]) -> None:
-    """Schema check: every fault complete, trilingual owner text, every cited source present."""
+    """Schema check: every fault complete, owner text in every owner language, every cited source present."""
     srcs = kb.get("sources", {})
     for sid, s in srcs.items():
         if not {"title", "url", "accessed", "supports"} <= set(s):
@@ -40,7 +42,7 @@ def validate(kb: dict[str, Any]) -> None:
         raise KnowledgeBaseError("severity order must be watch, repair_soon, stop_now, replace")
     for lvl in SEVERITIES:
         if set(kb["severity"]["labels"][lvl]) != set(LANGS):
-            raise KnowledgeBaseError(f"severity {lvl} needs en/hi/mr/hi_latn/gu labels")
+            raise KnowledgeBaseError(f"severity {lvl} needs a label in every owner language")
 
     def cited(sid: str | None, where: str) -> None:
         if sid is not None and sid not in srcs:
@@ -52,10 +54,10 @@ def validate(kb: dict[str, Any]) -> None:
             raise KnowledgeBaseError(f"fault {key} is missing {missing}")
         for field in ("name", "what"):
             if set(f[field]) != set(LANGS):
-                raise KnowledgeBaseError(f"fault {key}.{field} needs en/hi/mr/hi_latn/gu")
+                raise KnowledgeBaseError(f"fault {key}.{field} needs every owner language")
         fix = f["fix"]
         if set(fix["part"]) != set(LANGS) or set(fix["technician"]) != set(LANGS):
-            raise KnowledgeBaseError(f"fault {key}.fix needs en/hi/mr/hi_latn/gu part and technician")
+            raise KnowledgeBaseError(f"fault {key}.fix needs part and technician in every owner language")
         price = fix.get("price_inr")
         if price is not None and not (len(price) == 2 and 0 < price[0] <= price[1]):
             raise KnowledgeBaseError(f"fault {key}.fix.price_inr must be [low, high]")
@@ -71,7 +73,7 @@ def validate(kb: dict[str, Any]) -> None:
         if f["if_ignored"]["cost_basis"] not in ("rewind", "bearing", "part"):
             raise KnowledgeBaseError(f"fault {key}: unknown cost_basis")
         if set(f["if_ignored"]["what"]) != set(LANGS):
-            raise KnowledgeBaseError(f"fault {key}.if_ignored.what needs en/hi/mr/hi_latn/gu")
+            raise KnowledgeBaseError(f"fault {key}.if_ignored.what needs every owner language")
     for kind, table in kb["naming"].items():
         for src, fault in table.items():
             if fault not in kb["faults"]:
@@ -154,6 +156,7 @@ def card(
             "mr": "आवाज बदलला आहे, पण बिघाड अजून कळलेला नाही. मिस्त्रीला दाखवा.",
             "hi_latn": "Aawaz badli hai, par kharabi ka naam abhi pata nahi. Mistri ko dikhayein.",
             "gu": "અવાજ બદલાયો છે, પણ ખામીનું નામ હજુ ખબર નથી. મિસ્ત્રીને બતાવો.",
+            **regional.pick("alert", "unknown_text"),
         }
         return out
     f = kb["faults"][fault]
@@ -240,6 +243,10 @@ UNKNOWN = {
     "hi_latn": "{sev} · {name} – {text} Reply 1 = mistri bulao, 2 = baad mein, 3 = poori jaankari.",
     "gu": "{sev} · {name} – {text} જવાબ આપો: 1 = મિસ્ત્રી બોલાવો, 2 = પછી, 3 = પૂરી માહિતી.",
 }
+
+for _table, _key in ((TEMPLATE, "template"), (RISING, "rising"), (IGNORE_DAYS, "ignore_days"), (IGNORE, "ignore"),
+                     (UNKNOWN, "unknown")):  # fmt: skip
+    regional.extend(_table, "alert", _key)
 
 
 def message(c: dict[str, Any], machine_name: str, days_rising: int, lang: str) -> str:

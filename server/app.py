@@ -1467,7 +1467,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         model_config = ConfigDict(extra="forbid")
         text: str = Field(min_length=1, max_length=600)
         factory: str | None = Field(default=None, max_length=4)
-        lang: str | None = Field(default=None, pattern="^(en|hi|mr|gu|ta|kn|te|hi_latn)$")
+        lang: str | None = Field(default=None, pattern="^(" + "|".join(diagnosis.LANGS) + ")$")
 
     @app.post("/api/agent/chat")
     async def agent_chat(body: ChatIn) -> dict[str, Any]:
@@ -1496,7 +1496,9 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         ALERT_DIR.mkdir(parents=True, exist_ok=True)
         path = ALERT_DIR / f"agent_voice_{int(time.time() * 1000)}.audio"
         path.write_bytes(raw)
-        hint = lang if lang in ("hi", "mr", "gu", "ta", "kn", "te", "en") else None
+        from .owner_alerts import WHISPER_LANGS
+
+        hint = lang if lang in WHISPER_LANGS else None
         text, heard = await asyncio.to_thread(folk.transcribe, str(path), hint)
         out = await asyncio.to_thread(owner_agent.chat, live, text, factory, None)
         return {**out, "heard": text, "whisper_language": heard}
@@ -1697,7 +1699,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         if mid not in live.c.machines:
             raise HTTPException(404, "unknown machine")
         alerts = live.alerts
-        lg = lang if lang in ("hi", "hi_latn", "mr", "gu", "en", "ta") else alerts.owner_lang(mid)
+        lg = lang if lang in diagnosis.LANGS else alerts.owner_lang(mid)
         text = await asyncio.to_thread(alerts.text, mid, lg)
         if not text:
             raise HTTPException(404, "no alert for this machine right now")

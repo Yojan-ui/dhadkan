@@ -22,6 +22,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from .. import regional
 from . import env
 
 
@@ -80,7 +81,9 @@ def template_payload(to: str, name: str, lang: str, params: list[str]) -> dict[s
         "template": {
             "name": name,
             "language": {"code": lang},
-            "components": [{"type": "body", "parameters": [{"type": "text", "text": wa_text(p)} for p in params]}],
+            "components": [
+                {"type": "body", "parameters": [{"type": "text", "text": wa_text(p)} for p in params]}
+            ],
         },
     }
 
@@ -92,7 +95,14 @@ def interactive_payload(to: str, text: str, buttons: list[str]) -> dict[str, Any
                 {"type": "reply", "reply": {"id": str(i), "title": b[:20]}} for i, b in enumerate(buttons[:3], 1)]}}}  # fmt: skip
 
 
-META_LANG = {"hi": "hi", "mr": "mr", "gu": "gu", "en": "en", "hi_latn": "en"}  # template language buckets
+META_LANG: dict[str, str] = {
+    "hi": "hi",
+    "mr": "mr",
+    "gu": "gu",
+    "en": "en",
+    "hi_latn": "en",
+}  # template language buckets
+META_LANG.update(regional.pick("meta"))  # Tamil ... Odia (Odia has none at Meta: the English bucket)
 
 
 def media_payload(to: str, kind: str, media_id: str, caption: str = "") -> dict[str, Any]:
@@ -300,7 +310,9 @@ def parse_meta(payload: dict[str, Any]) -> list[dict[str, str]]:
                     out.append({"from": m.get("from", ""), "text": None, "id": m.get("id", ""),
                                 "audio": {"id": m[kind]["id"], "mime": m[kind].get("mime_type", "audio/ogg")}})  # fmt: skip
                 elif kind == "image" and m.get("image", {}).get("id"):  # a photo (caption as its text)
-                    x = m["image"]  # a part / case photo, or a photo of a warranty card (paper, if no case takes it)
+                    x = m[
+                        "image"
+                    ]  # a part / case photo, or a photo of a warranty card (paper, if no case takes it)
                     out.append({"from": m.get("from", ""), "text": x.get("caption"), "id": m.get("id", ""),
                                 "image": {"id": x["id"], "mime": x.get("mime_type", "image/jpeg")},
                                 "paper": {"id": x["id"], "mime": x.get("mime_type", "image/jpeg"),

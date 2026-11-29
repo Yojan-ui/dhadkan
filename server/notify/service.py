@@ -20,6 +20,7 @@ from typing import Any
 
 from edge.outbox import OFFLINE, Outbox
 
+from .. import regional
 from .whatsapp import DryRun, Media
 
 ESCALATE_AFTER_S = 2 * 3600
@@ -33,7 +34,7 @@ CREATE TABLE IF NOT EXISTS alerts (
 """
 NEW_COLUMNS = {"template": "TEXT", "send_after": "REAL"}  # added later; older databases get them on open
 
-CHOICES = {  # digits (Latin, Devanagari, Gujarati), the button titles, and the usual words
+CHOICES = {  # digits (any script: see parse_choice), the button titles, and the usual words
     "book": {
         "1",
         "१",
@@ -85,9 +86,19 @@ CHOICES = {  # digits (Latin, Devanagari, Gujarati), the button titles, and the 
 }
 
 
+for _lang, _words in regional.pick(
+    "alert", "choices"
+).items():  # Tamil ... Odia: their button titles and words
+    for _choice, _vocab in _words.items():
+        CHOICES[_choice] |= set(_vocab)
+# Indic letters with their vowel signs (Devanagari U+0900 ... Malayalam U+0D7F): \w alone splits words at the signs
+WORD = re.compile(r"[\w\u0900-\u0d7f]+")
+
+
 def parse_choice(text: str) -> str | None:
-    """'1' / '2' / '3' / '4' (or the words for them) -> book / later / details / claim; anything else -> None."""
-    words = re.findall(r"[\wऀ-ॿ઀-૿]+", text.lower())
+    """'1' / '2' / '3' / '4' (in any script's digits, or the words for them) -> book / later / details / claim;
+    anything else -> None."""
+    words = [str(int(w)) if w.isdecimal() else w for w in WORD.findall(text.lower())]
     hits = {c for c, vocab in CHOICES.items() for w in words if w in vocab}
     return hits.pop() if len(hits) == 1 else None
 

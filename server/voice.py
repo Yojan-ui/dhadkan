@@ -29,6 +29,7 @@ from typing import Any
 
 import numpy as np
 
+from . import regional
 from .config import ROOT
 from .notify import env
 
@@ -43,8 +44,10 @@ VOICE_LANG = {"hi_latn": "hi"}  # the Roman-script owner hears the Hindi renderi
 # 0.19, RTF 0.08; MMS-hin was as clear, 5x slower and non-commercial); Marathi / Gujarati / English: MMS-TTS,
 # the only engines that cover them here (CER 0.33 / 0.61 / 0.16, RTF ~0.42). Gujarati's CER is high, partly
 # faster-whisper's own Gujarati error: a native speaker should listen before relying on it. Tamil: MMS-tam,
-# not evaluated (there is no Tamil alert template yet).
+# not evaluated.
 CHOICE = {"hi": "piper-hi-priyamvada", "mr": "mms-mr", "gu": "mms-gu", "ta": "mms-ta", "en": "mms-en"}
+# Tamil, Telugu, Kannada, Malayalam, Bengali, Punjabi, Odia: MMS-TTS, NOT evaluated yet (server/regional_langs.yaml)
+CHOICE.update(regional.pick("tts"))
 CHOICE_NOTE = "docs/runs/tts_20261120T053436Z.json"
 _engines: dict[str, Any] = {}
 _lock = threading.Lock()
@@ -78,11 +81,16 @@ SPOKEN = {  # symbols the voices do not read: the same words, spelled out (still
     "ta": [("~", "சுமார் "), ("₹", " ரூபாய் "), ("–", ", "), ("·", ". "), ("=", " ")],
     "en": [("~", "about "), ("₹", " rupees "), ("–", ", "), ("·", ". "), ("=", " ")],
 }
+SPOKEN.update({c: [("~", w["approx"]), ("₹", w["rupee"]), ("–", ", "), ("·", ". "), ("=", " ")]
+               for c, w in regional.pick("spoken").items()})  # fmt: skip
+TO_WORD = {"hi": " से ", "mr": " ते ", "gu": " થી ", "en": " to "} | {
+    c: w["to"] for c, w in regional.pick("spoken").items()
+}
 
 
 def spoken(text: str, lang: str) -> str:
     """The template text as it is read aloud: symbols as words, '1,200-2,400' as '1200 to 2400'."""
-    to = {"hi": " से ", "mr": " ते ", "gu": " થી ", "ta": " முதல் ", "en": " to "}.get(lang, " - ")
+    to = TO_WORD.get(lang, " - ")
     t = re.sub(r"(\d),(\d)", r"\1\2", text)
     t = re.sub(
         r"₹\s*(\d+(?:\s*[-–]\s*\d+)?)", r"\1 ₹", t
@@ -106,6 +114,7 @@ DIGITS = {
     "gu": "શૂન્ય એક બે ત્રણ ચાર પાંચ છ સાત આઠ નવ",
     "ta": "பூஜ்ஜியம் ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது",
 }
+DIGITS.update(regional.pick("digits"))  # the same words for Tamil ... Odia
 ONES = [
     "zero",
     "one",
@@ -220,7 +229,9 @@ def _mms(repo: str) -> Any:
 PIPER = {"piper-hi-pratham": "vits-piper-hi_IN-pratham-medium", "piper-hi-priyamvada": "vits-piper-hi_IN-priyamvada-medium",
          "piper-hi-rohan": "vits-piper-hi_IN-rohan-medium"}  # fmt: skip
 MMS = {"mms-hi": "facebook/mms-tts-hin", "mms-mr": "facebook/mms-tts-mar", "mms-gu": "facebook/mms-tts-guj",
-       "mms-ta": "facebook/mms-tts-tam", "mms-en": "facebook/mms-tts-eng"}  # fmt: skip
+       "mms-ta": "facebook/mms-tts-tam", "mms-en": "facebook/mms-tts-eng", "mms-te": "facebook/mms-tts-tel",
+       "mms-kn": "facebook/mms-tts-kan", "mms-ml": "facebook/mms-tts-mal", "mms-bn": "facebook/mms-tts-ben",
+       "mms-pa": "facebook/mms-tts-pan", "mms-or": "facebook/mms-tts-ory"}  # fmt: skip
 
 
 def load(engine: str) -> Any:

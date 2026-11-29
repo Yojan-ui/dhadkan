@@ -2,7 +2,8 @@
 # which faults to expect and which sound band to watch are our starting guesses from general maintenance
 # practice (server/sound_words.json), not measurements. `model` is the trained listening model a machine
 # uses until it has its own data (edge/models/<model>); `hp` is an assumed motor size for the price card.
-# Local part names are everyday shop words; confirm them with the owner's dealer.
+# Local part names are everyday shop words; confirm them with the owner's dealer. The names in Tamil, Telugu,
+# Kannada, Malayalam, Bengali, Punjabi and Odia are in server/regional_langs.yaml (added at load).
 
 presets:
   powerloom:
@@ -79,3 +80,22 @@ district_language:
   ludhiana: hi
   kanpur: hi
   varanasi: hi
+  coimbatore: ta
+  tiruppur: ta
+  erode: ta
+  salem: ta
+  hyderabad: te
+  warangal: te
+  guntur: te
+  bengaluru: kn
+  belagavi: kn
+  hubballi: kn
+  kochi: ml
+  kannur: ml
+  kolkata: bn
+  howrah: bn
+  amritsar: pa
+  jalandhar: pa
+  cuttack: or
+  bhubaneswar: or
+  sambalpur: or

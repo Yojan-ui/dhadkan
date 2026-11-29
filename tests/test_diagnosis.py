@@ -28,7 +28,8 @@ def test_knowledge_base_is_complete():
     [
         (lambda kb: kb["faults"]["belt_slip"]["fix"].update(price_source=None), "needs a source"),
         (lambda kb: kb["faults"]["imbalance"]["fix"].update(price_source="made_up"), "unknown source"),
-        (lambda kb: kb["faults"]["looseness"]["what"].pop("mr"), "en/hi/mr"),
+        (lambda kb: kb["faults"]["looseness"]["what"].pop("mr"), "every owner language"),
+        (lambda kb: kb["faults"]["looseness"]["what"].pop("or"), "every owner language"),
         (lambda kb: kb["faults"]["cavitation"].pop("warranty"), "missing"),
         (
             lambda kb: kb["faults"]["imbalance"]["warranty"].update(period="2 years", source=None),

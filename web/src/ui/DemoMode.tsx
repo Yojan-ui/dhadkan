@@ -42,6 +42,13 @@ export function DemoMode({ state }: { state: State }) {
           <option value="hi_latn">Hindi (Roman script)</option>
           <option value="gu">Gujarati</option>
           <option value="mr">Marathi</option>
+          <option value="ta">Tamil (தமிழ்)</option>
+          <option value="te">Telugu (తెలుగు)</option>
+          <option value="kn">Kannada (ಕನ್ನಡ)</option>
+          <option value="ml">Malayalam (മലയാളം)</option>
+          <option value="bn">Bengali (বাংলা)</option>
+          <option value="pa">Punjabi (ਪੰਜਾਬੀ)</option>
+          <option value="or">Odia (ଓଡ଼ିଆ)</option>
           <option value="en">English</option>
         </select>
       </label>

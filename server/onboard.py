@@ -17,16 +17,19 @@ from typing import Any
 
 import yaml
 
+from . import regional
 from .config import ROOT
 
 PRESETS = ROOT / "data" / "presets.yaml"
 FACTORIES = ROOT / "data" / "factories"
-LANG_MENU = {"1": "hi", "2": "mr", "3": "gu", "4": "en", "5": "hi_latn"}
+LANG_MENU = {"1": "hi", "2": "mr", "3": "gu", "4": "en", "5": "hi_latn",
+             **{str(i): c for i, c in enumerate(regional.codes(), 6)}}  # 6 தமிழ் ... 12 ଓଡ଼ିଆ  # fmt: skip
 CLIP_SECONDS = 30
 
 Q: dict[str, dict[str, str]] = {
     "language": {"en": "Namaste. Dhadkan listens to your machines and tells you on WhatsApp before they break. "
-                       "Choose your language: 1 हिंदी, 2 मराठी, 3 ગુજરાતી, 4 English, 5 Hindi (Roman)"},
+                       "Choose your language: 1 हिंदी, 2 मराठी, 3 ગુજરાતી, 4 English, 5 Hindi (Roman), "
+                       + ", ".join(f"{i} {regional.load()[c]['native']}" for i, c in enumerate(regional.codes(), 6))},
     "district": {"en": "Which town or district is the factory in?", "hi": "फैक्ट्री किस शहर या ज़िले में है?",
                  "hi_latn": "Factory kis shehar ya zile mein hai?", "mr": "कारखाना कोणत्या गावात किंवा जिल्ह्यात आहे?",
                  "gu": "ફેક્ટરી કયા શહેર કે જિલ્લામાં છે?"},
@@ -77,13 +80,16 @@ Q: dict[str, dict[str, str]] = {
     "again": {"en": "Sorry, I did not understand. {q}", "hi": "माफ़ कीजिए, समझ नहीं आया। {q}",
               "hi_latn": "Maaf kijiye, samajh nahi aaya. {q}", "mr": "माफ करा, समजले नाही. {q}", "gu": "માફ કરશો, સમજાયું નહીં. {q}"},
 }  # fmt: skip
+for _step in Q:
+    if _step != "language":
+        regional.extend(Q[_step], "onboard", _step)
 STEPS = ["language", "district", "preset", "count", "shifts", "off_day", "power_cuts", "peak_season", "delivery",
          "output_inr", "workers", "supervisor", "mechanic", "dealer", "clip"]  # fmt: skip
 SCHEMA = "CREATE TABLE IF NOT EXISTS onboarding (phone TEXT PRIMARY KEY, state TEXT, profile TEXT);"
 
 
 def presets() -> dict[str, Any]:
-    return yaml.safe_load(PRESETS.read_text(encoding="utf-8"))
+    return regional.merge_presets(yaml.safe_load(PRESETS.read_text(encoding="utf-8")))
 
 
 def digits(phone: str) -> str:

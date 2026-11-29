@@ -7,13 +7,14 @@ from types import SimpleNamespace
 import pytest
 
 from server import coverage as cv
+from server import diagnosis
 from server.config import DATA
 from server.notify import service, whatsapp
 
 ON = date(2026, 11, 19)
 LOOM = {"name": "Loom 1", "name_local": "लूम 1", "type": "gearbox", "motor_hp": 2}
 PUMP = {"name": "Pump 1", "name_local": "पंप 1", "type": "pump", "motor_hp": 5}
-LANGS = ("en", "hi", "mr", "hi_latn", "gu")
+LANGS = diagnosis.LANGS
 
 
 @pytest.fixture
@@ -110,7 +111,7 @@ def test_owner_words_in_every_alert_language(store, lang):
     words = cv.alert_text(cov, lang)
     assert words.startswith("✅") and "1800-000-4471" in words and "₹5,000" in words
     assert "4 =" in words  # reply 4 = claim help
-    if lang in ("hi", "mr", "gu"):
+    if lang not in ("en", "hi_latn"):
         assert not any(w in words for w in ("covers this", "likely claimable"))  # not English
 
 
@@ -345,7 +346,9 @@ def test_agent_tool_answers_from_the_papers(alerts):
     live, _ = alerts
     t = oa.AgentTools(live, "run-test", "ta")
     cov = t.call("check_warranty_insurance", {"machine_id": "A-G1"})
-    assert cov["coverage"]["verdict"] == "claimable" and cov["owner_words"].startswith("✅ Warranty")
+    assert cov["coverage"]["verdict"] == "claimable" and cov["owner_words"].startswith(
+        "✅ வாரண்டி"
+    )  # Tamil words
     docs = t.call("read_machine_documents", {"machine_id": "A-G1"})
     assert {d["kind"] for d in docs["documents"]} == {"warranty", "insurance", "invoice"}
     assert "surveyor visits" in " ".join(d["text"] for d in docs["documents"])  # the agent can quote it
