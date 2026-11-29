@@ -179,4 +179,17 @@ http
   })
   .listen(PORT, "127.0.0.1", () => console.log(`Dhadkan WhatsApp link on http://127.0.0.1:${PORT}`));
 
+// A dropped connection can make the WhatsApp library throw outside any send (e.g. a retry request on a closed
+// socket during reconnect). Log it and keep running; the connection.update handler reconnects.
+let lastCrash = 0;
+const survive = (kind) => (err) => {
+  console.log(`${kind}: ${err?.message || err} (still running)`);
+  if (!ready && Date.now() - lastCrash > 30_000) {
+    lastCrash = Date.now();
+    setTimeout(() => (ready ? null : connect().catch((e) => console.log(`reconnect failed: ${e.message}`))), 5000);
+  }
+};
+process.on("unhandledRejection", survive("unhandled rejection"));
+process.on("uncaughtException", survive("uncaught error"));
+
 connect();
