@@ -244,3 +244,22 @@ the factory profile in the gate, never from a prompt, and never approves a purch
 ## Granite, knowledge base, Guardian, A2A
 
 The LLM layer, RAG, the Guardian and agent interop are described in [GRANITE.md](GRANITE.md).
+
+## Add-on modules (server/modules)
+
+A module plugs in through `base.Module` (tables `mod_<name>_*`, planner tools, events, owner words, outward actions,
+routes, screens) and is checked by `registry.Registry` before anything of it is installed: no name may collide, no tool
+or action may be named like a machine control, and every outward action needs its own approval kind. A module that
+fails is reported at `/api/modules` and skipped.
+
+| file | does |
+|---|---|
+| `registry.py` | loads, checks and wires modules; `DHADKAN_MODULES_OFF=a,b` switches some off |
+| `gate.py` | asks the owner through the maintenance agent's approvals, bound to the exact payload (hash), checked when created and when sent. `order_part` is bound the same way |
+| `replies.py`, `codes.py` | which question a reply answers. Module questions carry a code ("1 K7Q2"); a bare number reaches one only when nothing else waits for that phone; every other parser ignores a coded reply |
+| `consent.py` | permissions per factory, purpose, recipient and field: denied by default, they end by themselves, "permissions" and "revoke <code>", every use in the audit (ids and hashes only) |
+| `say.py`, `text/*.yaml` | owner text in every owner language, and the check every module message passes: dates, rupee amounts, amounts in words, options, numbers, part numbers |
+| `papers.py` | warranty and insurance papers, wrapped |
+
+The planner is not changed by a module's own events; listeners run after it and cannot fail an event. An action kind
+nobody can send is refused instead of being marked done.

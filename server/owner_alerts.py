@@ -93,10 +93,20 @@ class OwnerAlerts:
             {}
         )  # machine -> Granite's second look (or the rules fallback)
         # the machine's own papers (warranty card, insurance policy, invoice...): server/coverage.py
-        self.docs = coverage.DocStore(Path(node_db or NODE_DB).with_name("machine_docs"))
+        self.docs = coverage.DocStore(
+            Path(node_db or NODE_DB).with_name("machine_docs"), cloud_ok=self._cloud_ok
+        )
         from .onboard import Onboarding
 
         self.onboard = Onboarding(live.c.db, learning_days=int(live.c.cfg.get("learning_days", 7)))
+
+    def _cloud_ok(self, machine: dict[str, Any], sha: str) -> bool:
+        """May this machine's paper be read by the cloud model? Only with a key, and the owner's permission."""
+        if not env.get("ANTHROPIC_API_KEY") or env.get("DHADKAN_LLM") == "0":
+            return False
+        brain = getattr(self.live, "brain", None)
+        consent = brain.modules.consent if brain is not None else None
+        return bool(consent and consent.cloud_reading(machine["factory"], sha))
 
     @property
     def provider(self) -> str:
@@ -395,6 +405,11 @@ class OwnerAlerts:
         ("status", "kitna kharcha", "kab aayega mistri", "band karo"); then a reply to an open alert; then
         an answer to one of the planner's questions or measurement requests; otherwise onboarding."""
         brain = getattr(self.live, "brain", None)
+        # a module's question or words (server/modules/replies.py): only when there is no doubt
+        if brain is not None:
+            got = brain.modules.replies.route(phone, text)
+            if got is not None:
+                return got
         desk = getattr(brain, "desk", None)
         if desk is not None and desk.is_mechanic(phone):
             got = desk.handle(phone, text)

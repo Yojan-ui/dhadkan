@@ -115,6 +115,13 @@ class Brain:
         self.transport.send = self._send_out
         self.agent.on_verified = self._signed_record
         live.brain = self
+        from .modules.consent import ConsentModule
+        from .modules.papers import PapersModule
+        from .modules.registry import CORE_KINDS, Registry
+
+        self.core_kinds = CORE_KINDS
+        self.modules = Registry(self)  # the add-on modules (server/modules)
+        self.modules.load([lambda: ConsentModule(self.modules), lambda: PapersModule(self.modules)])
         if backfill:
             self.backfill()
         for mid in self.c.machines:  # health from what is already stored, before the next reading arrives
@@ -319,6 +326,8 @@ class Brain:
         from .notify import env
         from .wa_loops import owner_phone
 
+        if kind not in self.core_kinds:  # a module's action, or nothing: an unknown kind is never "done"
+            return self.modules.send(kind, payload)
         mid = payload.get("machine")
         # the command centre's own Twilio path (server/cc_whatsapp.py, DHADKAN_CC_WHATSAPP=1): booking question with
         # a ref, the owner's "1" / "2" decides it. Off, it only logs (status "off") and the WhatsApp loops below run.
@@ -380,7 +389,7 @@ class Brain:
     def open_approval(self, factory: str) -> dict[str, Any] | None:
         """A booking or purchase approval waiting for this factory's owner (answered with 1 / 2)."""
         for a in self.store.approvals(status="requested"):
-            if a["kind"] in ("booking", "purchase") and a["case_id"]:
+            if a["kind"] in ("booking", "purchase") and a["case_id"] and not a["case_id"].startswith("mod:"):
                 c = self.store.case(a["case_id"])
                 if self.c.machines.get(c["machine"], {}).get("factory") == factory:
                     return a
@@ -402,7 +411,10 @@ class Brain:
         self, approval_id: str, decision: str, by: str, channel: str, ref: str | None = None
     ) -> dict[str, Any]:
         with self.lock:
-            if self.store.approval(approval_id) is None:
+            row = self.store.approval(approval_id)
+            if row is None or str(row["case_id"]).startswith(
+                "mod:"
+            ):  # a module's question: the coded reply decides
                 raise KeyError(approval_id)
             out = self.agent.decide(
                 approval_id, decision, by=by, channel=channel, ref=ref or f"{channel}:{int(time.time())}"

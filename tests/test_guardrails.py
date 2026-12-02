@@ -204,7 +204,7 @@ def test_no_cloud_llm_sdk_anywhere_in_the_code():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    files = [*root.glob("server/planner/**/*.py"), *root.glob("server/a2a/**/*.py"),
+    files = [*root.glob("server/planner/**/*.py"), *root.glob("server/a2a/**/*.py"), *root.glob("server/modules/**/*.py"),
              *(root / "server" / n for n in ("provider.py", "kb.py", "live_feed.py", "llm_check.py",
                                              "voice.py", "wa_loops.py"))]  # fmt: skip
     # plain substrings: \b would miss ANTHROPIC_API_KEY (the underscore is a word character)

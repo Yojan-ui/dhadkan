@@ -36,7 +36,7 @@ from typing import Any
 from server import costs as cost_model
 from server import kb, route
 from server.a2a import client as a2a_client
-from server.maint.agent import RANK, ApprovalRequired, MaintenanceAgent, Waiting
+from server.maint.agent import RANK, ApprovalRequired, MaintenanceAgent, Waiting, payload_sha
 from server.maint.store import Store
 from server.maint.tools import OWNER_WORD, PARTS, ROOT, Unavailable, _load, cost_range, inspection_cost
 from server.owner_agent import DAYS, inr, ist
@@ -115,7 +115,9 @@ OPTION = {"type": "object", "additionalProperties": False, "required": ["label",
           "properties": {"label": {**S, "description": "short words the owner reads after the number"},
                          "means": {"type": "string", "enum": list(MEANS)},
                          "technician": {**NS, "description": "technician id, only for approve_booking"},
-                         "day": {**NS, "description": "visit day YYYY-MM-DD, only for approve_booking"}}}  # fmt: skip
+                         "day": {**NS, "description": "visit day YYYY-MM-DD, only for approve_booking"},
+                         "part": {**NS, "description": "part exactly as check_parts gave it, only for approve_purchase"},
+                         "dealer": {**NS, "description": "dealer exactly as check_parts gave it, only for approve_purchase"}}}  # fmt: skip
 WAIT = {"type": "object", "additionalProperties": False, "required": ["label", "wait_days"],
         "properties": {"label": S, "wait_days": {**INT, "description": "0 = fix now"}}}  # fmt: skip
 
@@ -211,6 +213,7 @@ class Env:
     ctx: dict[str, Any] | None = None  # the event context the model was given (knowledge, case)
     on_guardian: Callable[[str, dict[str, Any]], None] | None = None  # every Guardian verdict, for the audit
     a2a_http: Any = None  # the HTTP client for partner agents (tests pass a fake)
+    modules: Any = None  # server/modules/registry.Registry: the add-on modules' tools
 
 
 def load_orders(path: Any = None) -> list[dict[str, Any]]:
@@ -245,7 +248,7 @@ class ToolBox:
     # ------------------------------------------------------------------ dispatch
     @property
     def specs(self) -> list[dict[str, Any]]:
-        return SPECS
+        return SPECS + (self.e.modules.tool_specs() if self.e.modules is not None else [])
 
     def now(self) -> datetime:
         return datetime.fromtimestamp(self.a.clock())
@@ -262,25 +265,29 @@ class ToolBox:
 
     def dispatch(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         """Validate, run, record. Unknown tools and bad input come back as errors; nothing else happens."""
-        if name not in TOOL_NAMES:
+        add_on = self.e.modules.tool(name) if self.e.modules is not None and name not in TOOL_NAMES else None
+        if name not in TOOL_NAMES and add_on is None:
             return {"error": f"unknown tool {name!r}; the tools are: {', '.join(sorted(TOOL_NAMES))}"}
-        spec = next(t for t in SPECS if t["name"] == name)
+        spec = add_on.spec if add_on else next(t for t in SPECS if t["name"] == name)
+        outward = list(add_on.outward) if add_on else OUTWARD_TEXT.get(name, [])
         try:
             validate(spec["input_schema"], args)
-            for k in OUTWARD_TEXT.get(name, []):
+            for k in outward:
                 self._grounded(name, str(args.get(k) or ""))
             if name == "ask_owner":
                 for o in args["options"]:
-                    self._grounded(name, o["label"])
-            if name in GUARDED_TEXT:  # option labels are the owner's own answers ("Maine band kar di"): no G1
-                text = " ".join(str(args.get(k) or "") for k in OUTWARD_TEXT[name])
+                    for k in ("label", "part", "dealer"):  # all three reach the owner
+                        self._grounded(name, str(o.get(k) or ""))
+            # option labels are the owner's own answers ("Maine band kar di"): no G1
+            if name in GUARDED_TEXT or (add_on and outward):
+                text = " ".join(str(args.get(k) or "") for k in outward)
                 labels = " ".join(o["label"] for o in args.get("options", []))
                 self._guard(
                     name, guardian.review_text(text, self.facts(), check_numbers=False, labels=labels)
                 )
             if name in guardian.PAID:
                 self._guard(name, guardian.review_paid(self.s, self.a, name, args))
-            out = getattr(self, f"t_{name}")(**args)
+            out = add_on.run(self, **args) if add_on else getattr(self, f"t_{name}")(**args)
         except ToolInputError as e:
             out = {"error": str(e)}
         except ApprovalRequired as e:
@@ -713,8 +720,15 @@ class ToolBox:
                                         (insp["low_inr"], insp["high_inr"]))  # fmt: skip
                 o["approval"] = aid
             elif o["means"] == "approve_purchase":
+                if not o.get("part") or not o.get("dealer"):
+                    raise ToolInputError("approve_purchase needs part and dealer, as check_parts gave them")
+                buy = {"part": o["part"], "dealer": o["dealer"]}
+                o["label"] = (
+                    f"{o['label']}: {o['part']} ({o['dealer']})"  # the owner reads what is bought, from whom
+                )
                 aid = f"{case_id}:purchase:{_h(o['label'])}"
-                self.s.request_approval(aid, case_id, "purchase", f"Buy for {m['name']}: {o['label']}")
+                self.s.request_approval(aid, case_id, "purchase", f"Buy for {m['name']}: {o['label']}",
+                                        payload_sha=payload_sha("order_part", buy))  # fmt: skip
                 o["approval"] = aid
             elif o["means"] == "stop_noted":
                 aid = f"{case_id}:production_stop"

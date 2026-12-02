@@ -3,6 +3,7 @@
 import pytest
 
 from server import kb, provider
+from server.maint.agent import payload_sha
 from server.planner import guardian
 from server.planner.guardian import Facts, facts_from, review_text
 from tests.test_planner_core import Script, alarm, make_world, sent, text, tool, turn
@@ -91,7 +92,8 @@ def test_g5_paid_actions_need_a_logged_approval_of_their_kind(tmp_path, monkeypa
         w.store, w.agent, "order_part", {"case_id": cid, "part": "bearing", "dealer": "d"}
     )
     assert not v["ok"] and rules(v) == ["no_logged_approval"]
-    w.store.request_approval(f"{cid}:purchase", cid, "purchase", "Buy a bearing")
+    sha = payload_sha("order_part", {"part": "bearing", "dealer": "d"})
+    w.store.request_approval(f"{cid}:purchase", cid, "purchase", "Buy a bearing", payload_sha=sha)
     w.store.decide(f"{cid}:purchase", "approved", "owner", "whatsapp", "wa:7")
     v = guardian.review_paid(
         w.store, w.agent, "order_part", {"case_id": cid, "part": "bearing", "dealer": "d"}

@@ -6,6 +6,7 @@ import { LANGS, type Lang } from "./langs";
 import { OwnerScreen } from "./screens/Owner";
 import { RecorderScreen } from "./screens/Recorder";
 import { PhonesScreen } from "./screens/Phones";
+import { ModulesScreen } from "./screens/Modules";
 import { TwinScreen } from "./iso/TwinScreen";
 import { LazyMotion, domAnimation } from "framer-motion";
 import { get, post, store, useConnected, useLive, useMeta, type Machine, type PastReading } from "./api";
@@ -35,6 +36,10 @@ export default function App() {
     return <OwnerScreen factory={q.get("f") ?? "A"} lang={LANGS.includes(lang) ? lang : "hi"} />;
   }
   if (view === "mechanic") return <MechanicScreen factory={q.get("f")} />;
+  if (view === "modules") {
+    const lang = (q.get("lang") ?? "hi") as Lang;
+    return <ModulesScreen factory={q.get("f") ?? "A"} lang={LANGS.includes(lang) ? lang : "hi"} />;
+  }
   if (view === "mill") return <MillScreen />;
   if (view === "record") return <RecorderScreen />; // live recorder (PWA): a phone or the laptop mic
   if (view === "phones") return <PhonesScreen />; // the owner's and the mechanic's WhatsApp, simulated

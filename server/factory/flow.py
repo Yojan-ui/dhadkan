@@ -33,6 +33,7 @@ from typing import Any
 import yaml
 
 from .. import whatsapp
+from ..modules import codes
 from ..notify import env
 
 CONTACTS = Path(__file__).with_name("contacts.yaml")
@@ -69,6 +70,8 @@ def expand(value: str) -> str:
 
 
 def parse_choice(text: str) -> str | None:
+    if codes.find(text):  # a module question's code: server/modules/replies.py
+        return None
     words = set(re.findall(r"[\wऀ-ॿ]+", text.lower()))
     hits = {k for k, vocab in CHOICE.items() if words & vocab}
     return hits.pop() if len(hits) == 1 else None

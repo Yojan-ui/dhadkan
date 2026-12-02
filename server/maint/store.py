@@ -75,6 +75,9 @@ class Store:
         self.db = sqlite3.connect(str(path), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        if "payload_sha" not in {r[1] for r in self.db.execute("PRAGMA table_info(approvals)")}:
+            self.db.execute("ALTER TABLE approvals ADD COLUMN payload_sha TEXT")  # what exactly was approved
+            self.db.commit()
         self.clock = clock
 
     # -- audit ------------------------------------------------------------------------------------
@@ -228,11 +231,20 @@ class Store:
 
     # -- approvals --------------------------------------------------------------------------------
     def request_approval(self, approval_id: str, case_id: str, kind: str, summary: str,
-                         amount: tuple[int, int] | None = None) -> bool:  # fmt: skip
+                         amount: tuple[int, int] | None = None, payload_sha: str | None = None) -> bool:  # fmt: skip
         cur = self.db.execute(
-            "INSERT OR IGNORE INTO approvals (id, case_id, kind, summary, amount_low, amount_high, status, requested)"
-            " VALUES (?,?,?,?,?,?,?,?)",
-            (approval_id, case_id, kind, summary, *(amount or (None, None)), "requested", self.clock()),
+            "INSERT OR IGNORE INTO approvals (id, case_id, kind, summary, amount_low, amount_high, status, requested,"
+            " payload_sha) VALUES (?,?,?,?,?,?,?,?,?)",
+            (
+                approval_id,
+                case_id,
+                kind,
+                summary,
+                *(amount or (None, None)),
+                "requested",
+                self.clock(),
+                payload_sha,
+            ),
         )
         self.db.commit()
         return cur.rowcount == 1

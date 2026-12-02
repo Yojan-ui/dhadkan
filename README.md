@@ -111,6 +111,7 @@ Other screens on the same server:
 | `http://127.0.0.1:8600/?view=owner&f=A&lang=hi` | the owner's phone screen in Hindi |
 | `http://127.0.0.1:8600/?view=mechanic&f=A` | the mechanic's phone screen |
 | `http://127.0.0.1:8600/?view=mill` | the flour-mill story, step by step |
+| `http://127.0.0.1:8600/?view=modules&f=A&lang=hi` | the owner's permissions and the add-on modules |
 
 Click any machine for its side panel: health, live spectrogram, 14-day trend, diagnosis, and the
 **Warranty & insurance** papers (sample papers are loaded for Loom 1 and Pump 1; you can upload your own).
@@ -269,7 +270,8 @@ Dhadkan keeps each machine's papers and checks them on every alert ([server/cove
 1. **Upload once.** In the machine's side panel (click a machine on the Digital Twin), upload the warranty
    card, insurance policy, invoice, AMC or manual as a PDF, photo or text file. The owner can also just send
    a photo or PDF of the paper on WhatsApp; it is filed against the machine of their latest alert.
-2. **Read.** With `ANTHROPIC_API_KEY`, Claude Fable 5.2 reads the paper (PDFs and photos too) into fields
+2. **Read.** With `ANTHROPIC_API_KEY`, and once the owner has said yes to it on WhatsApp ("1" and a code; "revoke"
+   ends it), Claude Fable 5.2 reads the paper (PDFs and photos too) into fields
    through a JSON schema, with an exact quote from the paper for each field: who issued it, number, valid
    from and till, what it covers and excludes, deductible, claim deadline, claim steps, whom to call, and
    what voids it. Offline, a rule reader handles text and text PDFs.
@@ -474,8 +476,9 @@ The summary below is written by `python -m edge.results` from the records in `do
   We haven't switched detectors: that needs fresh field data, not the test split we already looked at.
 - **No Android app.** The `.tflite` is exported and timed on a laptop CPU. Phone speed and battery are
   not measured.
-- **No real WhatsApp message has been sent.** No keys are configured; templates still need Meta
-  approval (docs/WHATSAPP_TEMPLATES.md). Spoken (voice) alerts are not built.
+- **WhatsApp has been used through the built-in link only** (`tools/wa-web`, unofficial, one Mac, 28 Nov 2026).
+  Templates still need Meta approval (docs/WHATSAPP_TEMPLATES.md). Spoken alerts (`server/voice.py`) exist; only
+  the languages in `docs/runs/tts_*.json` were evaluated, on a laptop.
 - **Granite's diagnosis is not evaluated on CWRU yet:** `scripts/eval_understand.py` runs it (Ollama, slow on CPU).
 - **No field recordings and no owner interviews yet.** Every factory, owner and phone number in the
   demo is invented. `scripts/score_recording.py` and docs/FIELD_NOTES.md are ready for the first visit.
@@ -498,7 +501,7 @@ The summary below is written by `python -m edge.results` from the records in `do
   intermittent for fan id_00 (B-F1, A-F1: a fault reading every few cycles, so the case stays at "measure
   again") and persistent for fan id_02 (C-F1, C-F2), which the scenario uses. Performance counts only
   "reported running per reading cycle"; there is no production counter, so no OEE.
-- **The planner has not been run on Granite for the full record.** Its evaluation (RESULTS.md 8, 36
+- **The planner has not been run on Granite for the full record.** Its evaluation (RESULTS.md 8, 40
   scenarios, 0 gate violations) uses a scripted mock policy, so it measures the planner's code (gate,
   grounding, re-planning, bounds, languages), not Granite's judgement; `make eval-agent LIVE=1` is the
   live run. Without a key the planner hands every case to the fixed plan. The named agents on the
@@ -508,6 +511,11 @@ The summary below is written by `python -m edge.results` from the records in `do
   costs are assumptions (`data/sim/costs.json`). A photo request is stored, not analysed.
 - **ESP32 node untested on hardware.** `hardware/esp32_vibration` is written; the server side is
   tested with a simulated device only.
+- **Add-on modules** (`server/modules`, docs/ADDONS_PLAN.md): the registry, the reply codes, payload-bound approvals,
+  permissions and the text check are built; of the 13 planned modules only the registry is. Permissions cover the
+  cloud reading of papers; the WhatsApp alert writer (`server/wa_agent.py`) still sends alert facts to Claude when a
+  key is set, and recordings are still kept without asking. Module questions do not wait for quiet hours yet. Texts
+  in seven languages are drafts.
 - **The agent cannot control a machine.** No tool stops, slows or switches one; paid actions need the
   owner's approval for that case (`tests/test_maint_agent.py`, `tests/test_guardrails.py`).
 
