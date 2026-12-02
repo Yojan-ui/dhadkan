@@ -72,6 +72,23 @@ Then fill in `.env`:
 With `NGROK_AUTHTOKEN` set, the demo prints a URL. Paste `<that URL>/whatsapp/twilio` (method POST) into
 Twilio's sandbox setting *When a message comes in*.
 
+**4b. Optional: let a Lyzr Agent Studio agent write the alerts**
+
+[Lyzr Agent Studio](https://studio.lyzr.ai) can host the agent that writes each stage's WhatsApp messages
+(owner and supervisor, in the owner's language). Dhadkan still fetches every fact itself (health, diagnosis,
+mechanic, part stock), and every message the Lyzr agent writes goes through the same check as before: a ₹
+figure or number no tool returned, an owner text over 700 characters or one without the 1 / 2 / 3 line is
+refused and sent back once to be rewritten; anything still missing goes out as the faults.yaml template.
+The planner stays on local Granite.
+
+1. In Studio, top right, open **API keys** and copy your key into `.env` as `LYZR_API_KEY=`.
+2. Run `make lyzr-setup` (Windows: `.\dev.ps1 lyzr-setup`). It creates the "Dhadkan Alert Writer" agent in
+   your Studio, saves `LYZR_AGENT_ID` to `.env`, and sends one test alert. If creating fails, make the agent
+   in Studio by hand (**Create Agent → Agent**) with the text from `python -m tools.lyzr_agent show`, then
+   copy its id from the agent's API panel into `.env` as `LYZR_AGENT_ID=`.
+3. Restart the demo. The Messages timeline shows `lyzr: asked agent ...` for each stage.
+   `DHADKAN_WA_ENGINE=claude|lyzr|template` forces one engine; `DHADKAN_LYZR=0` turns Lyzr off.
+
 **5. Start the demo**
 
 ```bash

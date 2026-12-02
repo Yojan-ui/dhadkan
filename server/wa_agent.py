@@ -8,12 +8,16 @@ server/factory/contacts.yaml. Guardrails, in code:
   * Nothing here books, buys or stops anything: booking happens only on the owner's "1"
     (server/factory/flow.py), and there is no stop tool.
   * API failure, no key or a refusal -> the same message filled from faults.yaml (owner_template).
+Engines, first that is set up: Lyzr Agent Studio (LYZR_API_KEY + LYZR_AGENT_ID, server/lyzr.py: the facts are
+fetched in code and the hosted agent only writes, through the same check()), then Claude (ANTHROPIC_API_KEY),
+then the templates. DHADKAN_WA_ENGINE=claude|lyzr|template picks one.
 Every tool step is logged (flow.log) and shown in the Digital Twin's Messages timeline.
 """
 
 import json
 import os
 import re
+import uuid
 from typing import Any
 
 from .notify import env
@@ -137,8 +141,54 @@ def summary(out: Any) -> str:
     return str(out)[:160]
 
 
+def engine() -> str:
+    """Which engine writes the stage messages: lyzr, claude or template."""
+    from . import lyzr
+
+    pick = (env.get("DHADKAN_WA_ENGINE") or "").lower()
+    if pick in ("lyzr", "claude", "template"):
+        return pick
+    if lyzr.configured():
+        return "lyzr"
+    return "claude" if env.get("ANTHROPIC_API_KEY") else "template"
+
+
+def compose_lyzr(h: Handlers, task: str, roles: set[str]) -> None:
+    """Facts by code, words by the Lyzr agent, every message through check(); one rewrite round for refusals."""
+    from . import lyzr
+
+    m = h.machine
+    facts = {
+        "health": h.get_machine_health(m),
+        "diagnosis": h.diagnose_fault(m),
+        "mechanic": h.find_mechanic(""),
+    }
+    part = (facts["diagnosis"] or {}).get("part") or ""
+    if part:
+        facts["part_stock"] = h.check_part_stock(part)
+    session = f"dhadkan-{m}-{h.stage}-{uuid.uuid4().hex[:8]}"
+    msg = (f"TASK: {task}\nOnly write for these roles: {sorted(roles)}.\n"
+           f"FACTS: {json.dumps(facts, ensure_ascii=False, default=str)}")  # fmt: skip
+    for _ in range(2):  # first draft, then one rewrite of whatever was refused
+        h.flow.log(
+            m, "agent", "agent", None, f"lyzr: asked agent for {sorted(roles - set(h.sent))}", kind="tool"
+        )
+        drafts = lyzr.parse_messages(lyzr.chat(msg, session_id=session))
+        refused = []
+        for role in sorted(roles - set(h.sent)):
+            text = drafts.get(role)
+            if not text:
+                continue
+            res = h.send_whatsapp(role, text)
+            if not res.get("sent"):
+                refused.append(f"{role}: {res.get('error')}")
+        if not refused:
+            return
+        msg = "REFUSED, rewrite only these and reply with the same JSON shape: " + "; ".join(refused)
+
+
 def compose(flow: Any, machine: str, stage: str, roles: set[str], client: Any = None) -> dict[str, str]:
-    """Claude writes and sends this stage's messages to `roles`; whatever it did not send, the templates do."""
+    """Lyzr or Claude writes and sends this stage's messages to `roles`; whatever it did not send, the templates do."""
     h = Handlers(flow, machine, stage, roles)
     handlers = {t["name"]: getattr(h, t["name"]) for t in TOOLS}
     lang = flow.contact("owner")["language"]
@@ -152,7 +202,14 @@ def compose(flow: Any, machine: str, stage: str, roles: set[str], client: Any = 
             "The supervisor's message: what to do this shift, in one or two lines; the owner decides on stopping. "
             "Start each message with the role in brackets, e.g. [Owner].")  # fmt: skip
     sent: dict[str, str] = {}
-    if env.get("ANTHROPIC_API_KEY") or client is not None:
+    if client is None and engine() == "lyzr":
+        try:
+            compose_lyzr(h, task, roles)
+        except Exception as e:  # Lyzr down, bad key, no credits: the templates still go out
+            flow.log(machine, "agent", "agent", None, f"Lyzr unavailable ({type(e).__name__}); template used",
+                     kind="tool")  # fmt: skip
+        sent = dict(h.sent)
+    elif client is not None or engine() == "claude":
         try:
             run_agent(task, handlers, client=client)
             sent = dict(h.sent)
