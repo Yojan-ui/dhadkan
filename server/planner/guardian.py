@@ -133,6 +133,11 @@ def review_paid(store: Any, agent: Any, tool: str, args: dict[str, Any]) -> dict
         ok_ids = {p["approval"] for p in case["context"].get("proposed", [])
                   if p["technician"] == args.get("technician") and p["day"] == args.get("day")}  # fmt: skip
         approved = [a for a in approved if a["id"] in ok_ids or a.get("decided_by") == "policy"]
+    if tool == "order_part":  # the approved part, from the approved dealer
+        from server.maint.agent import payload_sha
+
+        sha = payload_sha(tool, {"part": args.get("part"), "dealer": args.get("dealer")})
+        approved = [a for a in approved if a["payload_sha"] == sha]
     if (
         not approved
         and tool == "book_job"

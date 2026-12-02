@@ -1,5 +1,6 @@
 """Module registry (server/modules): plug-ins cannot collide, control a machine or break the alarms; a "1" reaches
-exactly one question; approvals bind the exact payload; consent is denied by default; owner text is grounded."""
+exactly one question; approvals bind the exact payload; consent is denied by default; owner text is grounded.
+"""
 
 import string
 
@@ -44,7 +45,11 @@ class Demo(Module):
         return {"demo_event": self.seen.append, "daily_tick": lambda ev: self.seen.append(ev)}
 
     def intents(self):
-        return [Intent("demo_hello", lambda text: {} if text == "demo hello" else None, lambda ctx: "demo says hello")]
+        return [
+            Intent(
+                "demo_hello", lambda text: {} if text == "demo hello" else None, lambda ctx: "demo says hello"
+            )
+        ]
 
     def actions(self):
         return [Action("demo_share", "demo_approval", self._send)]
@@ -52,13 +57,16 @@ class Demo(Module):
     def daily(self, now):
         self.days.append(now)
 
+    def answered(self, question, option):
+        self.seen.append((question["key"], option["means"]))
+
     def _send(self, payload):
         self.sent.append(payload)
         return {"id": "demo:1", "status": "sent"}
 
 
 def fresh(**kw):
-    return type("M", (Demo,), kw)()
+    return type("M", (Module,), kw)()
 
 
 @pytest.fixture()
@@ -77,7 +85,9 @@ def world(tmp_path, monkeypatch):
     live.alerts = OwnerAlerts(live, tmp_path / "node.db", providers=(rec, rec))
     demo = Demo()
     brain.modules.add(demo)
-    return type("W", (), dict(app=app, live=live, brain=brain, rec=rec, demo=demo, mods=brain.modules))
+    return type(
+        "W", (), {"app": app, "live": live, "brain": brain, "rec": rec, "demo": demo, "mods": brain.modules}
+    )
 
 
 def said(w):
@@ -88,7 +98,7 @@ def ask(w, key="k1", purpose="test", payload=None):
     return w.mods.replies.ask(
         module="demo", factory="A", key=key, text=f"Question {key}", payload=payload or {"to": "x"},
         options=[{"label": "Yes", "means": "approve"}, {"label": "No", "means": "decline"}],
-        kind="demo_approval", on_answer=lambda q, opt: w.demo.seen.append((q["key"], opt["means"])),
+        kind="demo_approval",
     )  # fmt: skip
 
 
@@ -100,42 +110,42 @@ def test_modules_are_listed_with_their_label(world):
     assert set(rows["consent"]["title"]) == set(diagnosis.LANGS)
 
 
+T = lambda n: lambda self: [Tool(spec(n), lambda box: {})]  # noqa: E731
+A = lambda k, g: lambda self: [Action(k, g, print)]  # noqa: E731
+
+
 @pytest.mark.parametrize(
-    "bad",
+    ("bad", "why"),
     [
-        dict(name="demo"),  # same name twice
-        dict(name="d2", tools=lambda self: [Tool(spec("book_job"), lambda box: {})], actions=lambda self: [],
-             events=lambda self: {}),
-        dict(name="d3", tools=lambda self: [Tool(spec("stop_loom"), lambda box: {})], actions=lambda self: [],
-             events=lambda self: {}),
-        dict(name="d4", tools=lambda self: [], actions=lambda self: [Action("book_job", "x", print)],
-             events=lambda self: {}),
-        dict(name="d5", tools=lambda self: [], actions=lambda self: [Action("power_off", "x", print)],
-             events=lambda self: {}),
-        dict(name="d6", tools=lambda self: [], actions=lambda self: [Action("share_x", "booking", print)],
-             events=lambda self: {}),
-        dict(name="d7", tools=lambda self: [], actions=lambda self: [Action("share_y", "", print)],
-             events=lambda self: {}),
-        dict(name="d8", tools=lambda self: [], actions=lambda self: [], events=lambda self: {},
-             schema=lambda self: "CREATE TABLE cases_copy (id TEXT);"),
-        dict(name="d9", tools=lambda self: [], actions=lambda self: [], events=lambda self: {}, label="REAL"),
+        ({"name": "demo"}, "taken"),
+        ({"name": "d2", "tools": T("book_job")}, "taken"),
+        ({"name": "d3", "tools": T("stop_loom")}, "machine control"),
+        ({"name": "d4", "actions": A("book_job", "x")}, "taken"),
+        ({"name": "d5", "actions": A("power_up", "x")}, "machine control"),
+        ({"name": "d6", "actions": A("share_x", "booking")}, "own approval"),
+        ({"name": "d7", "actions": A("share_y", "")}, "own approval"),
+        ({"name": "d8", "schema": lambda self: "CREATE TABLE IF NOT EXISTS cases_copy (id TEXT);"}, "schema"),
+        ({"name": "d9", "schema": lambda self: "DROP TABLE approvals;"}, "schema"),
+        ({"name": "e1", "label": "REAL"}, "label"),
+        ({"name": "e2", "events": lambda self: {"demo_event": print}}, "another module"),
+        ({"name": "e3", "intents": lambda self: [Intent("demo_hello", print, print)]}, "taken"),
+        ({"name": "e4", "actions": A("share_z", "demo_approval")}, "own approval"),
     ],
-)  # fmt: skip
-def test_collisions_control_words_and_ungated_actions_are_refused(world, bad):
-    with pytest.raises(ModuleError):
+)
+def test_collisions_control_words_and_ungated_actions_are_refused(world, bad, why):
+    with pytest.raises(ModuleError, match=why):
         world.mods.add(fresh(**bad))
 
 
 def test_a_broken_module_is_reported_and_alarms_still_work(tmp_path, monkeypatch, world):
-    def boom(self):
+    def boom(*a):
         raise RuntimeError("broken")
 
     world.mods.load([lambda: fresh(name="broken", schema=boom)])
     assert world.mods.status["broken"]["status"] == "failed"
     assert any(r["event"] == "module_failed" for r in world.brain.store.audit())
     world.live.step(1)  # the tick, the agents and the events still run
-    late = fresh(name="late", tools=lambda self: [], actions=lambda self: [], intents=lambda self: [],
-                 events=lambda self: {"daily_tick": boom}, daily=boom)  # fmt: skip
+    late = fresh(name="late", events=lambda self: {"daily_tick": boom}, daily=boom)
     world.mods.add(late)
     ev = world.brain.bus.emit("daily_tick", idem="day:x", payload={"day": "x"})
     assert world.brain.bus.handle(ev) is not None  # the planner's answer is kept
@@ -225,15 +235,21 @@ def test_a_purchase_approval_names_its_part_and_dealer(tmp_path, monkeypatch):
     opt = {"label": "Haan, lao", "means": "approve_purchase", "technician": None, "day": None}
     later = {"label": "Baad mein", "means": "later", "technician": None, "day": None}
     args = {"case_id": "C-G1#1", "question": "Part mangaun?"}
+    got = box.dispatch("check_parts", {"fault": "belt_slip", "machine_type": "fan"})["dealers"]
+    part, dealer = got[0]["part"], got[0]["dealer"]
     assert "part" in box.dispatch("ask_owner", {**args, "options": [opt, later]})["error"]
-    q = box.dispatch("ask_owner", {**args, "options": [{**opt, "part": "V-belt B-42", "dealer": "D1"}, later]})
+    q = box.dispatch("ask_owner", {**args, "options": [{**opt, "part": part, "dealer": dealer}, later]})
     w.agent.decide(q["options"][0]["approval"], "approved", by="owner", channel="whatsapp", ref="m")
-    for part, dealer in (("V-belt A-38", "D1"), ("V-belt B-42", "D2")):
-        out = box.dispatch("order_part", {"case_id": "C-G1#1", "part": part, "dealer": dealer})
+    assert part in q["text"] and dealer in q["text"]  # the owner reads what is bought, from whom
+    for p, d in (("another part", dealer), (part, "another dealer")):
+        out = box.dispatch("order_part", {"case_id": "C-G1#1", "part": p, "dealer": d})
         assert out["gate"] in ("guardian", "approval_required")
-    assert box.dispatch("order_part", {"case_id": "C-G1#1", "part": "V-belt B-42", "dealer": "D1"})["status"] == "ordered"
+    assert (
+        box.dispatch("order_part", {"case_id": "C-G1#1", "part": part, "dealer": dealer})["status"]
+        == "ordered"
+    )
     orders = [x for x in w.transport.sent if x["kind"] == "order_part"]
-    assert [(x["part"], x["dealer"]) for x in orders] == [("V-belt B-42", "D1")]
+    assert [(x["part"], x["dealer"]) for x in orders] == [(part, dealer)]
 
 
 # ---------------------------------------------------------------- "1" reaches exactly one question
@@ -335,7 +351,9 @@ def test_the_twilio_flow_and_the_test_route_use_the_same_router(world, monkeypat
     monkeypatch.setattr("server.notify.whatsapp.verify_twilio_signature", lambda *a: True)
     monkeypatch.setenv("TWILIO_TOKEN", "t")
     c = TestClient(world.app)
-    r = c.post("/whatsapp/twilio", data={"From": f"whatsapp:{OWNER_A}", "Body": f"1 {q['ref']}", "NumMedia": "0"})
+    r = c.post(
+        "/whatsapp/twilio", data={"From": f"whatsapp:{OWNER_A}", "Body": f"1 {q['ref']}", "NumMedia": "0"}
+    )
     assert r.status_code == 200 and world.demo.seen == [("k1", "approve")] and sent
     q2 = ask(world, "k2")
     assert c.post("/api/alerts/reply", json={"phone": OWNER_A, "text": f"1 {q2['ref']}"}).status_code == 200
@@ -344,10 +362,21 @@ def test_the_twilio_flow_and_the_test_route_use_the_same_router(world, monkeypat
 
 def test_a_module_question_never_confuses_the_planner(world):
     ask(world)
-    ev = world.brain.bus.emit("owner_reply", factory="A", idem="wa:1", payload={"text": "1", "channel": "whatsapp"})
+    ev = world.brain.bus.emit(
+        "owner_reply", factory="A", idem="wa:1", payload={"text": "1", "channel": "whatsapp"}
+    )
     out = world.brain.bus.handle(ev)
     assert out["case"] is None and world.demo.seen == []
     assert world.brain.open_approval("A") is None
+
+
+def test_the_command_centre_cannot_decide_a_module_question(world):
+    """It has no case; only the owner's own coded reply decides it."""
+    q = ask(world)
+    r = TestClient(world.app).post(
+        "/api/cc/decide", json={"approval_id": q["approval"], "decision": "approved"}
+    )
+    assert r.status_code == 404 and world.brain.store.approval(q["approval"])["status"] == "requested"
 
 
 def test_owner_intents_answer_in_text(world):
@@ -362,7 +391,7 @@ def test_owner_intents_answer_in_text(world):
 def grant(w, purpose="test_purpose", **kw):
     c = w.mods.consent
     q = c.ask("A", purpose, kw.get("recipient", "buyer:1"), kw.get("fields", ["risk"]), days=kw.get("days", 30),
-              what={lang: "X" for lang in diagnosis.LANGS})  # fmt: skip
+              what=dict.fromkeys(diagnosis.LANGS, "X"))  # fmt: skip
     w.live.alerts.on_message(OWNER_A, f"1 {q['ref']}")
     return c
 
@@ -399,7 +428,7 @@ def test_consent_expires_and_can_be_revoked_by_message(world, monkeypatch):
 
 def test_saying_no_grants_nothing(world):
     c = world.mods.consent
-    q = c.ask("A", "test_purpose", "buyer:1", ["risk"], days=30, what={lang: "X" for lang in diagnosis.LANGS})
+    q = c.ask("A", "test_purpose", "buyer:1", ["risk"], days=30, what=dict.fromkeys(diagnosis.LANGS, "X"))
     world.live.alerts.on_message(OWNER_A, f"2 {q['ref']}")
     assert c.allow("A", "test_purpose", "buyer:1", ["risk"], "export") is False
 
@@ -424,18 +453,16 @@ def test_no_phone_number_or_message_text_reaches_the_audit(world):
         assert digits not in "".join(x for x in flat if x.isdigit()) and OWNER_A not in flat
 
 
-class FakeClaude:
-    def __init__(self, fields):
-        self.n, self.fields = 0, fields
-
-
-def test_papers_go_to_the_cloud_only_after_the_owner_says_yes(world, monkeypatch, tmp_path):
+def test_papers_go_to_the_cloud_only_after_the_owner_says_yes(world, monkeypatch):
     from server import coverage
     from tests.test_coverage import PHOTO_FIELDS
 
     calls = []
-    monkeypatch.setattr(coverage, "read_claude", lambda req, client=None: calls.append(1) or dict(PHOTO_FIELDS))
+    monkeypatch.setattr(
+        coverage, "read_claude", lambda req, client=None: calls.append(1) or dict(PHOTO_FIELDS)
+    )
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setenv("DHADKAN_LLM", "1")  # (tests switch it off; read_claude is a fake here)
     m = world.live.c.machines["A-F1"]
     doc = world.live.alerts.docs.add("A-F1", m, b"\xff\xd8 one", "card.jpg")
     assert calls == [] and doc["read_by"] == "none"
@@ -444,6 +471,7 @@ def test_papers_go_to_the_cloud_only_after_the_owner_says_yes(world, monkeypatch
     world.live.alerts.docs.add("A-F1", m, b"\xff\xd8 two", "card2.jpg")
     assert len(world.mods.replies.open_for(OWNER_A)) == 1  # asked once
     world.live.alerts.on_message(OWNER_A, f"1 {q[0]['ref']}")
+    world.mods.consent.last_job.join(20)
     assert {d["read_by"] for d in world.live.alerts.docs.list("A-F1")} == {"claude"}  # read now that it may
     world.mods.consent.revoke("A", world.mods.consent.active("A")[0]["ref"])
     n = len(calls)
@@ -514,5 +542,7 @@ def test_refused_text_is_replaced_by_a_plain_line_and_logged(world):
 def test_registry_has_no_tool_or_action_that_controls_a_machine(world):
     names = [t["name"] for t in world.mods.tool_specs()] + list(world.mods.action_kinds())
     for n in names:
-        assert not any(w in n for w in ("stop", "shut", "halt", "control", "mode", "speed", "power", "trip")), n
+        assert not any(
+            w in n for w in ("stop", "shut", "halt", "control", "mode", "speed", "power", "trip")
+        ), n
     assert isinstance(world.mods, Registry)

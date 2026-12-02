@@ -373,8 +373,9 @@ def read_document(data: bytes, filename: str, machine: dict[str, Any], client: A
 class DocStore:
     """Per-machine papers on disk: <root>/<machine>/<doc id><ext> and <root>/index.json."""
 
-    def __init__(self, root: Path, samples: Path | None = SAMPLES) -> None:
+    def __init__(self, root: Path, samples: Path | None = SAMPLES, cloud_ok: Any = None) -> None:
         self.root, self.samples = Path(root), samples
+        self.cloud_ok = cloud_ok  # (machine, sha256) -> may the cloud model read this paper? None: never
         self.lock = threading.Lock()
         self.index_path = self.root / "index.json"
 
@@ -421,7 +422,8 @@ class DocStore:
             dup = next((d for d in self._load()["docs"] if d["machine"] == mid and d["sha256"] == sha), None)
         if dup:
             return dup
-        got = read_document(data, name, machine, client, use_claude)
+        cloud = use_claude and (client is not None or bool(self.cloud_ok and self.cloud_ok(machine, sha)))
+        got = read_document(data, name, machine, client, cloud)
         fields = got["fields"]
         if kind in KINDS:
             fields["kind"] = kind
@@ -437,6 +439,30 @@ class DocStore:
             idx["docs"].append(doc)
             self._save(idx)
         return doc
+
+    def reread(self, mid: str, machine: dict[str, Any]) -> int:
+        """Read the papers that were stored unread (the owner has now allowed the cloud model). Returns how many."""
+        n = 0
+        for d in self.list(mid):
+            path = self.file(mid, d["id"])
+            if (
+                d["read_by"] != "none"
+                or path is None
+                or not (self.cloud_ok and self.cloud_ok(machine, d["sha256"]))
+            ):
+                continue
+            got = read_document(path.read_bytes(), d["filename"], machine)
+            if got["read_by"] == "none":
+                continue
+            with self.lock:
+                idx = self._load()
+                for x in idx["docs"]:
+                    if x["id"] == d["id"]:
+                        x |= {"fields": got["fields"], "kind": got["fields"].get("kind") or x["kind"],
+                              "read_by": got["read_by"], "warnings": got["warnings"], "text": (got["text"] or "")[:20000]}  # fmt: skip
+                self._save(idx)
+            n += 1
+        return n
 
     def list(self, mid: str) -> list[dict[str, Any]]:
         with self.lock:

@@ -29,6 +29,8 @@ another is found; a repair that verifies as failed logs a warranty claim against
 record and opens a follow-up case for a second opinion (the failed technician excluded).
 """
 
+import hashlib
+import json
 import time
 from datetime import datetime, timedelta
 from typing import Any
@@ -74,7 +76,15 @@ PLAN_FIX = ["recall", "plan_inspection", "find_technician", "check_parts", "esti
             "book_job", "await_repair", "request_post_repair_readings", "verify_repair"]  # fmt: skip
 PLAN_PLANNER = ["recall", "planner"]  # the LLM planner chooses the rest, through act() and its gate
 GATED = {"book_job": "booking", "order_part": "purchase"}
+# the approval must be of this exact payload (and every action of a module: server/modules)
+BOUND = ("order_part",)
 PRIORITY = {"notify_owner_urgent"}
+
+
+def payload_sha(kind: str, payload: dict[str, Any]) -> str:
+    """What an approval was given for: the action and its payload, without the approval's own fields."""
+    p = {k: v for k, v in payload.items() if k not in ("approval", "approval_ref")}
+    return hashlib.sha256(json.dumps([kind, p], sort_keys=True, default=str).encode()).hexdigest()
 
 
 def summarise(step: str, r: Any) -> str:
@@ -149,6 +159,8 @@ class MaintenanceAgent:
         self.a = {**ASSUMPTIONS, **(a or {})}
         self.activity = activity  # server/agents.Activity: which named agent ran which step (optional)
         self.emit_hook = emit  # server/planner EventBus.emit (optional): what happened, for the planner
+        self.gated = dict(GATED)  # action kind -> the approval kind it needs; modules add theirs
+        self.bound = set(BOUND)
         self.driver = "rules"  # "planner": new cases get PLAN_PLANNER and the LLM planner decides
         # called after a repair is verified: (case, result, repair_id, after_risk) -> the signed record
         self.on_verified: Any = None
@@ -353,9 +365,9 @@ class MaintenanceAgent:
         return self.s.approval(aid)
 
     def act(self, cid: str, kind: str, purpose: str, payload: dict[str, Any]) -> dict[str, Any]:
-        if kind in GATED:
-            need = GATED[kind]
-            ok = [a for a in self.s.approvals(cid, status="approved") if a["kind"] == need]
+        if kind in self.gated:
+            need = self.gated[kind]
+            ok = self._approved(cid, kind, payload)
             if not ok and (auto := self.auto_approve(cid, kind, payload.get("technician"))):
                 ok = [auto]
             if not ok:
@@ -378,13 +390,17 @@ class MaintenanceAgent:
             raise Waiting(f"{kind} queued, retry at {prev['next_try']:.0f}")
         return self._send(idem)
 
-    def _approved(self, cid: str, kind: str) -> list[dict[str, Any]]:
-        return [a for a in self.s.approvals(cid, status="approved") if a["kind"] == GATED[kind]]
+    def _approved(self, cid: str, kind: str, payload: dict[str, Any]) -> list[dict[str, Any]]:
+        ok = [a for a in self.s.approvals(cid, status="approved") if a["kind"] == self.gated[kind]]
+        if kind not in self.bound:
+            return ok
+        sha = payload_sha(kind, payload)
+        return [a for a in ok if a["payload_sha"] == sha]
 
     def _send(self, idem: str) -> dict[str, Any]:
         a = self.s.action(idem)
         assert a is not None
-        if a["kind"] in GATED and not self._approved(a["case_id"], a["kind"]):
+        if a["kind"] in self.gated and not self._approved(a["case_id"], a["kind"], a["payload"]):
             # checked again at send time: an approval can change while an action waits in the queue
             self.s.set_action(idem, status="held", error="approval no longer valid")
             self.s.log("agent", "blocked_without_approval", a["case_id"], kind=a["kind"], at="send")

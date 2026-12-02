@@ -137,6 +137,7 @@ class Planner:
         self.live, self.route_cfg = live, route_cfg or {}
         self.lock = lock or (bus.lock if bus else threading.RLock())
         self.rules_reply, self.score_audio = rules_reply, score_audio
+        self.modules: Any = None  # server/modules/registry.Registry, set when it is created
         for d in self.s.decisions(status="running"):  # a restart in the middle of a turn
             self.s.set_decision(d["id"], status="interrupted", ended=self.s.clock())
         if bus is not None:
@@ -432,7 +433,7 @@ class Planner:
         if not ev.factory:
             return None
         rows = [a for a in self.s.approvals(status="requested") if a["kind"] in ("booking", "purchase")
-                and a["case_id"] and self.s.machine(self.s.case(a["case_id"])["machine"])["factory"] == ev.factory]  # fmt: skip
+                and a["case_id"] and not a["case_id"].startswith("mod:") and self.s.machine(self.s.case(a["case_id"])["machine"])["factory"] == ev.factory]  # fmt: skip
         return max(rows, key=lambda a: a["requested"]) if rows else None
 
     def _open_measurement(
@@ -672,7 +673,8 @@ class Planner:
         box = ToolBox(Env(store=self.s, agent=self.agent, factories=self.factories, health_of=self.health_of,
                           live=self.live, route_cfg=self.route_cfg, factory=f, lang=ctx["owner_language"],
                           event_idem=ev.idem, owner_text=str(ev.payload.get("text") or ""),
-                          on_grounding_reject=reject, ctx=ctx, on_guardian=verdict, a2a_http=self.a2a_http))  # fmt: skip
+                          on_grounding_reject=reject, ctx=ctx, on_guardian=verdict, a2a_http=self.a2a_http,
+                          modules=self.modules))  # fmt: skip
 
         def dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
             with self.lock:

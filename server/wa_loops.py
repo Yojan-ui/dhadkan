@@ -30,6 +30,7 @@ from datetime import datetime
 from typing import Any
 
 from .config import ROOT
+from .modules import codes
 from .notify import env
 
 PHOTOS = ROOT / "data" / "alerts" / "photos"
@@ -147,6 +148,8 @@ WORDS = {
 
 def parse_mechanic(text: str) -> str | None:
     t = (text or "").strip()
+    if codes.find(t):  # an answer to a module's question, not to a job
+        return None
     for k in ("done", "on_the_way", "accept", "decline", "another"):  # longer phrases before 1/2/3
         if WORDS[k].search(t):
             return k

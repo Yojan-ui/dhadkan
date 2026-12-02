@@ -21,6 +21,7 @@ from typing import Any
 from edge.outbox import OFFLINE, Outbox
 
 from .. import regional
+from ..modules import codes
 from .whatsapp import DryRun, Media
 
 ESCALATE_AFTER_S = 2 * 3600
@@ -97,7 +98,9 @@ WORD = re.compile(r"[\w\u0900-\u0d7f]+")
 
 def parse_choice(text: str) -> str | None:
     """'1' / '2' / '3' / '4' (in any script's digits, or the words for them) -> book / later / details / claim;
-    anything else -> None."""
+    anything else -> None. A reply with a module question's code ("1 K7Q2") is never one of these."""
+    if codes.find(text):
+        return None
     words = [str(int(w)) if w.isdecimal() else w for w in WORD.findall(text.lower())]
     hits = {c for c, vocab in CHOICES.items() for w in words if w in vocab}
     return hits.pop() if len(hits) == 1 else None

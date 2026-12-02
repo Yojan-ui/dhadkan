@@ -65,17 +65,24 @@ class EventBus:
         self.s = store
         self.lock = lock or threading.RLock()
         self.handlers: list[Handler] = []
+        self.types = set(TYPES)  # plus the modules' own (listen)
+        self.listeners: dict[str, list[Handler]] = {}
         self.wake = threading.Event()
         self._draining = threading.Lock()
 
     def subscribe(self, handler: Handler) -> None:
         self.handlers.append(handler)
 
+    def listen(self, type_: str, fn: Handler) -> None:
+        """A module's listener: runs after the planner, and can neither change its answer nor fail the event."""
+        self.types.add(type_)
+        self.listeners.setdefault(type_, []).append(fn)
+
     def emit(self, type_: str, *, machine: str | None = None, factory: str | None = None,
              case_id: str | None = None, payload: dict[str, Any] | None = None, idem: str | None = None,
              source: str = "system") -> Event | None:  # fmt: skip
         """Store the event. Returns it if new, None if this key was seen before (a duplicate)."""
-        if type_ not in TYPES:
+        if type_ not in self.types:
             raise ValueError(f"unknown event type {type_!r}")
         payload = payload or {}
         idem = idem or default_idem(type_, case_id or machine or factory, payload)
@@ -102,13 +109,19 @@ class EventBus:
             self.s.set_event(ev.idem, status="running", attempts=row["attempts"] + 1)
         out = None
         try:
-            for h in self.handlers:
+            for h in self.handlers if ev.type in TYPES else []:  # a module's own event is not the planner's
                 out = h(ev)
         except Exception as e:
             with self.lock:
                 self.s.set_event(ev.idem, status="failed", error=f"{type(e).__name__}: {e}"[:500])
                 self.s.log("system", "event_failed", ev.case_id, idem=ev.idem, error=str(e)[:300])
             raise
+        for fn in self.listeners.get(ev.type, []):
+            try:
+                fn(ev)
+            except Exception as e:
+                with self.lock:
+                    self.s.log("system", "listener_failed", ev.case_id, idem=ev.idem, error=type(e).__name__)
         with self.lock:
             decision = out.get("decision") if isinstance(out, dict) else None
             self.s.set_event(ev.idem, status="handled", decision=decision, handled=self.s.clock(), error=None)

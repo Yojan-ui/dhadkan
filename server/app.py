@@ -1126,7 +1126,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
 
     app = FastAPI(title="Dhadkan live", lifespan=lifespan)
     app.state.live = live
-    from . import cc_api, docs_api, ingest, mill_api
+    from . import cc_api, ingest, mill_api
     from .brain import Brain
 
     brain = Brain(live, Path(node_db or NODE_DB).parent)
@@ -1134,7 +1134,6 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
     app.include_router(mill_api.router())
     app.include_router(ingest.router(brain=brain))
     app.include_router(cc_api.router(brain))
-    app.include_router(docs_api.router(live))
 
     from .a2a import router as a2a_router
 
@@ -1416,6 +1415,10 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         if form.get("NumMedia", "0") != "0" and form.get("MediaContentType0", "").startswith("audio/"):
             audio = await asyncio.to_thread(wa_send.download, form.get("MediaUrl0", ""))
         with wa_send.reply_to(phone) as out:
+            if audio is None and await asyncio.to_thread(
+                brain.modules.replies.route, phone, form.get("Body"), lambda t: wa_send.send(phone, t)
+            ):
+                return Response(wa_send.twiml(out), media_type="application/xml")
             # the command centre's booking question, when this "1"/"2" answers it (the newest question wins)
             if audio is None:
                 open_t = live.flow.latest_open(phone)
@@ -1515,7 +1518,9 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
     @app.post("/api/alerts/reply", dependencies=[Depends(auth.owner)])
     def alert_reply(body: AlertReplyIn) -> dict[str, Any]:
         """The same path a WhatsApp reply takes (for testing without a public webhook)."""
-        got = live.alerts.on_reply(body.phone, body.text)
+        got = brain.modules.replies.route(body.phone, body.text) or live.alerts.on_reply(
+            body.phone, body.text
+        )
         if got is None:
             raise HTTPException(404, "no open alert for that number")
         return got
@@ -1729,6 +1734,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         except WebSocketDisconnect:
             hub.clients.discard(sock)
 
+    brain.modules.install_routes(app)
     if WEB_DIST.exists():
         app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")
     return app
