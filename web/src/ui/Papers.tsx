@@ -1,7 +1,7 @@
 // The machine's papers (warranty card, insurance policy, invoice, AMC, manual) and the coverage verdict
 // for the fault on the diagnosis card: server/coverage.py via /api/docs. Upload a PDF, photo or text file.
 import { useEffect, useRef, useState } from "react";
-import { get } from "../api";
+import { authed, get } from "../api";
 import { inr } from "../theme";
 
 type Doc = {
@@ -68,7 +68,7 @@ export function PapersBlock({ id, tick }: { id: string; tick: number }) {
     body.append("file", f);
     if (kind) body.append("kind", kind);
     try {
-      const r = await fetch(`/api/docs/${id}`, { method: "POST", body });
+      const r = await authed(`/api/docs/${id}`, { method: "POST", body });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.detail ?? r.statusText);
       setN((x) => x + 1);
@@ -81,7 +81,7 @@ export function PapersBlock({ id, tick }: { id: string; tick: number }) {
   }
 
   async function remove(doc: string) {
-    const r = await fetch(`/api/docs/${id}/${doc}`, { method: "DELETE" });
+    const r = await authed(`/api/docs/${id}/${doc}`, { method: "DELETE" });
     if (!r.ok) setErr("couldn't remove the paper");
     setN((x) => x + 1);
   }

@@ -2,7 +2,7 @@
 // rupees at risk, and the decision buttons (the same path as a WhatsApp reply). ?view=owner&f=A&lang=hi
 import { useEffect, useState } from "react";
 import { get, post, useLive, useMeta, type DiagnosisCard, type Machine } from "../api";
-import type { Lang } from "../langs";
+import { ASK_CODE, type Lang } from "../langs";
 
 const L: Record<Lang, Record<string, string>> = {
   hi: {
@@ -222,12 +222,18 @@ function OwnerCard({ m, lang, tick }: { m: Machine; lang: Lang; tick: number }) 
     };
   }, [m.id, lang, tick]);
   const decide = async (choice: "book" | "later" | "details" | "claim") => {
-    const r = await post<{ text?: string; booked?: boolean; why?: string }>("/api/owner/decide", {
-      machine: m.id,
-      choice,
-      lang,
-    });
-    setOut(r.text ?? (r.why ? t.noreq : t.sent));
+    try {
+      const r = await post<{ text?: string; booked?: boolean; why?: string }>("/api/owner/decide", {
+        machine: m.id,
+        choice,
+        lang,
+      });
+      setOut(r.text ?? (r.why ? t.noreq : t.sent));
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      if (status !== 401 && status !== 403) throw e;
+      setOut(ASK_CODE[lang]); // not signed in: nothing was decided
+    }
   };
   const [playing, setPlaying] = useState(false);
   // "suno": the alert read aloud, from the same template text (server/voice), in the owner's language

@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 import server.notify.env as _env
 from edge.config import MODELS, RAW
+from server import auth
 
 # Tests never call a real model, even when a developer's Ollama is running: the planner and the
 # owner agent run their rules; LLM paths are tested with scripted mock clients (tests/test_planner_core.py).
@@ -29,6 +30,10 @@ os.environ["DHADKAN_VOICE"] = "0"
 # Tests never read the real .env (it may hold live Twilio / Anthropic keys) and never send anything.
 _env._dotenv = dict  # type: ignore[assignment]
 os.environ["DHADKAN_DRY_RUN"] = "1"
+
+# the test client counts as a browser on this computer (the demo owner) unless a test says otherwise
+auth.LOCAL_CLIENTS.add("testclient")
+auth.LOCAL_HOSTS.add("testserver")
 
 OWNER_A, SUPERVISOR_A = "+91 90000 11111", "+91 90000 22222"
 # a coarser replay than the UI's (~110 readings); the alarm still comes from the real curve

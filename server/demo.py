@@ -48,8 +48,10 @@ def _tunnel(port: int) -> str | None:
 
 
 def _post(url: str, body: dict) -> None:
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"},
-                                 method="POST")  # fmt: skip
+    headers = {"Content-Type": "application/json"}
+    if token := env.get("DHADKAN_OWNER_TOKEN"):  # starting the demo is the owner's, once tokens are set
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
     urllib.request.urlopen(req, timeout=5)
 
 

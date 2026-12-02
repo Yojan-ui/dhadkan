@@ -2,6 +2,7 @@
 // changes, "frame" at 2 Hz (the 0.5 s slice under the play cursor of each machine's
 // latest 10 s reading). Nothing here invents a value; missing data stays null.
 import { useEffect, useSyncExternalStore } from "react";
+import { ASK_CODE, LANGS, type Lang } from "./langs";
 
 export type Shape = "pump" | "motor" | "loom" | "mill";
 export type Status = "ok" | "watch" | "alarm" | "early_match" | "learning" | "no_data";
@@ -513,13 +514,28 @@ export async function get<T>(path: string): Promise<T> {
   return j as T;
 }
 
+/** fetch, and when the server wants a login (401), ask for the owner's code once and try again. */
+export async function authed(path: string, init: RequestInit): Promise<Response> {
+  const r = await fetch(path, init);
+  if (r.status !== 401 || path === "/api/cc/login") return r;
+  const q = new URLSearchParams(location.search).get("lang") as Lang | null;
+  const token = window.prompt(ASK_CODE[q && LANGS.includes(q) ? q : "en"]);
+  if (!token) return r;
+  const login = await fetch("/api/cc/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  return login.ok ? fetch(path, init) : r;
+}
+
 export async function post<T = unknown>(path: string, body: unknown = {}): Promise<T> {
-  const r = await fetch(path, {
+  const r = await authed(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail ?? r.statusText);
+  if (!r.ok) throw Object.assign(new Error(j.detail ?? r.statusText), { status: r.status });
   return j as T;
 }
