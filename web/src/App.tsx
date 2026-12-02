@@ -8,6 +8,7 @@ import { RecorderScreen } from "./screens/Recorder";
 import { PhonesScreen } from "./screens/Phones";
 import { ModulesScreen } from "./screens/Modules";
 import { TwinScreen } from "./iso/TwinScreen";
+import { MachineTwinScreen } from "./machine/MachineTwin";
 import { LazyMotion, domAnimation } from "framer-motion";
 import { get, post, store, useConnected, useLive, useMeta, type Machine, type PastReading } from "./api";
 import type { View } from "./scene/CameraRig";
@@ -44,6 +45,7 @@ export default function App() {
   if (view === "record") return <RecorderScreen />; // live recorder (PWA): a phone or the laptop mic
   if (view === "phones") return <PhonesScreen />; // the owner's and the mechanic's WhatsApp, simulated
   if (view === "twin") return <TwinScreen />; // the Digital Twin redesign (tier1 branches)
+  if (view === "machine" && q.get("m")) return <MachineTwinScreen id={q.get("m") as string} />; // one machine, close up
   // the factory screen (3D floor, Needs attention, Demo mode) is the default; the command centre is at ?view=cc
   if (view === "cc" && !window.matchMedia("(max-width: 767px)").matches) return <CommandCentre />;
   return (

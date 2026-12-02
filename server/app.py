@@ -1326,6 +1326,17 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             raise HTTPException(404)
         return Response(path.read_bytes(), media_type="audio/ogg" if path.suffix == ".ogg" else "image/png")
 
+    @app.get("/api/machine/{mid}/twin")
+    def machine_twin(mid: str, lang: str | None = None) -> dict[str, Any]:
+        """The machine-level digital twin: parts with health, the diagnosis card, the planner's trace and the
+        signed repair records for one machine (server/machine_twin.py). Readings come from the live state."""
+        from . import machine_twin
+
+        if mid not in live.c.machines:
+            raise HTTPException(404, "unknown machine")
+        with live.lock:
+            return machine_twin.summary(live, mid, lang)
+
     @app.get("/api/diagnosis/{mid}")
     def diagnosis_card(mid: str, lang: str | None = None) -> dict[str, Any]:
         if mid not in live.c.machines:

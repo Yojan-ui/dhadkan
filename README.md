@@ -198,6 +198,19 @@ npm run demo      # backend + web app; the NASA IMS bearing run-to-failure plays
 - **Agent chat** (bottom dock): ask by typing or by voice note, in Hindi, Marathi, Gujarati, Tamil,
   Kannada, Telugu, English or Hinglish ("Loom 4 ki awaaz kyun badal gayi?"). It replies in the same
   language and shows its tool steps. Amounts are in ₹ lakh/crore and times in IST.
+- **Machine twin** (`?view=machine&m=A-G1`, or "twin ↗" / "open machine twin" on any machine panel): one
+  machine close up. The same pieces the floor draws, one mesh each, so every part has a colour: **red,
+  pulsing** = the part that carries the fault the diagnosis named; **amber** = a wear part on a machine at
+  watch with no fault named yet; **teal** = nothing points at it. Which part carries which fault is fixed
+  knowledge ([server/machine_twin.py](server/machine_twin.py) `PARTS`: bearing wear → the bearing caps,
+  cavitation → impeller / casing / suction pipe, belt slip → the V-belt, looseness → base or frame, …), not
+  a per-part sensor, and the screen says so. Spinners turn at the type's **assumed** nameplate speed, the
+  whole machine shakes with the live 1 s score, a slider pulls it apart, hovering a part names it in
+  English and Hindi. Around it: the live spectrum with before / now clips, the trend against the machine's
+  own alarm level and the forecast, the diagnosis card with the fix-now vs wait rupees, the owner's Haan /
+  Nahi card (same path as WhatsApp), the planner's trace for the open case, and the signed repair records.
+  Data: `/api/machine/{id}/twin` plus the live state; nothing new is measured. Screenshots:
+  [docs/screenshots/machine-twin/](docs/screenshots/machine-twin/).
 - Other screens: `?view=cc` (command centre), `?view=cluster` (earlier 3D estate), `?view=owner`,
   `?view=mechanic`, `?view=mill`. More screenshots: [docs/screenshots/digital-twin/](docs/screenshots/digital-twin/).
 

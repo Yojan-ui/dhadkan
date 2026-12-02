@@ -101,7 +101,10 @@ function SidePanel({ m, onClose }: { m: Machine; onClose: () => void }) {
             </p>
           )}
           <p className="dim small">
-            {meta.factories.find((x) => x.id === m.factory)?.name} · {m.type} · {m.id}
+            {meta.factories.find((x) => x.id === m.factory)?.name} · {m.type} · {m.id} ·{" "}
+            <a className="open-twin" href={`/?view=machine&m=${m.id}`}>
+              open machine twin ↗
+            </a>
           </p>
         </div>
         <button className="x" onClick={onClose} aria-label="close">

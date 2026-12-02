@@ -77,7 +77,10 @@ export function MachinePanel({
           <HealthRing m={m} size={36} />
           <div>
             <div className="title">
-              {m.name} <span className="muted mono small">{m.id}</span>
+              {m.name} <span className="muted mono small">{m.id}</span>{" "}
+              <a className="small open-twin" href={`/?view=machine&m=${m.id}`} title="one machine, close up">
+                twin ↗
+              </a>
             </div>
             <div className="small muted">
               {f.name} · {SHAPE_WORD[m.shape]}

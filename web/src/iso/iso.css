@@ -456,3 +456,11 @@
 .iso.picked .hud-r {
   display: none;
 }
+
+.iso .side .open-twin {
+  color: var(--cyan);
+  text-decoration: none;
+}
+.iso .side .open-twin:hover {
+  text-decoration: underline;
+}
