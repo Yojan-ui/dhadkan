@@ -27,13 +27,27 @@ def test_no_job_without_the_owners_logged_approval(world):
 
 @needs_ims
 def test_mechanic_bulao_sends_the_job_with_part_time_and_stock(world):
+    """The owner's yes hands the repair to the agent (server/modules/repair.py): the job reaches the factory's own
+    mechanic with the part to bring and the slot; the dealer's stock is asked about separately (MOCK)."""
     _, client, live, rec = world
     client.post("/api/alerts/reply", json={"phone": OWNER_A, "text": "Mechanic bulao"})
     job = [s for s in rec.sent if s["to"] == MECHANIC_A]
     assert len(job) == 1
-    assert "6205" in job[0]["text"] and "डेमो डेटा" in job[0]["text"]  # part to bring; stock labelled mock
+    assert "6205" in job[0]["text"] and "10:00-13:00" in job[0]["text"]  # part to bring; slot
     jobs = [a for a in live.alerts.notifier.recent(50) if a["kind"] == "job"]
     assert jobs and jobs[0]["machine"] == "A-G1" and jobs[0]["status"] == "sent"
+    asked = [a for a in live.alerts.notifier.recent(50) if a["kind"] == "module" and a["to_phone"] == OWNER_A]
+    assert asked and "(mock)" in asked[0]["body"]  # the part is a separate question, the dealer labelled mock
+
+
+@needs_ims
+def test_without_the_repair_loop_the_plain_job_names_the_mock_stock(tmp_path, monkeypatch):
+    monkeypatch.setenv("DHADKAN_MECHANIC_A", MECHANIC_A)
+    monkeypatch.setenv("DHADKAN_REPAIR_LOOP", "0")
+    _, client, _, rec = ims_world(tmp_path, monkeypatch)
+    client.post("/api/alerts/reply", json={"phone": OWNER_A, "text": "Mechanic bulao"})
+    job = [s for s in rec.sent if s["to"] == MECHANIC_A]
+    assert len(job) == 1 and "6205" in job[0]["text"] and "डेमो डेटा" in job[0]["text"]
 
 
 @needs_ims

@@ -175,7 +175,9 @@ export function WaPhones({ factories }: { factories: { id: string; name: string 
         <span className="tiny muted">
           {p?.provider === "dry_run"
             ? "Simulated phones · dry run: nothing is sent · same code path as the WhatsApp webhook"
-            : "A real WhatsApp provider is set: simulated phones are off (use DHADKAN_DRY_RUN=1)"}
+            : p?.mechanic?.startsWith("+0")
+              ? "Owner: real WhatsApp (reply on the phone) · Mechanic: demo phone +0, nobody's number, nothing is sent to it"
+              : "A real WhatsApp provider is set: simulated phones are off (use DHADKAN_DRY_RUN=1 or DHADKAN_DEMO_MECHANIC=1)"}
         </span>
       </div>
       {err && <p className="wa-err">{err}</p>}

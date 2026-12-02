@@ -315,9 +315,15 @@ API: `GET/POST /api/docs/{machine}`, `DELETE /api/docs/{machine}/{doc}`, `GET /a
   looks at the spectrograms, trend and profile ([server/understand.py](server/understand.py)). It
   returns a fault, confidence, evidence and a hand check ("motor ka end garam hai?"). Prices still come
   from faults.yaml. Unsure → "mechanic check needed". No key or offline → rules, "expert check pending".
-- **Fix:** "Mechanic bulao" sends the owner's own mechanic a job: machine, fault, part to bring, time,
-  dealer stock ([server/fix.py](server/fix.py)). It is refused in code without the owner's logged
-  approval. A weekly parts forecast counts machines per part and area.
+- **Fix, end to end:** the owner's "1" to an alert hands the whole repair to the maintenance agent
+  ([server/modules/repair.py](server/modules/repair.py), [docs/DEMO_AGENT.md](docs/DEMO_AGENT.md)). That reply is
+  logged as the approval of the visit; the agent finds a mechanic, books them, sends the job to the mechanic's
+  WhatsApp (1 / 2 / 3, "raste mein", photo + "ho gaya"), reminds a mechanic who goes quiet and re-plans with the
+  next one, asks the owner separately before ordering a part (only "1 <code>" orders it, from a MOCK dealer),
+  verifies the repair, signs the record and writes a line in the machine's **khata** ("khata" on WhatsApp shows it).
+  Every owner message is in the owner's language. `DHADKAN_REPAIR_LOOP=0` goes back to the plain job text
+  ([server/fix.py](server/fix.py)), which is refused in code without the owner's logged approval. A weekly parts
+  forecast counts machines per part and area.
 - **Prove:** after the repair, a 60 s re-record says Theek ho gaya / Aadha theek / Repair kaam nahi
   aaya ([server/prove.py](server/prove.py)). The repair record is signed (Ed25519) as a PDF for
   warranty. A machine health passport (grade A–D, numbers only) can be shared for a sale or a loan.
@@ -449,6 +455,12 @@ The summary below is written by `python -m edge.results` from the records in `do
 <!-- results:end -->
 
 ## What doesn't work yet
+
+- **The repair loop has only run on the Demo-mode replay and simulated phones.** Mechanics, dealers and orders are
+  DEMO / MOCK (data/demo/technicians.json, data/sim/parts_mock.json): an order is recorded, never sent to a shop. In
+  Demo mode the repair is "verified" on the healthy start of the same NASA IMS run, labelled SIMULATED in the signed
+  record and DEMO in the khata. The khata's rupees are faults.yaml's typical ranges, not the bill; reading the bill
+  into the khata is not built yet. Its Tamil ... Odia text is a draft awaiting a native speaker.
 
 - **Microphone ≠ vibration.** The fault-type classifier works on vibration (CWRU, IMS). It does not
   apply to phone audio. From sound alone, the owner's word names the fault, which is a weak label.

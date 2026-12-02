@@ -249,6 +249,17 @@ class Store:
         self.db.commit()
         return cur.rowcount == 1
 
+    def coded(self, approval_id: str) -> bool:
+        """True when only a coded module question decides this approval ("1 K7Q2", server/modules/replies.py): a bare
+        "1" meant for an alert or a booking must never decide it (a parts order, a permission)."""
+        try:
+            row = self.db.execute(
+                "SELECT 1 FROM mod_questions WHERE approval=? LIMIT 1", (approval_id,)
+            ).fetchone()
+        except sqlite3.OperationalError:  # no module tables in this database
+            return False
+        return row is not None
+
     def approval(self, approval_id: str) -> dict[str, Any] | None:
         r = self.db.execute("SELECT * FROM approvals WHERE id=?", (approval_id,)).fetchone()
         return dict(r) if r else None

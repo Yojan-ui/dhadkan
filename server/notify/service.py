@@ -106,6 +106,11 @@ def parse_choice(text: str) -> str | None:
     return hits.pop() if len(hits) == 1 else None
 
 
+def is_demo_number(phone: str) -> bool:
+    """+0 ... (server/wa_loops.demo_phone): country code 0 does not exist, so no network can route it."""
+    return str(phone).strip().startswith("+0")
+
+
 class Notifier:
     def __init__(
         self,
@@ -186,6 +191,8 @@ class Notifier:
         """hold_until: quiet hours / power cut, released by release(); digest: waits for the daily digest."""
         media = media or []
         status = "no_contact" if not to else "digest" if digest else "held" if hold_until else "queued"
+        if to and is_demo_number(to) and not isinstance(self.wa, DryRun):
+            status = "demo_number"  # +0 ...: a demo phone on the simulated screen; never handed to a provider
         cur = self.db.execute(
             "INSERT INTO alerts (created, machine, factory, severity, kind, to_phone, lang, body, media, message_id,"
             " status, parent, template, send_after) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",

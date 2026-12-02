@@ -70,6 +70,11 @@ STEP_AGENT: dict[str, tuple[str, str, list[str]]] = {
     "request_approval": ("execution", "executing", ["approvals.request(booking)", "notify.owner"]),
     "await_approval": ("execution", "awaiting_approval", ["approvals.read"]),
     "book_job": ("execution", "executing", ["gate.approval", "jobs.book", "notify.owner"]),
+    "ask_parts": (
+        "execution",
+        "executing",
+        ["parts.stock", "faults.yaml cost_range", "approvals.request(purchase)"],
+    ),
     "await_repair": ("execution", "monitoring", ["jobs.status"]),
     "request_post_repair_readings": ("verification", "verifying", ["notify.owner"]),
     "verify_repair": (

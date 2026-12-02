@@ -385,10 +385,10 @@ class OwnerAlerts:
         mid = a["machine"]
         if choice in ("book", "later") and a["message_id"]:
             self.live.reply(a["message_id"], "1" if choice == "book" else "2")
-            if choice == "book":  # the owner said yes: their mechanic gets the job (refused without approval)
-                from . import fix
-
-                fix.send_job(self, a)
+            if (
+                choice == "book"
+            ):  # the owner said yes: the agent takes the repair end to end (or the plain job)
+                self.hand_to_agent(a, "whatsapp")
         elif choice == "details":
             self.notifier.send(machine=mid, factory=a["factory"], severity=a["severity"], to=a["to_phone"],
                                lang=a["lang"], body=self.details(mid, a["lang"]), kind="details", parent=a["id"])  # fmt: skip
@@ -470,12 +470,33 @@ class OwnerAlerts:
             self.notifier.db.commit()
         job = None
         if choice == "book":
-            from . import fix
-
             row = alert or {"machine": mid, "severity": "repair_soon", "id": None}
-            job = fix.send_job(self, {**row, "message_id": int(msg[0])})
+            job = self.hand_to_agent({**row, "message_id": int(msg[0])}, "owner screen")
         self.live.event("owner_decision", machine=mid, choice=choice, via="owner screen")
-        return {"choice": choice, "booked": choice == "book", "job_status": job and job["status"]}
+        return {"choice": choice, "booked": choice == "book", "job_status": job and job.get("status"),
+                "case": job and job.get("case")}  # fmt: skip
+
+    def hand_to_agent(self, alert: dict[str, Any], channel: str) -> dict[str, Any]:
+        """After the owner's logged yes: the repair loop (server/modules/repair.py) runs the whole repair. Without the
+        brain, or with DHADKAN_REPAIR_LOOP=0, the mechanic gets the plain job text (server/fix.py) as before.
+        """
+        from . import fix
+
+        if not fix.approved(self.live.c.db, alert.get("message_id")):
+            raise fix.ApprovalMissing(f"no logged owner approval for message {alert.get('message_id')}")
+        brain = getattr(self.live, "brain", None)
+        loop = brain.modules.modules.get("repair") if brain is not None else None
+        if loop is not None and env.get("DHADKAN_REPAIR_LOOP") != "0":
+            try:
+                case = loop.start(alert, channel)  # type: ignore[attr-defined]
+                self.live.event("repair_loop_started", machine=alert["machine"], case=case["id"])
+                jobs = brain.desk.jobs(case["id"])  # type: ignore[union-attr]
+                return {"status": jobs[-1]["status"] if jobs else "agent", "case": case["id"]}
+            except (
+                Exception
+            ) as e:  # the yes must not be lost: fall back to the plain job, and say why in the log
+                self.live.event("repair_loop_failed", machine=alert["machine"], error=type(e).__name__)
+        return fix.send_job(self, alert)
 
     def on_paper(self, phone: str, data: bytes, paper: dict[str, Any]) -> dict[str, Any] | None:
         """A photo or PDF on WhatsApp: filed against the machine of this owner's latest alert (or the machine
@@ -733,3 +754,10 @@ class OwnerAlerts:
         self.notifier.escalate(contact, text)
         self.release_due()
         self.notifier.retry()
+        brain = getattr(self.live, "brain", None)
+        loop = brain.modules.modules.get("repair") if brain is not None else None
+        if loop is not None:  # remind a mechanic who has not answered; re-plan when the window is over
+            try:
+                loop.follow_up()  # type: ignore[attr-defined]
+            except Exception as e:
+                self.live.event("repair_follow_up_failed", error=type(e).__name__)

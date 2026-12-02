@@ -852,6 +852,19 @@ class Live:
         key = diagnosis.fault_for(owner_word, self.alerts.classified.get(mid))
         return diagnosis.load()["faults"][key]["name"] if key else None
 
+    def _close_demo_repairs(self, mid: str) -> None:
+        """A new Demo-mode run starts from nothing: a repair the last run's owner started on this machine is closed."""
+        brain = getattr(self, "brain", None)
+        if brain is None:
+            return
+        with self.lock:
+            for c in brain.store.cases(mid, open_only=True):
+                if c["context"].get("source") == "alert":
+                    brain.agent._close(c["id"], "demo_restarted")
+                    brain.store.db.execute("UPDATE mech_jobs SET status='cancelled' WHERE case_id=? AND status IN "
+                                           "('sent','accepted','on_the_way')", (c["id"],))  # fmt: skip
+                    brain.store.db.commit()
+
     def _end_ims(self) -> None:
         if self._ims_saved is not None:
             self.c.cfg.update(self._ims_saved["cfg"])
@@ -881,6 +894,7 @@ class Live:
         src = await asyncio.to_thread(ImsSource)
         await asyncio.to_thread(self.reset)
         mid = IMS_MACHINE
+        await asyncio.to_thread(self._close_demo_repairs, mid)
         with self.lock:
             m = self.c.machines[mid]
             self._ims_saved = {
@@ -910,6 +924,7 @@ class Live:
                 self.alerts.lang_override[mid] = lang
         self.demo.update(
             on=True,
+            hold=False,
             phase="replaying NASA IMS test 2",
             machine=mid,
             alerted=False,
@@ -922,6 +937,9 @@ class Live:
         try:
             for k in range(src.readings):
                 t0 = time.monotonic()
+                if self.demo.get("hold"):  # the owner said 1: the repair runs now; the replay's clock waits
+                    self.demo["phase"] = "repair under way (the agent runs it; the replay is paused)"
+                    break
                 await asyncio.to_thread(self.step)
                 self.demo["at"] = k + 1
                 self.flow.on_reading(mid, background=tick_s > 0)  # stage messages, once per stage
@@ -943,7 +961,8 @@ class Live:
 
                         await asyncio.to_thread(owner_agent.on_alarm, self, mid)
                 await asyncio.sleep(max(0.0, tick_s - (time.monotonic() - t0)))
-            self.demo["phase"] = "bearing failed (end of IMS test 2)"
+            if not self.demo.get("hold"):
+                self.demo["phase"] = "bearing failed (end of IMS test 2)"
         except asyncio.CancelledError:
             self.demo["phase"] = "stopped"
             raise
@@ -1651,7 +1670,9 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
                 (t for t in brain.agent.t.technicians.people if t.get("role") == "own_mechanic"), None
             )
             mech = mechanic_phone(alerts, tech, factory) if tech else None
-        return {"owner": owner_phone(alerts, factory), "mechanic": mech, "technician": tech and tech["name"],
+        demo_to = next((ph for m, ph in alerts.contact_override.items() if live.c.machines.get(m, {}).get("factory") == factory),
+                       None)  # fmt: skip
+        return {"owner": owner_phone(alerts, factory) or demo_to, "mechanic": mech, "technician": tech and tech["name"],
                 "provider": alerts.provider}  # fmt: skip
 
     @app.get("/api/wa/phones", dependencies=[Depends(auth.owner)])
@@ -1670,12 +1691,15 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
     async def wa_simulate(body: WaSimIn) -> dict[str, Any]:
         """A message from the owner's or the mechanic's phone, through the same code path as the webhook.
         Only with the dry-run provider: a demo must never pose as a real person on a real account."""
-        if live.alerts.provider != "dry_run":
+        from .notify.service import is_demo_number
+
+        ph = _phones(body.factory)
+        who = ph[body.role]
+        # a demo phone (+0 ..., DHADKAN_DEMO_MECHANIC=1) can be played even next to a real link: it is nobody's number
+        if live.alerts.provider != "dry_run" and not (who and is_demo_number(who)):
             raise HTTPException(
                 409, "simulated phones only work with the dry-run provider (DHADKAN_DRY_RUN=1)"
             )
-        ph = _phones(body.factory)
-        who = ph[body.role]
         if not who:
             raise HTTPException(409, f"no {body.role} phone for factory {body.factory}")
         msg: dict[str, Any] = {"from": who, "text": body.text, "id": f"sim-{time.time_ns()}"}

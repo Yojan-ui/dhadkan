@@ -43,9 +43,12 @@ class Replies:
     # ------------------------------------------------------------------ asking
     def ask(self, *, module: str, factory: str, key: str, text: str, options: list[dict[str, Any]],
             kind: str | None = None, payload: dict[str, Any] | None = None, sources: list[Any] | None = None,
-            hours: float = HOURS, cooldown_days: float = 0.0, case_id: str | None = None) -> dict[str, Any]:  # fmt: skip
+            hours: float = HOURS, cooldown_days: float = 0.0, case_id: str | None = None,
+            approval: str | None = None, phone: str | None = None, lang: str | None = None) -> dict[str, Any]:  # fmt: skip
         """Send a numbered question to the factory's owner. The same key is not asked again while it is open, nor
-        within cooldown_days of a no. kind: the approval it decides ("approve" / "decline" options)."""
+        within cooldown_days of a no. kind: the approval it decides ("approve" / "decline" options); approval: an
+        approval already requested (bound to its payload) that this question decides instead. phone / lang: the
+        number an alert went to (Demo mode's number for its machine) and its language."""
         from server.wa_loops import owner_phone
 
         now = time.time()
@@ -56,7 +59,7 @@ class Replies:
             if row and (row["status"] == "open" or (row["status"] == "declined" and now - row["answered"] < cooldown_days * 86400)):  # fmt: skip
                 return self._row(row)
             opts = [{"n": i, **o} for i, o in enumerate(options, 1)]
-            lang = self.r.lang(factory)
+            lang = lang or self.r.lang(factory)
             n = self.db.execute("SELECT COUNT(*) FROM mod_questions").fetchone()[0]
             qid = f"{module}:{factory}:{key}:{n + 1}"
             ref = self._free_code(qid)
@@ -70,12 +73,12 @@ class Replies:
                     "error": "the question has a figure that is not in its sources",
                     "problems": v["problems"],
                 }
-            aid = None
-            if kind:
+            aid = approval
+            if kind and aid is None:
                 aid = self.r.gate.request(
                     module, factory, self.r.action_of_gate(kind), payload or {}, text[:300], case_id
                 )
-            phone = owner_phone(self.r.alerts, factory)
+            phone = phone or owner_phone(self.r.alerts, factory)
             self.db.execute(
                 "INSERT INTO mod_questions (id, ref, module, factory, key, phone, lang, text, options, payload, approval,"
                 " status, asked, expires) VALUES (?,?,?,?,?,?,?,?,?,?,?,'open',?,?)",
@@ -121,7 +124,12 @@ class Replies:
         from server.wa_loops import owner_phone
 
         d = digits(phone)
-        return tuple(f for f in self.r.brain.c.factories if d and digits(owner_phone(self.r.alerts, f)) == d)
+        own = [f for f in self.r.brain.c.factories if d and digits(owner_phone(self.r.alerts, f)) == d]
+        # Demo mode: the number typed on the Demo form is the owner's number for its machine (and only that one)
+        machines = self.r.brain.c.machines
+        demo = [machines[m]["factory"] for m, ph in getattr(self.r.alerts, "contact_override", {}).items()
+                if d and digits(ph) == d and m in machines]  # fmt: skip
+        return tuple(dict.fromkeys([*own, *demo]))
 
     def other_open(self, phone: str, factories: tuple[str, ...]) -> bool:
         """Something that is not a module question is waiting for this phone's "1" or "2"."""
