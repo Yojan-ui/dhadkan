@@ -524,7 +524,7 @@ export function SettingsPage({ s }: { s: CCState }) {
       <Panel title="Account">
         <div className="small muted">
           Roles: owner (approves), technician (reports repairs), viewer (reads). With no tokens set in .env
-          the server runs in demo mode and everyone is the owner.
+          the server runs in demo mode: the owner on this computer, read only from anywhere else.
         </div>
         <div className="row gap">
           <input

@@ -390,6 +390,11 @@ says so. Reply webhooks:
 
 Badly signed replies are rejected.
 
+**Login.** Approving, starting a demo, reading or changing a machine's papers and reporting a repair need a role
+(`server/auth.py`). Set `DHADKAN_OWNER_TOKEN` (and `DHADKAN_TECH_TOKEN`, `DHADKAN_VIEWER_TOKEN`) in `.env` before a
+real factory or a tunnel; the screens then ask for the code once. With none set, a browser on this computer is the
+owner (demo login) and a visitor through a tunnel is read only.
+
 **Your own WhatsApp (built-in link, `tools/wa-web`).** Dhadkan sends from your own number by linking to
 it like WhatsApp Web, so an alert arrives the moment it fires, in the owner's language, with the choices
 numbered (1 send mechanic, 2 later, 3 details). The reply comes back the same way and shows on the alert

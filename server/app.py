@@ -32,7 +32,7 @@ from typing import Any
 import librosa
 import numpy as np
 import soundfile as sf
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -42,7 +42,7 @@ from edge.config import HOP, MODELS, N_MELS, RUNS, SR
 from edge.outbox import Outbox
 from edge.runtime import EdgeModel
 
-from . import agent, costs, diagnosis, folk, forecast, provider, registry, report, route
+from . import agent, auth, costs, diagnosis, folk, forecast, provider, registry, report, route
 from . import explain as sound
 from .config import NODE_DB, VOICE_NOTE, WEB_DIST
 from .notify import env, whatsapp
@@ -1184,7 +1184,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         """Simulate the shed losing / regaining signal (the outbox holds fingerprints meanwhile)."""
         return live.set_link(body.up)
 
-    @app.post("/api/agent")
+    @app.post("/api/agent", dependencies=[Depends(auth.owner)])
     async def run_agent(body: AgentIn) -> dict[str, Any]:
         busy()
         if body.engine not in ("rules", provider.NAME):
@@ -1193,17 +1193,17 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             raise HTTPException(400, "no local LLM: start Ollama and pull " + provider.chat_model())
         return await asyncio.to_thread(live.run_agent, body.engine)
 
-    @app.post("/api/reply")
+    @app.post("/api/reply", dependencies=[Depends(auth.owner)])
     def reply(body: ReplyIn) -> dict[str, Any]:
         return live.reply(body.message_id, body.reply)
 
-    @app.post("/api/reset")
+    @app.post("/api/reset", dependencies=[Depends(auth.owner)])
     def reset() -> dict[str, Any]:
         busy()
         live.reset()
         return {"ok": True}
 
-    @app.post("/api/replay")
+    @app.post("/api/replay", dependencies=[Depends(auth.owner)])
     async def replay(body: ReplayIn) -> dict[str, Any]:
         t = tasks.get("replay")
         if t and not t.done():
@@ -1281,7 +1281,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
     def report_json(factory: str) -> dict[str, Any]:
         return live.savings(factory)
 
-    @app.post("/api/demo")
+    @app.post("/api/demo", dependencies=[Depends(auth.owner)])
     async def demo(body: DemoIn) -> dict[str, Any]:
         """Demo mode: replay the NASA IMS bearing failure on Loom 1 and alert `to` on WhatsApp."""
         for name in ("replay", "demo"):
@@ -1325,7 +1325,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         mechanic: str | None = Field(default=None, max_length=60)
         part: str | None = Field(default=None, max_length=120)
 
-    @app.post("/api/repair/{mid}")
+    @app.post("/api/repair/{mid}", dependencies=[Depends(auth.staff)])
     def repair(mid: str, body: RepairIn) -> dict[str, Any]:
         """After a repair: the 60 s re-record (demo: the unit's own normal recordings), verified, signed."""
         from . import prove
@@ -1383,14 +1383,14 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         choice: str = Field(pattern="^(book|later|details|claim)$")
         lang: str | None = Field(default=None, pattern="^(" + "|".join(diagnosis.LANGS) + ")$")
 
-    @app.post("/api/owner/decide")
+    @app.post("/api/owner/decide", dependencies=[Depends(auth.owner)])
     def owner_decide(body: DecideIn) -> dict[str, Any]:
         """Owner screen buttons (Mechanic bulao / Kal / Details): the same path as a WhatsApp reply."""
         if body.machine not in live.c.machines:
             raise HTTPException(404)
         return live.alerts.decide(body.machine, body.choice, body.lang)
 
-    @app.get("/api/owner/{factory}/mechanics")
+    @app.get("/api/owner/{factory}/mechanics", dependencies=[Depends(auth.owner)])
     def owner_mechanics(factory: str) -> list[dict[str, Any]]:
         """Owner only (the owner screen); never part of the shareable passport."""
         from . import prove
@@ -1436,7 +1436,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             raise HTTPException(404)
         return live.flow.timeline(mid)
 
-    @app.post("/api/whatsapp/test")
+    @app.post("/api/whatsapp/test", dependencies=[Depends(auth.owner)])
     def whatsapp_test() -> dict[str, Any]:
         """Setup check: 'Dhadkan connected' to OWNER_PHONE through the Twilio sandbox."""
         from . import whatsapp as wa_send
@@ -1512,7 +1512,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         return {"horizon_days": days, "rows": rows, "text": fix.forecast_text(rows, days),
                 "stock_note": "dealer stock is mock data (data/sim/parts_mock.json)"}  # fmt: skip
 
-    @app.post("/api/alerts/reply")
+    @app.post("/api/alerts/reply", dependencies=[Depends(auth.owner)])
     def alert_reply(body: AlertReplyIn) -> dict[str, Any]:
         """The same path a WhatsApp reply takes (for testing without a public webhook)."""
         got = live.alerts.on_reply(body.phone, body.text)
@@ -1649,7 +1649,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         return {"owner": owner_phone(alerts, factory), "mechanic": mech, "technician": tech and tech["name"],
                 "provider": alerts.provider}  # fmt: skip
 
-    @app.get("/api/wa/phones")
+    @app.get("/api/wa/phones", dependencies=[Depends(auth.owner)])
     def wa_phones(factory: str = "A") -> dict[str, Any]:
         """Both sides of the conversation for the demo phones: the owner's and the mechanic's threads."""
         from .wa_loops import thread
@@ -1661,7 +1661,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             return {**ph, "owner_thread": thread(live.c.db, ph["owner"] or "") if ph["owner"] else [],
                     "mechanic_thread": thread(live.c.db, ph["mechanic"] or "") if ph["mechanic"] else []}  # fmt: skip
 
-    @app.post("/api/wa/simulate")
+    @app.post("/api/wa/simulate", dependencies=[Depends(auth.owner)])
     async def wa_simulate(body: WaSimIn) -> dict[str, Any]:
         """A message from the owner's or the mechanic's phone, through the same code path as the webhook.
         Only with the dry-run provider: a demo must never pose as a real person on a real account."""

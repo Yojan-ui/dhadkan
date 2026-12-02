@@ -7,29 +7,41 @@
 Sign in with POST /api/cc/login {"token": ...}; the server sets an HttpOnly cookie holding a signed
 session (HMAC over role + expiry). A Bearer token header works too (scripts, the phone app).
 
-With NO tokens configured the server runs in demo mode: every visitor acts as the owner and the UI
-says so ("demo login"). Configure tokens before any real factory uses it.
+Tokens come from the environment or .env (server/notify/env.py), like every other key.
+
+With NO tokens configured the server runs in demo mode: a visitor on this computer acts as the owner and the
+UI says so ("demo login"). A visitor who arrives any other way (a tunnel such as ngrok or cloudflared, another
+computer) is a viewer: reads the demo, decides nothing. Configure tokens before any real factory uses it.
 """
 
 import base64
 import hashlib
 import hmac
-import os
 import secrets
 import time
 from typing import Any
 
 from fastapi import HTTPException, Request
 
+from .notify import env
+
 ROLES = ("owner", "technician", "viewer")
 ENV = {"owner": "DHADKAN_OWNER_TOKEN", "technician": "DHADKAN_TECH_TOKEN", "viewer": "DHADKAN_VIEWER_TOKEN"}
 COOKIE = "dhadkan_session"
 TTL_S = 12 * 3600
-_SECRET = os.environ.get("DHADKAN_SESSION_SECRET") or secrets.token_hex(32)
+_SECRET = env.get("DHADKAN_SESSION_SECRET") or secrets.token_hex(32)
+LOCAL_CLIENTS = {"127.0.0.1", "::1", "localhost"}
+LOCAL_HOSTS = {"127.0.0.1", "[::1]", "localhost"}
+FORWARDED = (
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "forwarded",
+    "cf-connecting-ip",
+)  # added by a tunnel or proxy
 
 
 def tokens() -> dict[str, str]:
-    return {r: os.environ[v] for r, v in ENV.items() if os.environ.get(v)}
+    return {r: t for r, v in ENV.items() if (t := env.get(v))}
 
 
 def demo_mode() -> bool:
@@ -68,9 +80,22 @@ def role_for_session(value: str, now: float | None = None) -> str | None:
     return role
 
 
+def is_local(request: Request) -> bool:
+    """A browser on this computer. A tunnel also connects from 127.0.0.1, but keeps the public Host or says whom
+    it forwards; checking Host also stops a web page that points its own name at 127.0.0.1."""
+    host = request.headers.get("host", "")
+    name = host if host.endswith("]") else host.rsplit(":", 1)[0]
+    client = request.client.host if request.client else ""
+    return (
+        client in LOCAL_CLIENTS and name in LOCAL_HOSTS and not any(h in request.headers for h in FORWARDED)
+    )
+
+
 def current(request: Request) -> dict[str, Any]:
     if demo_mode():
-        return {"role": "owner", "demo": True, "name": "Owner (demo login)"}
+        if is_local(request):
+            return {"role": "owner", "demo": True, "name": "Owner (demo login)"}
+        return {"role": "viewer", "demo": True, "name": "Viewer (demo, read only)"}
     h = request.headers.get("authorization", "")
     role = role_for_token(h[7:]) if h.lower().startswith("bearer ") else None
     role = role or role_for_session(request.cookies.get(COOKIE, ""))
@@ -84,3 +109,13 @@ def require(request: Request, *roles: str) -> dict[str, Any]:
     if who["role"] not in roles:
         raise HTTPException(403, f"needs the {' or '.join(roles)} role")
     return who
+
+
+def owner(request: Request) -> dict[str, Any]:
+    """FastAPI dependency: only the owner."""
+    return require(request, "owner")
+
+
+def staff(request: Request) -> dict[str, Any]:
+    """FastAPI dependency: the owner or the technician."""
+    return require(request, "owner", "technician")

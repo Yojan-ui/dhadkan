@@ -11,14 +11,15 @@ GET    /api/claim/{machine}?lang=hi        reply "4": claim steps, contact and a
 import asyncio
 from typing import Annotated, Any
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
-from . import coverage, diagnosis
+from . import auth, coverage, diagnosis
 
 
 def router(live: Any) -> APIRouter:
-    r = APIRouter(prefix="/api")
+    # a machine's papers hold policy numbers and contacts: the owner or the technician reads them, the owner changes them
+    r = APIRouter(prefix="/api", dependencies=[Depends(auth.staff)])
 
     def machine(mid: str) -> dict[str, Any]:
         if mid not in live.c.machines:
@@ -47,7 +48,7 @@ def router(live: Any) -> APIRouter:
         ]
         return {"machine": mid, "documents": docs, **verdict(mid, lang_of(mid, lang))}
 
-    @r.post("/docs/{mid}")
+    @r.post("/docs/{mid}", dependencies=[Depends(auth.owner)])
     async def upload(
         mid: str, file: Annotated[UploadFile, File()], kind: Annotated[str | None, Form()] = None
     ) -> dict[str, Any]:
@@ -73,7 +74,7 @@ def router(live: Any) -> APIRouter:
             raise HTTPException(404, "no such document")
         return Response(p.read_bytes(), media_type=coverage.MIME.get(p.suffix, "application/octet-stream"))
 
-    @r.delete("/docs/{mid}/{doc_id}")
+    @r.delete("/docs/{mid}/{doc_id}", dependencies=[Depends(auth.owner)])
     def delete_doc(mid: str, doc_id: str) -> dict[str, Any]:
         machine(mid)
         if not live.alerts.docs.delete(mid, doc_id):
