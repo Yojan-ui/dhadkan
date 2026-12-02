@@ -121,7 +121,10 @@ class Brain:
 
         self.core_kinds = CORE_KINDS
         self.modules = Registry(self)  # the add-on modules (server/modules)
-        self.modules.load([lambda: ConsentModule(self.modules), lambda: PapersModule(self.modules)])
+        from .modules.repair import RepairModule
+
+        self.modules.load([lambda: ConsentModule(self.modules), lambda: PapersModule(self.modules),
+                           lambda: RepairModule(self.modules)])  # fmt: skip
         if backfill:
             self.backfill()
         for mid in self.c.machines:  # health from what is already stored, before the next reading arrives
@@ -336,6 +339,8 @@ class Brain:
             return cc
         if self.feed.is_live(str(mid)) and kind == "notify":
             return self.feed.send(kind, payload)
+        if kind == "order_part" and (rep := self.modules.modules.get("repair")) is not None:
+            return rep.place_order(payload)  # type: ignore[attr-defined]
         if env.get("DHADKAN_AGENT_WHATSAPP") == "0" or not mid or mid not in self.c.machines:
             return {"id": f"{kind}:{str(payload.get('idem', ''))[:10]}", "dry_run": True}
         if kind == "book_job":
@@ -361,7 +366,14 @@ class Brain:
         rep = c["context"].get("repair", {})
         jobs = [j for j in self.desk.jobs(c["id"]) if j["status"] == "done"]
         job = jobs[-1] if jobs else {}
-        sim = any(r["event"] == "simulated_recovery" for r in self.store.audit(c["id"]))
+        sim = next(
+            (
+                r["detail"].get("note")
+                for r in self.store.audit(c["id"])
+                if r["event"] == "simulated_recovery"
+            ),
+            None,
+        )
         doc = {
             "kind": "dhadkan.repair_record.v1",
             "machine": {"id": c["machine"], "name": m["name"], "type": m["type"], "factory": self.c.factories[m["factory"]]["name"]},
@@ -370,7 +382,7 @@ class Brain:
             "old_part_photo_sha256": job.get("photo_sha256"),
             "repaired_at": datetime.fromtimestamp(rep.get("at") or self.clock()).isoformat(timespec="minutes"),
             "verification": res, "against_baseline_version": 1, "after_risk": [round(x, 3) for x in after_risk],
-            "demo_note": ("SIMULATED: after-repair readings are the unit's recorded normal clips" if sim else None),
+            "demo_note": (f"SIMULATED: {sim}" if sim else None),
         }  # fmt: skip
         sig = prove.sign(doc)
         self.live.c.db.executescript(prove.SCHEMA)
@@ -389,7 +401,12 @@ class Brain:
     def open_approval(self, factory: str) -> dict[str, Any] | None:
         """A booking or purchase approval waiting for this factory's owner (answered with 1 / 2)."""
         for a in self.store.approvals(status="requested"):
-            if a["kind"] in ("booking", "purchase") and a["case_id"] and not a["case_id"].startswith("mod:"):
+            if (
+                a["kind"] in ("booking", "purchase")
+                and a["case_id"]
+                and not a["case_id"].startswith("mod:")
+                and not self.store.coded(a["id"])
+            ):  # a coded question's approval: only "1 <code>" answers it
                 c = self.store.case(a["case_id"])
                 if self.c.machines.get(c["machine"], {}).get("factory") == factory:
                     return a
@@ -445,7 +462,12 @@ class Brain:
                 ctx = cur["context"] | {"repair": {**cur["context"]["repair"], "at": time.time()},
                                         "verify_since": over[0] if over else (hist[0]["ts"] if hist else time.time())}  # fmt: skip
                 self.store.update_case(case_id, cur["version"], context=ctx)
-            if simulate_recovery:  # SIMULATED: the machine's recordings go back to its normal clips
+            if (
+                simulate_recovery and c["machine"] in self.c.ims
+            ):  # Demo mode: verified on the replay's readings
+                self.store.log("system", "simulated_recovery", case_id, machine=c["machine"],
+                               note="after-repair readings are the healthy start of the same NASA IMS run")  # fmt: skip
+            elif simulate_recovery:  # SIMULATED: the machine's recordings go back to its normal clips
                 self.c.set_mode(c["machine"], "normal", 0.0)
                 self.store.log("system", "simulated_recovery", case_id, machine=c["machine"],
                                note="after-repair readings are the unit's recorded normal clips; no real repair happened")  # fmt: skip

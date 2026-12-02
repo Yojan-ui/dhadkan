@@ -104,6 +104,12 @@ def demo_numbers_allowed(alerts: Any) -> bool:
     return getattr(alerts, "provider", "") == "dry_run"
 
 
+def demo_mechanic(alerts: Any) -> bool:
+    """DHADKAN_DEMO_MECHANIC=1: with a real WhatsApp link for the owner, the mechanic is a demo phone (+0 ...) on
+    ?view=phones. Nothing is sent to it (the notifier keeps +0 numbers away from every provider)."""
+    return env.get("DHADKAN_DEMO_MECHANIC") == "1"
+
+
 def demo_phone(role: str, key: str) -> str:
     """+0 numbers: no network routes them, so a demo can never message a real person."""
     n = sum(ord(c) for c in key) % 900 + 100
@@ -121,7 +127,7 @@ def mechanic_phone(alerts: Any, tech: dict[str, Any], factory: str) -> str | Non
     got = env.get(f"DHADKAN_TECH_{tech['id']}") or (
         env.get(f"DHADKAN_MECHANIC_{factory}") if tech.get("role") == "own_mechanic" else None
     )
-    if not got and demo_numbers_allowed(alerts):
+    if not got and (demo_numbers_allowed(alerts) or demo_mechanic(alerts)):
         return demo_phone("mechanic", tech["id"])
     return got
 
@@ -218,6 +224,11 @@ class MechanicDesk:
             "jaanch (inspection)" if lang != "en" else "inspection")  # fmt: skip
         part = ((card.get("fix") or {}).get("part") or {}).get(key) or ((card.get("fix") or {}).get("part") or {}).get(
             "en") or "-"  # fmt: skip
+        rep = self.b.modules.modules.get("repair")
+        if (
+            rep is not None and case["machine"] in self.b.c.ims
+        ):  # Demo mode's clock is the 2004 replay: say "kal"
+            day = rep._when(day, lang)  # type: ignore[attr-defined]
         shifts = f.get("shift_hours") or []
         slot = f"{shifts[0][0]}-{shifts[0][1]}" if shifts and isinstance(shifts[0], list) else SLOT
         return say(J, "job", lang, machine=m["name"], factory=f["name"], address=f.get("area", ""), fault=fault_w,

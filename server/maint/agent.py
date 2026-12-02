@@ -74,6 +74,9 @@ PLAN_MEASURE = ["recall", "request_measurement", "await_change"]
 PLAN_MONITOR = ["recall", "notify_watch", "await_change"]
 PLAN_FIX = ["recall", "plan_inspection", "find_technician", "check_parts", "estimate_cost", "request_approval", "await_approval",
             "book_job", "await_repair", "request_post_repair_readings", "verify_repair"]  # fmt: skip
+# the owner already said 1 to an alert (server/modules/repair.py): the visit is approved, the rest is the agent's
+PLAN_ALERT = ["recall", "find_technician", "check_parts", "estimate_cost", "request_approval", "await_approval",
+              "book_job", "ask_parts", "await_repair", "verify_repair"]  # fmt: skip
 PLAN_PLANNER = ["recall", "planner"]  # the LLM planner chooses the rest, through act() and its gate
 GATED = {"book_job": "booking", "order_part": "purchase"}
 # the approval must be of this exact payload (and every action of a module: server/modules)
@@ -164,6 +167,11 @@ class MaintenanceAgent:
         self.driver = "rules"  # "planner": new cases get PLAN_PLANNER and the LLM planner decides
         # called after a repair is verified: (case, result, repair_id, after_risk) -> the signed record
         self.on_verified: Any = None
+        # optional hooks (server/modules/repair.py): ask the owner about a part after the booking; the readings a
+        # replayed machine has after its repair; the owner's words for a fixed-plan message
+        self.parts_hook: Any = None  # (case) -> dict
+        self.replay_hook: Any = None  # (case) -> (before_risk, after_risk, note)
+        self.owner_text: Any = None  # (case, purpose, english_text) -> text or None
 
     def emit(self, type_: str, **kw: Any) -> None:
         """Tell the planner what happened. Never fails the step that emits."""
@@ -232,6 +240,55 @@ class MaintenanceAgent:
             return self._close(case["id"], "resolved_without_action",
                                why=f"back to normal for {ctx['none_streak']} readings")  # fmt: skip
         return self.s.update_case(case["id"], case["version"], **fields)
+
+    def adopt(self, machine: str, *, fault: str | None, by: str, channel: str, ref: str,
+              context: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
+        """The owner already said yes to a visit (reply 1 to an alert): a case whose booking approval is that answer.
+
+        An open case of the machine is taken over (its open steps are superseded); otherwise a new one is opened.
+        The approval is logged as the owner's decision with the alert as its reference, then the agent finds the
+        mechanic, books, tracks the job and verifies the repair. Nothing here can stop or control a machine.
+        """
+        case = self.s.open_case(machine)
+        extra = {"fault": fault, "source": "alert", **(context or {})}
+        if case is not None and (case["context"].get("booked") or case["context"].get("repair")):
+            return case  # a visit is already under way: the yes adds nothing
+        if case is None:
+            cid = f"{machine}#{len(self.s.cases(machine)) + 1}"
+            ctx = {
+                "history": [],
+                "opened_risk": [],
+                "declined": [],
+                "none_streak": 0,
+                "driver": "rules",
+                **extra,
+            }
+            self.s.create_case(cid, machine, "maintenance", "repair_soon", PLAN_ALERT, ctx)
+            self.b.set_hold(machine, True)
+            self.s.log(
+                "agent", "case_opened", cid, urgency="maintenance", reason="owner said 1 to an alert", ref=ref
+            )
+        else:
+            cid = case["id"]
+            self._skip_open_steps(cid)
+            cur = self.s.case(cid)
+            self.s.update_case(cid, cur["version"], urgency="maintenance",
+                               context=cur["context"] | extra | {"driver": "rules"})  # fmt: skip
+            self.s.extend_plan(cid, PLAN_ALERT[1:])
+            self.s.log("agent", "case_adopted", cid, reason="owner said 1 to an alert", ref=ref)
+        aid = f"{cid}:booking"
+        cost = inspection_cost()
+        a = self.s.approval(aid)
+        if a is None or a["status"] != "approved":
+            self.s.request_approval(aid, cid, "booking", f"Visit to {self._name(self.s.case(cid))} (owner's reply to the alert)",
+                                    (cost["low_inr"], cost["high_inr"]))  # fmt: skip
+            self.decide(aid, "approved", by=by, channel=channel, ref=ref)
+        if self.activity:
+            self.activity.record("orchestrator", "owner said 1: take the repair end to end", "completed", machine=machine,
+                                 case_id=cid, tools=["approvals.decide(booking)", "cases.create"],
+                                 reasoning=f"approval {aid} logged from {channel} ({ref}); plan of {len(PLAN_ALERT)} steps",
+                                 running_status="executing")  # fmt: skip
+        return self.s.case(cid)
 
     def _planner_driven(self, case: dict[str, Any]) -> bool:
         """True while the LLM planner drives this case (not yet handed back to the fixed plan)."""
@@ -630,6 +687,11 @@ class MaintenanceAgent:
         return plan
 
     def _owner(self, c: dict[str, Any], purpose: str, text: str, to: str = "owner") -> dict[str, Any]:
+        if self.owner_text is not None and to == "owner":
+            try:
+                text = self.owner_text(c, purpose, text) or text
+            except Exception as e:  # the English text still goes out
+                self.s.log("system", "owner_text_failed", c["id"], purpose=purpose, error=type(e).__name__)
         return self.act(
             c["id"], "notify", purpose, {"to": self.t.contacts[to], "text": text, "machine": c["machine"]}
         )
@@ -760,6 +822,14 @@ class MaintenanceAgent:
         tech, cost = steps["find_technician"], steps["estimate_cost"]
         insp = cost["inspection"]
         aid = f"{c['id']}:booking"
+        a = self.s.approval(aid)
+        if a is not None and a["status"] == "approved":  # the owner already said yes (reply 1 to the alert)
+            return {
+                "approval": aid,
+                "already_approved_by": a["decided_by"],
+                "channel": a["channel"],
+                "ref": a["ref"],
+            }
         summary = (f"Book {tech['name']} on {tech['day']} to inspect {self._name(c)}: about Rs {insp['low_inr']}-"
                    f"{insp['high_inr']} for the visit. If a part is needed: "
                    + "; ".join(f"{x['fault'].replace('_', ' ')} Rs {x['low_inr']}-{x['high_inr']}" for x in cost["if_found"])
@@ -822,6 +892,12 @@ class MaintenanceAgent:
                     f"Booked {self.t.technicians.get(ctx['technician'])['name']} for {self._name(c)} on {ctx['visit_day']}.")  # fmt: skip
         return {"job": job, **payload}
 
+    def _step_ask_parts(self, c: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
+        """After the booking: if the fault needs a part, the owner is asked (a purchase needs its own yes)."""
+        if self.parts_hook is None:
+            return {"skipped": "no parts question here"}
+        return dict(self.parts_hook(self.s.case(c["id"])))
+
     def _step_await_repair(self, c: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
         if "repair" not in c["context"]:
             raise Waiting("waiting for the technician to report the work done")
@@ -858,6 +934,10 @@ class MaintenanceAgent:
     def _step_verify_repair(self, c: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
         """Compare readings after the repair with the machine's ORIGINAL learned normal (baseline v1)."""
         m, rep = c["machine"], c["context"]["repair"]
+        if c["context"].get("verify") == "replay" and self.replay_hook is not None:
+            before_r, after_r, note = self.replay_hook(c)  # a replayed machine (Demo mode): labelled readings
+            self.s.log("agent", "verify_on_replay", c["id"], note=note)
+            return self._verified(c, rep, prove.verify_repair(list(before_r), list(after_r)), list(after_r))
         after = [
             h for h in self.b.history(m) if h["ts"] >= rep["at"] and h["running"] and h["risk"] is not None
         ]
@@ -875,14 +955,21 @@ class MaintenanceAgent:
         r_after = v1.risk(self.b.vectors([h["id"] for h in after[: self.a["verify_readings"] * 2]]))
         r_before = v1.risk(self.b.vectors([h["id"] for h in before[-12:]]))
         res = prove.verify_repair(np.asarray(r_before).tolist(), np.asarray(r_after).tolist())
+        return self._verified(c, rep, res, [float(x) for x in np.asarray(r_after).tolist()])
+
+    def _verified(self, c: dict[str, Any], rep: dict[str, Any], res: dict[str, Any],
+                  r_after: list[float]) -> dict[str, Any]:  # fmt: skip
+        m = c["machine"]
         repair_id = self.s.add_repair(machine=m, case_id=c["id"], technician=rep["technician"], work=rep["work"],
                                       done=rep["at"], outcome=res["outcome"], before_median=res["before_median_risk"],
                                       after_median=res["after_median_risk"], against_version=1)  # fmt: skip
         if self.on_verified is not None:  # the signed repair record (server/prove), made by whoever owns it
             try:
-                self.on_verified(c, res, repair_id, [float(x) for x in np.asarray(r_after).tolist()])
+                self.on_verified(c, res, repair_id, r_after)
             except Exception as e:  # a record that cannot be signed must not undo the verification
                 self.s.log("system", "record_failed", c["id"], error=f"{type(e).__name__}: {e}"[:200])
+        cur = self.s.case(c["id"])  # the outcome, for whoever words the owner's message (owner_text)
+        self.s.update_case(c["id"], cur["version"], context=cur["context"] | {"verification": res})
         words = {"fixed": "back to its original normal", "partly": "better, but not back to normal",
                  "failed": "not better: the repair did not work (possibly a wrong or poor part)"}[res["outcome"]]  # fmt: skip
         self._owner(c, "verified", f"{self._name(c)} after the repair: {words}.")

@@ -433,7 +433,8 @@ class Planner:
         if not ev.factory:
             return None
         rows = [a for a in self.s.approvals(status="requested") if a["kind"] in ("booking", "purchase")
-                and a["case_id"] and not a["case_id"].startswith("mod:") and self.s.machine(self.s.case(a["case_id"])["machine"])["factory"] == ev.factory]  # fmt: skip
+                and a["case_id"] and not a["case_id"].startswith("mod:") and not self.s.coded(a["id"])
+                and self.s.machine(self.s.case(a["case_id"])["machine"])["factory"] == ev.factory]  # fmt: skip
         return max(rows, key=lambda a: a["requested"]) if rows else None
 
     def _open_measurement(
