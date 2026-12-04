@@ -52,6 +52,11 @@
   gap: 16px;
   padding: 2px 4px;
 }
+.mt-nav {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
 .mt-back {
   background: transparent;
   font: inherit;

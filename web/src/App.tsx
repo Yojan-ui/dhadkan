@@ -44,10 +44,12 @@ export default function App() {
   if (view === "mill") return <MillScreen />;
   if (view === "record") return <RecorderScreen />; // live recorder (PWA): a phone or the laptop mic
   if (view === "phones") return <PhonesScreen />; // the owner's and the mechanic's WhatsApp, simulated
-  if (view === "twin") return <TwinScreen />; // the Digital Twin redesign (tier1 branches)
   if (view === "machine" && q.get("m")) return <MachineTwinScreen id={q.get("m") as string} />; // one machine, close up
-  // the factory screen (3D floor, Needs attention, Demo mode) is the default; the command centre is at ?view=cc
-  if (view === "cc" && !window.matchMedia("(max-width: 767px)").matches) return <CommandCentre />;
+  const phone = window.matchMedia("(max-width: 767px)").matches;
+  if (view === "cc" && !phone) return <CommandCentre />;
+  // The Digital Twin is the home page on a desktop (?view=twin still works); the classic factory screen
+  // (3D floor, Needs attention, Demo mode) is at ?view=floor, and stays the home page on a phone.
+  if ((view === "twin" || (view !== "floor" && !q.get("m"))) && !phone) return <TwinScreen />;
   return (
     <LazyMotion features={domAnimation} strict>
       <Main />

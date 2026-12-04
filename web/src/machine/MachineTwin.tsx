@@ -5,6 +5,7 @@
 // labelled on screen; the nameplate speed is an assumption and says so.
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { get, useLive, useMeta, type DiagnosisCard, type Machine } from "../api";
+import { TwinNav } from "../iso/Nav";
 import { P, statusColour } from "../iso/palette";
 import { useReducedMotion } from "../theme";
 import { ApprovalCard } from "../ui/ApprovalBar";
@@ -103,13 +104,16 @@ export function MachineTwinScreen({ id }: { id: string }) {
   return (
     <main className="mt">
       <header className="mt-head">
-        <button
-          className="mt-back"
-          onClick={() => (history.length > 1 ? history.back() : location.assign(back))}
-          aria-label="back to the factory"
-        >
-          ← factory
-        </button>
+        <div className="mt-nav">
+          <button
+            className="mt-back"
+            onClick={() => (history.length > 1 ? history.back() : location.assign(back))}
+            aria-label="back to the factory"
+          >
+            ← back
+          </button>
+          <TwinNav here="machine" machine={{ id: m.id, name: m.name }} />
+        </div>
         <div>
           <h1>
             {twin.machine.name} <span lang="hi">{twin.machine.name_local}</span>
