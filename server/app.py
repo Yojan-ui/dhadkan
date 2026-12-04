@@ -1337,6 +1337,15 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         with live.lock:
             return machine_twin.summary(live, mid, lang)
 
+    @app.get("/api/story")
+    def agent_story(lang: str | None = None) -> dict[str, Any]:
+        """The agent's story for the Digital Twin's dock: observe -> diagnose -> plan -> ask owner -> act ->
+        verify for the machine that matters most now, each line from a tool result (server/agent_story.py)."""
+        from . import agent_story as story_mod
+
+        with live.lock:
+            return story_mod.story(live, lang)
+
     @app.get("/api/diagnosis/{mid}")
     def diagnosis_card(mid: str, lang: str | None = None) -> dict[str, Any]:
         if mid not in live.c.machines:

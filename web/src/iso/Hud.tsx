@@ -374,14 +374,6 @@ export function Actions({ t, state }: { t: Twin | null; state: State }) {
         {toggle("Scripted replay", state.replay.on, () => post("/api/replay", { on: !state.replay.on }))}
         {toggle("Shed signal", state.link.up, () => post("/api/link", { up: !state.link.up }))}
       </div>
-      <ol className="check">
-        {(t?.checklist ?? []).map((c) => (
-          <li key={c.step} className={c.done ? "done" : ""}>
-            <i />
-            {c.step}
-          </li>
-        ))}
-      </ol>
     </Panel>
   );
 }

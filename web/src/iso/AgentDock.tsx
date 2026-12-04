@@ -1,9 +1,129 @@
-// Agent chat (bottom dock, collapsible): type or speak in Hindi, Marathi, Gujarati, Tamil, Kannada, Telugu
-// or English; the agent replies in the same language and shows the tool steps it took.
-import { useRef, useState } from "react";
-import { get, post } from "../api";
+// The agent's dock at the foot of the Digital Twin. Always visible: the story rail, the six steps the owner
+// agent works in (observe -> diagnose -> plan -> ask owner -> act -> verify) for the machine that matters most
+// now, each line from a tool result (GET /api/story, server/agent_story.py). Opened: the chat, in Hindi,
+// Marathi, Gujarati, Tamil, Kannada, Telugu or English, with the tool steps the agent took.
+import { useEffect, useRef, useState } from "react";
+import { get, post, type State } from "../api";
 import type { PlannerCase, PlannerTrace } from "../cc/data";
 import { engineWord, rupees } from "../cc/trace";
+
+export interface StoryStep {
+  step: string;
+  state: "done" | "now" | "waiting" | "todo";
+  at: string | null;
+  line: string | null;
+  alert?: { status: string; severity: string | null; lang: string | null };
+}
+export interface Story {
+  label: "DEMO" | "LIVE";
+  clock: string | null;
+  watched: { total: number; learning: number; ok: number };
+  demo: { on: boolean; phase: string | null };
+  machine: {
+    id: string;
+    name: string;
+    name_local: string | null;
+    factory: string;
+    status: string;
+    risk: number | null;
+    rupees_at_risk: number | null;
+    severity: string | null;
+  } | null;
+  steps: StoryStep[];
+  now: string;
+}
+
+const STEP_WORD: Record<string, string> = {
+  observe: "Observe",
+  diagnose: "Diagnose",
+  plan: "Plan",
+  "ask owner": "Ask owner",
+  act: "Act",
+  verify: "Verify",
+};
+const STATUS_WORD: Record<string, string> = {
+  alarm: "Alarm",
+  early_match: "Early match",
+  watch: "Watch",
+};
+
+function clock(iso: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/** The rail: six steps, the one the agent is on lit, the lines under it. Every word is the server's. */
+function StoryRail({ s, onPick }: { s: Story | null; onPick: (id: string) => void }) {
+  if (!s) return <div className="story dim small">loading the agent's story…</div>;
+  const m = s.machine;
+  const live = s.steps.find((x) => x.state === "now" || x.state === "waiting");
+  return (
+    <div className="story" aria-label="the agent's story">
+      <div className="story-head">
+        {m ? (
+          <button className="story-machine" onClick={() => onPick(m.id)} title="show this machine">
+            <i className={`st-${m.status}`} />
+            <b>{m.name}</b>
+            {m.name_local && <span lang="hi">{m.name_local}</span>}
+            <small className="mono">
+              {STATUS_WORD[m.status] ?? m.status}
+              {m.rupees_at_risk ? ` · ${rupees(m.rupees_at_risk)} at risk` : ""}
+            </small>
+          </button>
+        ) : (
+          <span className="story-machine quiet">
+            <i className="st-ok" />
+            <b>All quiet</b>
+            <small className="mono">
+              {s.watched.ok} of {s.watched.total} normal
+              {s.watched.learning ? ` · ${s.watched.learning} learning` : ""}
+            </small>
+          </span>
+        )}
+        <small className="mono dim">{s.label}</small>
+      </div>
+      <ol className="rail">
+        {s.steps.map((st, i) => (
+          <li key={st.step} className={`rs-${st.state}`} title={st.line ?? undefined}>
+            <i>{st.state === "done" ? "✓" : i + 1}</i>
+            <span>{STEP_WORD[st.step] ?? st.step}</span>
+            {st.at && <small className="mono">{clock(st.at)}</small>}
+          </li>
+        ))}
+      </ol>
+      <p className="story-now">
+        {live ? (
+          <>
+            <b>{STEP_WORD[live.step] ?? live.step}:</b> {live.line}
+          </>
+        ) : m ? (
+          <>
+            <b>{s.now}</b>
+          </>
+        ) : (
+          <>
+            {s.now}
+            {s.demo.on && s.demo.phase ? ` · demo: ${s.demo.phase}` : ""}
+          </>
+        )}
+      </p>
+      {m && (
+        <ul className="story-lines">
+          {s.steps
+            .filter((st) => st.state === "done" && st.line)
+            .map((st) => (
+              <li key={st.step}>
+                <b>{STEP_WORD[st.step] ?? st.step}</b> {st.line}
+              </li>
+            ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 interface Step {
   step: string;
@@ -57,8 +177,27 @@ function CaseTrace({ c }: { c: PlannerCase }) {
 
 const EXAMPLES = ["Loom 1 ki awaaz kyun badal gayi?", "लूम 1 की आवाज़ क्यों बदल गई?", "லூம் 1 ஒலி ஏன் மாறியது?"];
 
-export function AgentDock({ factory }: { factory: string }) {
+export function AgentDock({
+  factory,
+  state,
+  onPick,
+}: {
+  factory: string;
+  state: State;
+  onPick: (id: string) => void;
+}) {
   const [open, setOpen] = useState(false);
+  const [story, setStory] = useState<Story | null>(null);
+  const tick = state.tick;
+  useEffect(() => {
+    let on = true;
+    get<Story>("/api/story")
+      .then((x) => on && setStory(x))
+      .catch(() => undefined); // the rail keeps its last story; the chat still works
+    return () => {
+      on = false;
+    };
+  }, [tick, state.version]);
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -132,8 +271,9 @@ export function AgentDock({ factory }: { factory: string }) {
     <section className={`dock ${open ? "open" : ""}`} aria-label="agent chat">
       <header onClick={() => setOpen(!open)}>
         <span>Agent</span>
-        <small>observe → diagnose → plan → ask owner → act → verify · {open ? "hide" : "show"}</small>
+        <small>{open ? "hide the chat" : "ask the agent · tap to open the chat"}</small>
       </header>
+      <StoryRail s={story} onPick={onPick} />
       {open && (
         <>
           <div className="turns">

@@ -7,6 +7,7 @@ import { HealthRing, Spectro2D } from "../ui/bits";
 import { DiagnosisBlock } from "../ui/Diagnosis";
 import { playClip, useHistory } from "../ui/hooks";
 import { AgentDock } from "./AgentDock";
+import { TwinNav } from "./Nav";
 import {
   Actions,
   Chips,
@@ -54,6 +55,7 @@ export function TwinScreen() {
         <p lang="hi">
           {f?.name_local ?? f?.name} · {f?.area_local}
         </p>
+        <TwinNav here="twin" machine={focus ? { id: focus.id, name: focus.name } : null} />
       </div>
       <Chips t={twin} state={state} />
       <ShiftChart t={twin} />
@@ -64,7 +66,7 @@ export function TwinScreen() {
       <Gauge t={twin} />
       <Actions t={twin} state={state} />
       {sel && focus && <SidePanel m={focus} onClose={() => setSel(null)} />}
-      <AgentDock factory={f?.id ?? "A"} />
+      <AgentDock factory={f?.id ?? "A"} state={state} onPick={setSel} />
       <p className="demo-tag">Demo data: simulated factories replaying real recordings (DCASE, NASA IMS)</p>
     </main>
   );
