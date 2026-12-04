@@ -9,6 +9,7 @@ ai-edge-litert==2.3.0
 fastapi==0.163.0
 python-multipart==0.0.33
 uvicorn==0.54.0
+websockets==15.0.1   # the live state stream (/ws); uvicorn alone has no WebSocket library
 httpx==0.28.1
 anthropic==2.8.0
 faster-whisper==1.2.1
