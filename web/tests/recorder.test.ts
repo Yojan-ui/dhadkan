@@ -89,3 +89,12 @@ test("the trace labels each engine (Granite, rules, code, template, opt-in cloud
   assert.equal(engineWord("template", null), "template (faults.yaml)");
   assert.equal(engineWord("lyzr (cloud, opt-in)", null), "lyzr (cloud, opt-in)");
 });
+
+import { driverWord } from "../src/cc/engine.ts";
+
+test("a case says who drives it", () => {
+  assert.equal(driverWord("planner"), "planner");
+  assert.equal(driverWord("alert"), "waiting for the owner's answer");
+  assert.equal(driverWord("rules"), "fixed plan");
+  assert.equal(driverWord(null), "fixed plan");
+});

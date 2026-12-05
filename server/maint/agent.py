@@ -78,6 +78,9 @@ PLAN_FIX = ["recall", "plan_inspection", "find_technician", "check_parts", "esti
 PLAN_ALERT = ["recall", "find_technician", "check_parts", "estimate_cost", "request_approval", "await_approval",
               "book_job", "ask_parts", "await_repair", "verify_repair"]  # fmt: skip
 PLAN_PLANNER = ["recall", "planner"]  # the LLM planner chooses the rest, through act() and its gate
+# an alarm the owner was just told about (server/planner act_now): the case is open from the first alarm, and the
+# owner's answer decides the rest ("1" adopts this case with PLAN_ALERT; nothing more is sent meanwhile)
+PLAN_ALARM = ["recall", "await_owner_answer"]
 GATED = {"book_job": "booking", "order_part": "purchase"}
 # the approval must be of this exact payload (and every action of a module: server/modules)
 BOUND = ("order_part",)
@@ -241,6 +244,23 @@ class MaintenanceAgent:
                                why=f"back to normal for {ctx['none_streak']} readings")  # fmt: skip
         return self.s.update_case(case["id"], case["version"], **fields)
 
+    def open_for_alarm(self, machine: str, health: dict[str, Any] | None, ref: str) -> dict[str, Any]:
+        """The case for an alarm the owner is being told about: the machine's open case, or a new one that waits
+        for the owner's answer to the alert (PLAN_ALARM). Every step of the run, from this alarm to the verified
+        repair, is recorded on it. Sends nothing and controls nothing."""
+        case = self.s.open_case(machine)
+        if case is not None:
+            return case
+        h = health or {}
+        urgency = h.get("urgency") if h.get("urgency") not in (None, "none") else "maintenance"
+        cid = f"{machine}#{len(self.s.cases(machine)) + 1}"
+        ctx = {"history": [], "opened_risk": h.get("recent_risk", []), "declined": [], "none_streak": 0,
+               "driver": "alert", "source": "alarm", "alarm": ref}  # fmt: skip
+        self.s.create_case(cid, machine, urgency, h.get("severity") or "repair_soon", PLAN_ALARM, ctx)
+        self.b.set_hold(machine, True)  # nothing recorded during a case is learned as normal
+        self.s.log("agent", "case_opened", cid, urgency=urgency, reason="alarm told to the owner", ref=ref)
+        return self.s.case(cid)
+
     def adopt(self, machine: str, *, fault: str | None, by: str, channel: str, ref: str,
               context: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
         """The owner already said yes to a visit (reply 1 to an alert): a case whose booking approval is that answer.
@@ -270,6 +290,11 @@ class MaintenanceAgent:
             )
         else:
             cid = case["id"]
+            for st in self.s.steps(cid):  # the alarm case was waiting for exactly this answer
+                if st["name"] == "await_owner_answer" and st["status"] not in ("done", "skipped"):
+                    self.s.set_step(
+                        cid, st["idx"], status="done", result={"answer": "1", "by": by, "ref": ref}
+                    )
             self._skip_open_steps(cid)
             cur = self.s.case(cid)
             self.s.update_case(cid, cur["version"], urgency="maintenance",
@@ -837,6 +862,9 @@ class MaintenanceAgent:
         self.s.request_approval(aid, c["id"], "booking", summary, (insp["low_inr"], insp["high_inr"]))
         self._owner(c, "approval_booking", summary + " Reply 1 to book, 2 for later.")
         return {"approval": aid, "summary": summary}
+
+    def _step_await_owner_answer(self, c: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
+        raise Waiting("waiting for the owner's answer to the alert (1 = send mechanic, 2 = later)")
 
     def _step_await_approval(self, c: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
         aid = f"{c['id']}:booking"

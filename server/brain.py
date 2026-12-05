@@ -160,6 +160,36 @@ class Brain:
             self.live.version += 1
         return out
 
+    def settle(self) -> int:
+        """After a message from outside the tick (a WhatsApp reply, a mechanic's message): without an LLM the
+        events it set off (repair_done, verify_result, ...) are decided now, not at the next tick (Demo mode holds
+        its clock during a repair). With an LLM the planner's worker picks them up."""
+        if self.planner.llm_on:
+            return 0
+        with self.lock:
+            n = self.bus.drain()
+            if n:
+                self.version += 1
+                self.live.version += 1
+        return n
+
+    def manual_run(self, want_llm: bool) -> dict[str, Any]:
+        """The screen's "run the agent" button: one planner event. The fixed-plan alert writer tells the owner
+        about every machine past its alarm (the executor, engine "code"), then the planner takes its turn
+        (Granite when asked and available, the rules otherwise). Same shape as the old Live.run_agent result.
+        """
+        import uuid
+
+        got = self.ingest("daily_tick", idem=f"manual:{uuid.uuid4().hex[:10]}", source="screen",
+                          payload={"reason": "manual run from the screen", "alert_owner": True, "want_llm": want_llm})  # fmt: skip
+        with self.lock:
+            last = next((d for d in self.store.decisions(limit=20) if d["engine"] == "code"
+                         and d["tool_calls"] and d["tool_calls"][0]["tool"] == "alert_owner"), None)  # fmt: skip
+        res = ((last or {}).get("tool_calls") or [{}])[0].get("result") or {}
+        return {"run_id": res.get("run_id") or f"planner-{(got or {}).get('queued', '-')}",
+                "note": "planner event: alert writer, then the planner's turn", "alerts": res.get("alerts", []),
+                "decision": (got or {}).get("decision")}  # fmt: skip
+
     def _alert_owner(self, mid: str | None) -> dict[str, Any]:
         """The planner's alert executor: the fixed-plan writer drafts the owner's message for every machine
         past its alarm (server/agent.run_rules) and server/owner_alerts sends each once on WhatsApp."""
