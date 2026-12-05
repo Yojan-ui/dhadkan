@@ -2,7 +2,7 @@
 // rupees. Used by the command centre (AI Agents page) and the twin's agent dock. Data: server/brain.planner_trace.
 import { inr } from "../theme";
 import { ts, type PlannerCase, type PlannerTrace } from "./data";
-import { engineWord } from "./engine";
+import { driverWord, engineWord } from "./engine";
 
 export { engineWord };
 
@@ -45,8 +45,8 @@ export function TraceCase({ c, compact = false }: { c: PlannerCase; compact?: bo
           {c.machine && c.machine !== c.case ? <span className="mono tiny muted">{c.machine}</span> : null}
         </b>
         <span className="tiny muted mono">
-          {c.state ?? "—"} · {c.driver === "planner" ? "planner" : "fixed plan"} ·{" "}
-          {c.tokens.toLocaleString("en-IN")} tokens · {rupees(c.cost_inr)}
+          {c.state ?? "—"} · {driverWord(c.driver)} · {c.tokens.toLocaleString("en-IN")} tokens ·{" "}
+          {rupees(c.cost_inr)}
         </span>
       </div>
       <ol className="cc-timeline">

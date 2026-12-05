@@ -251,7 +251,20 @@ Every alarm, owner reply, voice note and mechanic reply is a planner event, with
 | WhatsApp webhooks | `owner_reply` / `owner_voice_note` / `mechanic_reply` events, as before | `code`, then Granite or rules |
 
 `Planner.note` stores the event under its idempotency key and marks it handled, so a retried webhook is one
-decision. `/api/agent/run` (the legacy rules / LLM run button) is left as it was.
+decision.
+
+**One case per alarm (A1).**
+- The first alarm opens the machine's case (`MaintenanceAgent.open_for_alarm`, plan `recall → await_owner_answer`,
+  driver `alert`) before anything is recorded or sent. Every later decision for that machine carries the case id:
+  stage messages, the owner's alert, replies, chat about the machine, the repair, the verification.
+- The owner's "1" adopts that same case (`adopt` marks `await_owner_answer` done and adds the repair plan), so
+  one case runs from the first alarm to "verified fixed".
+- Without Ollama, a WhatsApp message's follow-on events (`repair_done`, `verify_result`) are decided right after
+  the message (`Brain.settle`), not at the next tick; Demo mode holds its clock during a repair. With Ollama, the
+  planner's worker picks them up.
+- The screen's "run the agent" button (`POST /api/agent`) is one planner event (`daily_tick`, source `screen`):
+  the alert writer as executor (`code`), then the planner's turn (Granite when the Granite button is pressed and
+  Ollama answers, the rules otherwise). `Live.run_agent` has no LLM path any more.
 
 ### Signed device readings
 
