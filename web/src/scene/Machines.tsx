@@ -269,6 +269,7 @@ export function Machines({
   const tmp = useMemo(() => new THREE.Matrix4(), []);
   const angle = useRef<number[]>([]);
   const speed = useRef<number[]>([]); // 0 stopped .. 1 running, eased
+  const stroke = useRef<number[]>([]); // phase of each machine's back-and-forth parts (loom shuttle, heddles)
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     if (born.current === null) born.current = t;
@@ -285,6 +286,8 @@ export function Machines({
       live.current[i] = (live.current[i] ?? 0) + (target - (live.current[i] ?? 0)) * k;
       // tiny jitter when healthy, a visible shake as the 1 s score passes ~0.8 of its alarm level
       const a = 0.003 + 0.05 * Math.min(1.2, Math.max(0, live.current[i] - 0.75));
+      const w = ((rpm[m.type] ?? 0) / 60) * 2 * Math.PI * VIS_SPEED * 1.6 * speed.current[i];
+      stroke.current[i] = ((stroke.current[i] ?? i) + (reduced ? 0 : w * dt)) % (Math.PI * 200);
       return reduced ? 0 : a * speed.current[i];
     });
     const shake = (mi: number, fi: number) => {
@@ -303,7 +306,11 @@ export function Machines({
         if (it.mi < 0) {
           if (settled.current && !entering) return; // sheds only move during the entrance
           off.set(0, rise(it.fi) - (it.roof && !roofs ? 50 : 0), 0); // roofs drop out of sight when zoomed in
-        } else shake(it.mi, it.fi);
+        } else {
+          shake(it.mi, it.fi);
+          const o = it.part.o;
+          if (o) off[o.axis] += o.amp * Math.sin(stroke.current[it.mi] * (o.hz ?? 1) + (o.ph ?? 0));
+        }
         mesh.setMatrixAt(i, partMatrix(it.base, it.part, off, tmp));
       });
       mesh.instanceMatrix.needsUpdate = true;

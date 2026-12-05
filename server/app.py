@@ -1497,6 +1497,14 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
 
         return {"sid": sid, "status": wa_send.status(sid)}
 
+    @app.get("/api/plant")
+    def plant_layout() -> dict[str, Any]:
+        """The simulated factory layout (utilities, links between machines) and each machine's cascade
+        estimate: what else stops with it and the rupees, from costs.json only (server/plant.py)."""
+        from . import plant
+
+        return plant.summary()
+
     @app.get("/api/twin")
     def twin(focus: str | None = None) -> dict[str, Any]:
         """Everything the Digital Twin HUD panels show, from the live readings."""

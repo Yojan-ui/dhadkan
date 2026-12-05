@@ -1,15 +1,15 @@
 /* Machine-level digital twin (?view=machine&m=...). Same palette as the factory twin (iso.css). */
 .mt {
-  --navy0: #0b1220;
-  --navy1: #0e1a2b;
-  --cyan: #3fa9f5;
-  --teal: #2fd4a3;
-  --amber: #f5b83d;
-  --alert: #ff4d2e;
-  --ink: #e6edf7;
-  --muted: #7f8fa9;
-  --panel: rgba(11, 18, 32, 0.78);
-  --line: rgba(63, 169, 245, 0.18);
+  --navy0: #0b0b0c;
+  --navy1: #141517;
+  --cyan: #c9ccd1;
+  --teal: #8a8f98;
+  --amber: #e8a33d;
+  --alert: #fe5101;
+  --ink: #ffffff;
+  --muted: #8a8a8a;
+  --panel: rgba(20, 21, 23, 0.78);
+  --line: rgba(255, 255, 255, 0.18);
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -307,7 +307,7 @@
   cursor: default;
 }
 .mt-parts li.hot {
-  background: rgba(63, 169, 245, 0.12);
+  background: rgba(255, 255, 255, 0.12);
 }
 .mt-parts li i {
   width: 10px;

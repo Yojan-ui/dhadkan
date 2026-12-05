@@ -1,10 +1,10 @@
 /* ?view=phones framed like the Digital Twin (iso.css palette); the phones keep WhatsApp's own colours. */
 .wa-twin {
-  --navy0: #0b1220;
-  --navy1: #0e1a2b;
-  --cyan: #3fa9f5;
-  --muted: #7f8fa9;
-  --ink: #e6edf7;
+  --navy0: #0b0b0c;
+  --navy1: #141517;
+  --cyan: #c9ccd1;
+  --muted: #8a8a8a;
+  --ink: #ffffff;
   min-height: 100vh;
   box-sizing: border-box;
   padding: 14px 18px 28px;
@@ -36,11 +36,11 @@
   max-width: 980px;
   margin: 0 auto;
   padding: 12px 14px 14px;
-  background: rgba(11, 18, 32, 0.78);
-  border: 1px solid rgba(63, 169, 245, 0.75);
+  background: rgba(20, 21, 23, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.75);
   box-shadow:
-    0 0 12px rgba(63, 169, 245, 0.18),
-    inset 0 0 18px rgba(63, 169, 245, 0.05);
+    0 0 12px rgba(255, 255, 255, 0.18),
+    inset 0 0 18px rgba(255, 255, 255, 0.05);
   border-radius: 4px;
 }
 .wa-twin .wa-bar {
@@ -49,7 +49,7 @@
 .wa-twin .wa-bar select {
   background: var(--navy0);
   color: var(--ink);
-  border: 1px solid rgba(63, 169, 245, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: 3px;
   padding: 3px 6px;
   font: inherit;

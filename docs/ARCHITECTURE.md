@@ -181,8 +181,11 @@ flowchart LR
 
 ## Digital Twin main screen and the owner's agent (added)
 
-- `web/src/iso/`: the isometric main screen (React Three Fiber, orthographic camera) and its HUD panels.
-  `server/twin.py` (`/api/twin`) computes what the panels show from the live readings: status counts,
+- The home page is the factory screen; its 3D view is `web/src/scene/` (the isometric HUD screen that was
+  in `web/src/iso/` is gone; `iso/` keeps only the shared nav and palette). `scene/Plant.tsx` draws the
+  simulated plant from `/api/plant` (`server/plant.py`, `data/sim/plant.json`): utilities, links and the
+  cascade estimate; `scene/Inside.tsx` and `scene/Tour.tsx` are Look inside and How it works.
+  `server/twin.py` (`/api/twin`, kept for API clients; no screen reads it now) computes what the panels show from the live readings: status counts,
   anomaly score per shift, risk ranking, focus trend, ₹ at risk, health share and the agent checklist.
 - `server/owner_agent.py`: the owner's conversational agent (observe → diagnose → plan → ask owner → act →
   verify) rules pass, language detection and ₹ / IST formatting. Since 2026-11-19 its chat and alarms are

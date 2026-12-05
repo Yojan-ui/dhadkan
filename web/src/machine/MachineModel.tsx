@@ -43,6 +43,8 @@ interface Props {
   hovered: string | null;
   onHover: (id: string | null) => void;
   reduced: boolean;
+  /** resting camera distance (the floor screen's small "Look inside" panel sits closer) */
+  dist?: number;
 }
 
 export function MachineModel(props: Props) {
@@ -50,19 +52,24 @@ export function MachineModel(props: Props) {
     <Canvas
       dpr={[1, 2]}
       gl={{ antialias: true }}
-      camera={{ position: [3.6, 2.2, 4.0], fov: 34, near: 0.1, far: 60 }}
+      camera={{
+        position: new THREE.Vector3(3.6, 2.2, 4.0).setLength(props.dist ?? 5.8).toArray(),
+        fov: 34,
+        near: 0.1,
+        far: 60,
+      }}
       onPointerMissed={() => props.onHover(null)}
     >
       <color attach="background" args={[P.bg0]} />
       <fog attach="fog" args={[P.bg0, 9, 18]} />
-      <hemisphereLight args={["#DCE8FF", "#1B2538", 0.9]} />
-      <directionalLight position={[4, 7, 3]} intensity={1.6} castShadow />
-      <directionalLight position={[-5, 3, -4]} intensity={0.5} color="#3FA9F5" />
-      <Entrance reduced={props.reduced} />
+      <hemisphereLight args={["#FFE4C8", "#332D27", 1.3]} />
+      <directionalLight position={[4, 7, 3]} intensity={1.9} color="#FFF3E2" castShadow />
+      <directionalLight position={[-5, 3, -4]} intensity={0.45} color="#FFD9A0" />
+      <Entrance reduced={props.reduced} dist={props.dist ?? 5.8} />
       <OrbitControls
         target={[0, 0.5, 0]}
         enablePan={false}
-        minDistance={2.6}
+        minDistance={Math.min(2.6, (props.dist ?? 5.8) * 0.8)}
         maxDistance={9}
         maxPolarAngle={Math.PI * 0.49}
         autoRotate={!props.reduced}
@@ -75,7 +82,7 @@ export function MachineModel(props: Props) {
 }
 
 /** Dolly in from far on the first second, then hand over to the orbit controls. */
-function Entrance({ reduced }: { reduced: boolean }) {
+function Entrance({ reduced, dist }: { reduced: boolean; dist: number }) {
   const { camera } = useThree();
   const t0 = useRef<number | null>(null);
   useFrame(({ clock }) => {
@@ -85,7 +92,7 @@ function Entrance({ reduced }: { reduced: boolean }) {
     const k = Math.min(1, (t - t0.current) / 1.4);
     const e = 1 - Math.pow(1 - k, 3);
     const far = 2.4 - 1.4 * e; // 2.4x the resting distance, easing to 1x
-    if (k < 1) camera.position.setLength(5.8 * far);
+    if (k < 1) camera.position.setLength(dist * far);
   });
   return null;
 }

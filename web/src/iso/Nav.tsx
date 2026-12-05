@@ -2,7 +2,7 @@
 // same order on every screen, so whoever is watching always knows where they are and how to get back.
 import "./nav.css";
 
-export type Where = "twin" | "machine" | "phones" | "cc" | "floor";
+export type Where = "machine" | "phones" | "cc" | "floor";
 
 export function TwinNav({
   here,
@@ -15,7 +15,7 @@ export function TwinNav({
   className?: string;
 }) {
   const links: { key: Where; label: string; href: string; title: string }[] = [
-    { key: "twin", label: "Digital Twin", href: "/", title: "the factory, live" },
+    { key: "floor", label: "Digital Twin", href: "/", title: "the factory floor, live" },
     ...(machine
       ? [
           {
@@ -38,7 +38,6 @@ export function TwinNav({
       href: "/?view=cc",
       title: "the operator's desk: agents, cases, costs",
     },
-    { key: "floor", label: "Floor", href: "/?view=floor", title: "the classic factory floor" },
   ];
   return (
     <nav className={`twin-nav ${className}`} aria-label="screens">

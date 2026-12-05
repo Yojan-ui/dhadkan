@@ -7,7 +7,6 @@ import { OwnerScreen } from "./screens/Owner";
 import { RecorderScreen } from "./screens/Recorder";
 import { PhonesScreen } from "./screens/Phones";
 import { ModulesScreen } from "./screens/Modules";
-import { TwinScreen } from "./iso/TwinScreen";
 import { MachineTwinScreen } from "./machine/MachineTwin";
 import { LazyMotion, domAnimation } from "framer-motion";
 import { get, post, store, useConnected, useLive, useMeta, type Machine, type PastReading } from "./api";
@@ -47,9 +46,8 @@ export default function App() {
   if (view === "machine" && q.get("m")) return <MachineTwinScreen id={q.get("m") as string} />; // one machine, close up
   const phone = window.matchMedia("(max-width: 767px)").matches;
   if (view === "cc" && !phone) return <CommandCentre />;
-  // The Digital Twin is the home page on a desktop (?view=twin still works); the classic factory screen
-  // (3D floor, Needs attention, Demo mode) is at ?view=floor, and stays the home page on a phone.
-  if ((view === "twin" || (view !== "floor" && !q.get("m"))) && !phone) return <TwinScreen />;
+  // The factory floor is the home page: the 3D digital twin, Needs attention, Demo mode (?view=floor and
+  // the old ?view=twin open it too).
   return (
     <LazyMotion features={domAnimation} strict>
       <Main />
