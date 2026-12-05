@@ -74,10 +74,24 @@ async function forward(msg) {
   }
 }
 
+// Baileys logs every old synced message it can't decrypt ("failed to decrypt message", PreKeyError) and
+// newsletter notices it doesn't parse. Both are harmless for sending alerts, so they are left out.
+const NOISE = ["failed to decrypt message", "Invalid mex newsletter notification"];
+const logger = pino({
+  level: "warn",
+  hooks: {
+    logMethod(args, method) {
+      const msg = args.find((a) => typeof a === "string");
+      if (msg && NOISE.some((n) => msg.includes(n))) return;
+      return method.apply(this, args);
+    },
+  },
+});
+
 async function connect() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
-  sock = makeWASocket({ auth: state, version, logger: pino({ level: "warn" }), browser: ["Dhadkan", "Chrome", "1.0"],
+  sock = makeWASocket({ auth: state, version, logger, browser: ["Dhadkan", "Chrome", "1.0"],
     markOnlineOnConnect: false, syncFullHistory: false });
   sock.ev.on("creds.update", saveCreds);
   sock.ev.on("messages.upsert", ({ messages, type }) => {
