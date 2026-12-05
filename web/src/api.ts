@@ -287,7 +287,7 @@ export interface State {
   replay: { on: boolean; phase: string; t: number | null; progress?: number };
   link: { up: boolean; pending: number };
   alerts: Alert[];
-  whatsapp: { provider: string };
+  whatsapp: { provider: string; link?: { running: boolean; linked: boolean; hint: string | null } | null };
   demo: DemoState;
 }
 export interface Factory {

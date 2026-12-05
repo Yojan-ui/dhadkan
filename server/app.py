@@ -345,7 +345,7 @@ class Live:
                 "replay": {**self.replay, "started": None, "t": self.replay_t()},
                 "link": {"up": self.link_up, "pending": len(self.outbox.pending())},
                 "alerts": self.alerts.notifier.recent(20),
-                "whatsapp": {"provider": self.alerts.provider},
+                "whatsapp": {"provider": self.alerts.provider, "link": self.alerts.link()},
                 "demo": self.demo,
             }
 
@@ -1316,6 +1316,10 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
                 409, "IMS data not prepared: run python -m data.real ims && python -m edge.ims"
             )
         to = body.to or env.get("DHADKAN_DEMO_TO")
+        link = live.alerts.link()
+        # with the built-in link down the alert would only sit "queued": say why, before the replay
+        if to and link and not link["linked"]:
+            raise HTTPException(409, f"WhatsApp not sent: {link['hint']}, then start Demo mode again.")
         tasks["demo"] = asyncio.create_task(live.run_ims_demo(to, body.lang))
         return {"on": True, "to": bool(to), "provider": live.alerts.provider}
 

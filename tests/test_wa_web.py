@@ -125,3 +125,43 @@ def test_tilde_never_strikes_through_amounts():
     assert json.loads(calls[0].content)["text"] == "अभी ≈₹315-680; टूटने पर ≈₹2,000"
     assert wa.text_payload(TO, "~₹1")["text"]["body"] == "≈₹1"
     assert wa.interactive_payload(TO, "~₹1", ["a"])["interactive"]["body"]["text"] == "≈₹1"
+
+
+def _status(code: int, body: dict | None = None):
+    def handler(req: httpx.Request) -> httpx.Response:
+        if isinstance(body, Exception):
+            raise body
+        return httpx.Response(code, json=body or {})
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+@pytest.mark.parametrize(
+    "client, running, linked, hint",
+    [
+        (lambda: _status(200, {"ready": True, "me": "917892729176"}), True, True, None),
+        (lambda: _status(200, {"ready": False}), True, False, "scan the QR"),
+        (lambda: _status(401, {"error": "bad token"}), True, False, "WA_WEB_TOKEN"),
+        (lambda: _status(0, httpx.ConnectError("refused")), False, False, "make wa-web"),  # type: ignore[arg-type]
+    ],
+)
+def test_link_status_says_why_an_alert_would_only_queue(client, running, linked, hint):
+    st = wa.WaWeb(client=client()).link()
+    assert (st["running"], st["linked"]) == (running, linked)
+    assert (st["hint"] is None) if hint is None else (hint in st["hint"])
+
+
+def test_demo_mode_refuses_a_number_when_the_link_is_down(tmp_path, monkeypatch):
+    """Entering a number with tools/wa-web stopped used to start the replay and leave the alert 'queued'
+    with nothing on screen saying why. Now Demo mode says what to run before it starts."""
+    from fastapi.testclient import TestClient
+
+    from server import app as app_mod
+
+    app = app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
+    live = app.state.live
+    live.alerts.notifier.wa = wa.WaWeb(client=_status(0, httpx.ConnectError("refused")))  # type: ignore[arg-type]
+    c = TestClient(app)
+    assert c.get("/api/state").json()["whatsapp"]["link"]["running"] is False
+    r = c.post("/api/demo", json={"on": True, "to": TO})
+    assert r.status_code == 409 and "make wa-web" in r.json()["detail"]

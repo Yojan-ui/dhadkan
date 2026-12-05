@@ -8,6 +8,7 @@ export function DemoMode({ state }: { state: State }) {
   const [lang, setLang] = useState("hi");
   const [err, setErr] = useState<string | null>(null);
   const d = state.demo;
+  const link = state.whatsapp.link;
   const alert = state.alerts.find((a) => a.machine === (d.machine ?? "A-G1") && a.kind === "alert");
   const start = async (on: boolean) => {
     setErr(null);
@@ -64,7 +65,9 @@ export function DemoMode({ state }: { state: State }) {
         WhatsApp provider: <span className="mono">{state.whatsapp.provider}</span>
         {state.whatsapp.provider === "dry_run" &&
           " (no keys in .env: the message is built and logged, not sent; a Meta test number only reaches numbers registered on it)"}
+        {link && link.linked && " · linked, ready to send"}
       </p>
+      {link && !link.linked && <p className="small accent">WhatsApp won&rsquo;t send: {link.hint}.</p>}
       {d.phase !== "off" && (
         <div className="small mono demo-status">
           <div>

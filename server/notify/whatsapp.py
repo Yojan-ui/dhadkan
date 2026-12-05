@@ -16,6 +16,7 @@ Keys are read from the environment / .env (see .env.example); nothing is hard-co
 import base64
 import hashlib
 import hmac
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -212,6 +213,8 @@ class WaWeb:
         self.url = url.rstrip("/")
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         self.http = client or httpx.Client(timeout=60, headers=headers)
+        self._link: dict[str, Any] = {}
+        self._link_at = 0.0
 
     def send(self, to: str, text: str, media: list[Media], lang: str = "en", buttons: list[str] | None = None,
              **_: Any) -> dict[str, Any]:  # fmt: skip
@@ -226,6 +229,30 @@ class WaWeb:
         if r.status_code >= 400:
             raise ValueError(f"wa-web refused: {r.status_code} {r.text[:200]}")
         return {"provider": self.name, "ids": list(r.json().get("ids", []))}
+
+    def link(self, max_age: float = 5.0) -> dict[str, Any]:
+        """Is tools/wa-web running and linked? {"running", "linked", "hint"}; cached for `max_age` seconds.
+
+        Without it an alert only sits "queued" (retried later) and nothing on screen says why."""
+        now = time.monotonic()
+        if self._link and now - self._link_at < max_age:
+            return self._link
+        try:
+            r = self.http.get(f"{self.url}/status", timeout=1.5)
+            data = r.json() if r.status_code == 200 else {}
+            if r.status_code == 401:
+                st = {"running": True, "linked": False,
+                      "hint": "WA_WEB_TOKEN in .env differs from the one tools/wa-web was started with"}  # fmt: skip
+            elif data.get("ready"):
+                st = {"running": True, "linked": True, "hint": None}
+            else:
+                st = {"running": True, "linked": False,
+                      "hint": "not linked: scan the QR in the wa-web Terminal (WhatsApp > Linked devices)"}  # fmt: skip
+        except (httpx.HTTPError, ValueError):
+            st = {"running": False, "linked": False,
+                  "hint": "the WhatsApp link isn't running: open a second Terminal and run make wa-web"}  # fmt: skip
+        self._link, self._link_at = st, now
+        return st
 
 
 class DryRun:
