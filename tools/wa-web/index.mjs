@@ -54,6 +54,16 @@ let ready = false;
 let lastSend = 0;
 const sentAt = []; // timestamps in the last hour
 const sentIds = new Set(); // our own messages, so a reply typed in "Message yourself" isn't mistaken for one
+// What we sent, by message id. When a phone can't decrypt a message it asks this device to send it again; if we
+// can't hand the message back, it stays "Waiting for this message. This may take a while." on that phone.
+const sentMsgs = new Map();
+const remember = (sent) => {
+  if (!sent?.key?.id) return null;
+  sentIds.add(sent.key.id);
+  if (sent.message) sentMsgs.set(sent.key.id, sent.message);
+  while (sentMsgs.size > 500) sentMsgs.delete(sentMsgs.keys().next().value);
+  return sent.key.id;
+};
 const bare = (id) => String(id || "").split(":")[0].split("@")[0];
 // WhatsApp may address a chat by a private "lid" instead of the phone number; use the number when given
 const phoneOf = (key) => bare([key.senderPn, key.remoteJidAlt, key.participantPn, key.remoteJid].find((j) => String(j || "").endsWith("@s.whatsapp.net")) || key.remoteJid);
@@ -92,6 +102,7 @@ async function connect() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
   sock = makeWASocket({ auth: state, version, logger, browser: ["Dhadkan", "Chrome", "1.0"],
+    getMessage: async (key) => sentMsgs.get(key.id),
     markOnlineOnConnect: false, syncFullHistory: false });
   sock.ev.on("creds.update", saveCreds);
   sock.ev.on("messages.upsert", ({ messages, type }) => {
@@ -147,16 +158,13 @@ function send(body) {
     const to = jid(body.to);
     ALLOWED.add(bare(to)); // their reply ("1" / "2" / "3") may come back to Dhadkan
     const ids = [];
-    if (body.text) ids.push((await sock.sendMessage(to, { text: String(body.text).slice(0, 4000) })).key.id);
-    ids.forEach((i) => sentIds.add(i));
+    if (body.text) ids.push(remember(await sock.sendMessage(to, { text: String(body.text).slice(0, 4000) })));
     for (const m of body.media || []) {
       if (!m.path || !fs.existsSync(m.path)) continue; // a missing file never blocks the text
       const msg = m.mime?.startsWith("audio/")
         ? { audio: { url: m.path }, mimetype: "audio/ogg; codecs=opus", ptt: true }
         : { image: { url: m.path }, caption: m.caption || "" };
-      const id = (await sock.sendMessage(to, msg)).key.id;
-      sentIds.add(id);
-      ids.push(id);
+      ids.push(remember(await sock.sendMessage(to, msg)));
     }
     lastSend = Date.now();
     sentAt.push(lastSend);
