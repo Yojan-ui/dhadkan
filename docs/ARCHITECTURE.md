@@ -117,9 +117,48 @@ sets is flagged `simulated` until restored. There is no temperature sensor in Dh
 Camera: left drag rotates, right drag pans, the wheel zooms (OrbitControls with damping); click flies to a
 machine, double click flies closer, *Whole factory view* (or Esc) returns. A slow sway runs only after 8 s
 without input, and the factory never spins. Rendering: one instanced mesh per part type (76 draw calls,
-~73k triangles for 3 bays and 12 machines); `PerformanceMonitor` lowers the pixel ratio, then ambient
-occlusion, if the frame rate falls. Measured 54-57 fps on this Mac with and without a 4x CPU throttle
+~73k triangles for 3 bays and 12 machines, before the factory floor below); `PerformanceMonitor` drops
+bloom, ambient occlusion and the workers, then the pixel ratio, if the frame rate falls. Measured 54-57 fps on this Mac with and without a 4x CPU throttle
 (`?debug`); not measured on a low-end laptop.
+
+### The factory floor twin (twin/factory-floor, 2026-12-05)
+
+The floor (`?view=floor`, also `?view=cluster`) is now a cut-away factory. What is real and what is not:
+
+| shown | source | real? |
+|---|---|---|
+| shed buildings, process lines, machine positions, utilities (grid pole, transformer, DBs, compressor and receiver, water tank, sump, hopper, dispatch) and every power / air / water / material link | `data/sim/plant.json`, served at `/api/plant` and in `/api/meta.plant` (`server/plant.py`) | SIMULATED layout: the UI says "simulated layout"; unsensored equipment says "not monitored" on hover and never has a status ring |
+| ring colour and fill, shake, ripples, sensor LEDs, "no reading" | `/api/state` and the 2 Hz frame stream, as before | real readings |
+| turning speed | `meta.nominal_rpm` × a fixed visual factor; spins down on `operating.running === false` | ASSUMED nameplate speed |
+| shake | eased frame `risk`: almost none below 0.85× alarm, clear past 1.0×; none under reduced motion | real score |
+| heat glow on a part | `fault_name` / `known_fault` → zone (`layout.faultZone`: bearing → motor end, loose belt → belt, imbalance → rotor, clog → inlet) | from the diagnosis |
+| X-ray callout | `/api/diagnosis/{mid}` (fault name, who named it, the part) | from faults.yaml and the classifier |
+| repair-loop tracker | alert log, owner's reply, `machine.maintenance`, `/api/repair-loop/cases/{id}` | mechanic DEMO, dealer MOCK, verification DEMO replayed readings, khata labelled |
+| "this machine ₹X · with what it stops ₹Y" | `server/costs.py: cascade()` over `data/sim/costs.json`, per machine in `whatif` and as `rupees_at_risk_with_stops` in `/api/state` | estimate · simulated layout · assumptions in costs.json (tested in `tests/test_costs.py`) |
+| workers, the forklift, goods on conveyors, lamps | none | scenery; nothing moves under reduced motion; workers walk to an alarm only in Demo mode |
+| power cuts | `power_cuts` in cluster.json on the factory clock | ASSUMPTION: the shed dims, machines and conveyors spin down |
+
+The cascade only follows material links (a machine that runs out of work); `same_model` stays in Contagion.
+Graph traversal is shared by `server/plant.py` and `web/src/scene/plant.ts` (tested in `web/tests/twin.test.ts`).
+
+Scene files: `Building.tsx` (frame, trusses, corrugated roof whose skylit slopes fade when the camera looks
+down, shutter, bilingual name board, office, walkways, hazard lines, lamps and floor pools), `Utilities.tsx`,
+`Links.tsx` (one merged tube geometry, a dash shader that flows only while the source runs, a cascade ripple
+per link), `Life.tsx`, `Conveyors.tsx`, `Machines.tsx` + `MachineFx.tsx` (fault glow, water in the pipes),
+`XRay.tsx` + `XRayHud.tsx` (fresnel casing, shaft, bearings, rotor; callout; live strip and repair loop).
+UI: `ui/PlantBlock.tsx`, `ui/LiveStrip.tsx`, `ui/RepairLoop.tsx` + `ui/loop.ts`, `ui/Tour.tsx` + `ui/tourSteps.ts`.
+
+Controls: *Connections* (or C) draws the links through walls and dims those not touching the selected
+machine; *What if it stops?* in the panel (or selecting a watch / alert machine) ripples amber along what
+would stop, with a "would stop" tag per machine. *Inside* in the panel (or double click) opens the X-ray;
+Esc or *Back to floor* comes out. *How it works* in the help drawer (or W) is an eight-step walkthrough that
+never sends a message, never starts Demo mode by itself (starting it clears the live floor; the card offers
+a button only with the dry-run provider), and on Skip restores the view, Connections, cascade and drawer.
+
+Performance: instanced meshes and one material per kind; per-frame work in `useFrame`, no per-frame React
+state; Bloom only above luminance 1 (status lights, the alarm glow, lamps); `PerformanceMonitor` drops
+bloom, AO and the workers first, then the pixel ratio. The 3D chunk stays lazy; phones (< 768 px) never load
+it. Screenshots: `make twin-shots` (against a `DHADKAN_DRY_RUN=1` server) into `docs/twin/`.
 
 ## Command centre and agents (2026-11-16)
 
