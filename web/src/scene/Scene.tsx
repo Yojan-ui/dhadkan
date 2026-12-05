@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
-import { EffectComposer, N8AO, Outline, Selection, ToneMapping } from "@react-three/postprocessing";
+import { Bloom, EffectComposer, N8AO, Outline, Selection, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import type { Machine, Meta, State } from "../api";
@@ -305,6 +305,13 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
                 visibleEdgeColor={0xff6a13}
                 hiddenEdgeColor={0x7a2e08}
                 xRay={false}
+              />
+              <Bloom
+                mipmapBlur
+                luminanceThreshold={1}
+                luminanceSmoothing={0.2}
+                intensity={lowFx ? 0 : 0.55}
+                radius={0.6}
               />
               <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
             </EffectComposer>

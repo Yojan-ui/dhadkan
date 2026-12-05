@@ -12,6 +12,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { store, type Factory, type Machine } from "../api";
 import { isRunning } from "../theme";
 import { useKeyed } from "./fx";
+import { FaultGlow, Flows } from "./MachineFx";
 import { occluders } from "./labels";
 import {
   ACCENT,
@@ -37,6 +38,29 @@ const RISE_S = 0.5,
   STAGGER_S = 0.12,
   RISE_DEPTH = 3;
 const easeOut = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+
+const _anim: Part = { g: "box", p: [0, 0, 0], s: [1, 1, 1], c: "iron" };
+const AX = { x: 0, y: 1, z: 2 } as const;
+/** A moving part at drive angle `a`: a slide adds to `off`, a fill scales it up from the floor and restarts. */
+export function animate(part: Part, a: number, off: THREE.Vector3): Part {
+  const an = part.anim;
+  if (!an) return part;
+  if (an.kind === "slide") {
+    off.setComponent(
+      AX[an.axis],
+      off.getComponent(AX[an.axis]) + an.amp * Math.sin(a * an.ratio + (an.phase ?? 0)),
+    );
+    return part;
+  }
+  const u = ((((a * an.ratio) / (2 * Math.PI)) % 1) + 1) % 1;
+  const f = 1 - an.amp + an.amp * u;
+  _anim.g = part.g;
+  _anim.c = part.c;
+  _anim.r = part.r;
+  _anim.s = [part.s[0], part.s[1] * f, part.s[2]];
+  _anim.p = [part.p[0], part.p[1] - (part.s[1] * (1 - f)) / 2, part.p[2]];
+  return _anim;
+}
 
 interface Inst {
   mi: number; // machine index
@@ -71,6 +95,8 @@ interface Props {
   reduced: boolean;
   /** per factory: inside a scheduled power cut (everything coasts to a stop) */
   cuts: boolean[];
+  /** the machine shown in X-ray (its solid parts are hidden here) */
+  xray?: string | null;
   onHover: (id: string | null) => void;
   onPick: (id: string) => void;
   onInspect: (id: string) => void;
@@ -85,6 +111,7 @@ export function Machines({
   selected,
   reduced,
   cuts,
+  xray = null,
   onHover,
   onPick,
   onInspect,
@@ -161,6 +188,7 @@ export function Machines({
   // colours: hovered / selected machine a touch lighter
   useLayoutEffect(() => {
     const lift = new THREE.Color("#ffffff");
+    const GREY = new THREE.Color("#6A6D72");
     (Object.keys(insts) as Geo[]).forEach((g) => {
       const mesh = refs[g].current;
       if (!mesh) return;
@@ -168,6 +196,7 @@ export function Machines({
         const id = machines[it.mi].id;
         const c = it.color.clone();
         if (id === hover || id === selected) c.lerp(lift, 0.18);
+        if (machines[it.mi].operating?.sensor === "lost") c.lerp(GREY, 0.45); // keeps its last motion, greyed
         mesh.setColorAt(i, c);
       });
       mesh.count = insts[g].length;
@@ -204,6 +233,10 @@ export function Machines({
 
   const off = useMemo(() => new THREE.Vector3(), []);
   const tmp = useMemo(() => new THREE.Matrix4(), []);
+  const offs = useRef<THREE.Vector3[]>([]); // each machine's shake this frame (read by the glow and the flows)
+  const drive = useRef<number[]>([]); // each machine's motor angle on screen (radians), eased with its speed
+  const hiddenMi = xray ? machines.findIndex((m) => m.id === xray) : -1;
+  const motorW = (m: Machine) => ((rpm[m.type] ?? 0) / 60) * 2 * Math.PI * VIS_SPEED;
   const angle = useRef<number[]>([]);
   const speed = useRef<number[]>([]); // 0 stopped .. 1 running, eased
   useFrame(({ clock }, dt) => {
@@ -213,15 +246,16 @@ export function Machines({
     const rise = (fi: number) =>
       reduced ? 0 : -RISE_DEPTH * (1 - easeOut((t - t0 - fi * STAGGER_S) / RISE_S));
     const entering = !reduced && t - t0 < RISE_S + STAGGER_S * factories.length + 0.1;
-    const k = 1 - Math.exp(-dt * 10);
+    const k = 1 - Math.exp(-dt * 4); // eased: the shake never jitters with the 2 Hz frames
     const coast = 1 - Math.exp(-dt * 1.4); // a motor spins down (and up) over about two seconds
     const amp = machines.map((m, i) => {
       const run = isRunning(m) && !cuts[fIndex[m.factory] ?? 0] ? 1 : 0;
       speed.current[i] = (speed.current[i] ?? run) + (run - (speed.current[i] ?? run)) * coast;
       const target = store.frame[m.id]?.risk ?? 0; // live only: a stopped or silent machine has no frame
       live.current[i] = (live.current[i] ?? 0) + (target - (live.current[i] ?? 0)) * k;
-      // tiny jitter when healthy, a visible shake as the 1 s score passes ~0.8 of its alarm level
-      const a = 0.003 + 0.05 * Math.min(1.2, Math.max(0, live.current[i] - 0.75));
+      // almost still while healthy (0.6-0.85 of its own alarm level), a clear rattle past 1.0
+      const a = 0.002 + 0.045 * THREE.MathUtils.smoothstep(live.current[i], 0.85, 1.15);
+      drive.current[i] = (drive.current[i] ?? 0) + (reduced ? 0 : motorW(m) * speed.current[i] * dt);
       return reduced ? 0 : a * speed.current[i];
     });
     const shake = (mi: number, fi: number) => {
@@ -233,12 +267,19 @@ export function Machines({
         a * Math.sin(t * 53 + s * 3),
       );
     };
+    machines.forEach((m, mi) => {
+      (offs.current[mi] ??= new THREE.Vector3()).copy(shake(mi, fIndex[m.factory] ?? 0));
+    });
     (Object.keys(insts) as Geo[]).forEach((g) => {
       const mesh = refs[g].current;
       if (!mesh) return;
       insts[g].forEach((it, i) => {
         shake(it.mi, it.fi);
-        mesh.setMatrixAt(i, partMatrix(it.base, it.part, off, tmp));
+        if (hiddenMi === it.mi) {
+          mesh.setMatrixAt(i, tmp.makeScale(0, 0, 0)); // drawn by the X-ray view instead
+          return;
+        }
+        mesh.setMatrixAt(i, partMatrix(it.base, animate(it.part, drive.current[it.mi] ?? 0, off), off, tmp));
       });
       mesh.instanceMatrix.needsUpdate = true;
       if (!entering && !settled.current) mesh.computeBoundingSphere();
@@ -249,13 +290,15 @@ export function Machines({
       sp = spokes.current;
     if (d && sp) {
       spinners.forEach((it, i) => {
-        const w = ((rpm[it.m.type] ?? 0) / 60) * 2 * Math.PI * VIS_SPEED * it.s.ratio * speed.current[it.mi];
+        const w = motorW(it.m) * it.s.ratio * speed.current[it.mi];
         angle.current[i] = ((angle.current[i] ?? 0) + (reduced ? 0 : w * dt)) % (Math.PI * 2);
-        d.setMatrixAt(i, discMatrix(it.base, it.s, angle.current[i], shake(it.mi, it.fi), tmp));
+        if (it.mi === hiddenMi) d.setMatrixAt(i, tmp.makeScale(0, 0, 0));
+        else d.setMatrixAt(i, discMatrix(it.base, it.s, angle.current[i], shake(it.mi, it.fi), tmp));
       });
       bladeList.forEach(({ si, k }, j) => {
         const it = spinners[si];
-        sp.setMatrixAt(j, bladeMatrix(it.base, it.s, angle.current[si], k, shake(it.mi, it.fi), tmp));
+        if (it.mi === hiddenMi) sp.setMatrixAt(j, tmp.makeScale(0, 0, 0));
+        else sp.setMatrixAt(j, bladeMatrix(it.base, it.s, angle.current[si], k, shake(it.mi, it.fi), tmp));
       });
       d.count = spinners.length;
       sp.count = bladeList.length;
@@ -271,7 +314,7 @@ export function Machines({
         const surface =
           ((rpm[it.m.type] ?? 0) / 60) * 2 * Math.PI * VIS_SPEED * it.a.radius * speed.current[it.mi]; // belt speed on screen
         runs.forEach((mtx, j) => {
-          b.setMatrixAt(i * 2 + j, mtx);
+          b.setMatrixAt(i * 2 + j, it.mi === hiddenMi ? tmp.makeScale(0, 0, 0) : mtx);
           lenA.setX(i * 2 + j, scale.setFromMatrixScale(mtx).x);
           spdA.setX(i * 2 + j, reduced ? 0 : (j ? -1 : 1) * surface);
         });
@@ -341,6 +384,8 @@ export function Machines({
         <meshBasicMaterial visible={false} />
       </instancedMesh>
       <OutlineProxies machines={machines} pos={pos} />
+      <FaultGlow machines={machines} pos={pos} offs={offs} reduced={reduced} />
+      <Flows machines={machines} pos={pos} offs={offs} cuts={cuts} fIndex={fIndex} reduced={reduced} />
     </group>
   );
 }

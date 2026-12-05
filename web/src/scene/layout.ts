@@ -55,12 +55,32 @@ export function machinePositions(factories: Factory[], machines: Machine[], plan
 
 export type Geo = "box" | "cyl" | "cone";
 export type Paint = "body" | "accent" | "iron" | "steel" | "cream" | "dark";
+/** Where a fault shows: the diagnosis names a fault, the part in that zone glows (bearing -> motor end). */
+export type Zone = "motor" | "belt" | "rotor" | "inlet";
+/** A part that moves with the machine's drive: slides or bobs along an axis, or fills (a sack). */
+export interface Anim {
+  kind: "slide" | "fill";
+  axis: "x" | "y" | "z";
+  amp: number;
+  ratio: number; // cycles per motor revolution (on screen)
+  phase?: number;
+}
 export interface Part {
   g: Geo;
   p: [number, number, number];
   s: [number, number, number];
   r?: [number, number, number];
   c: Paint;
+  zone?: Zone;
+  anim?: Anim;
+}
+/** A flow sleeve: dashes moving along a pipe while the machine runs (water in a pump's pipes). */
+export interface Flow {
+  p: [number, number, number];
+  axis: "x" | "y" | "z";
+  len: number;
+  radius: number;
+  dir: 1 | -1;
 }
 /** A pulley, disc or wheel that turns. `ratio` = its speed relative to the motor's. */
 export interface Spinner {
@@ -90,57 +110,75 @@ export const PAINT: Record<Exclude<Paint, "accent">, string> = {
 };
 
 const H = Math.PI / 2;
+const CRANK = 0.07 / 0.22; // the loom's crank turns at the flywheel's speed
+const ring = (x: number, y: number, z: number, d: number, axis: "x" | "z", zone: Zone): Part => ({
+  g: "cyl",
+  p: [x, y, z],
+  s: [d, 0.022, d],
+  r: axis === "x" ? [0, 0, H] : [H, 0, 0],
+  c: "dark",
+  zone,
+});
 // Each shape fits in about 2.2 x 1.0 m, origin on the floor at its centre.
-export const SHAPES: Record<Shape, { parts: Part[]; spin: Spinner[]; belts: Belt[] }> = {
+export const SHAPES: Record<Shape, { parts: Part[]; spin: Spinner[]; belts: Belt[]; flows: Flow[] }> = {
   pump: {
     parts: [
-      { g: "box", p: [0, 0.06, 0], s: [1.45, 0.12, 0.62], c: "iron" },
+      { g: "box", p: [0, 0.06, 0], s: [1.5, 0.12, 0.62], c: "iron" },
       { g: "box", p: [-0.32, 0.15, 0], s: [0.5, 0.08, 0.42], c: "iron" },
-      { g: "cyl", p: [-0.32, 0.36, 0], s: [0.44, 0.62, 0.44], r: [0, 0, H], c: "body" }, // motor
-      { g: "cyl", p: [-0.46, 0.36, 0], s: [0.47, 0.06, 0.47], r: [0, 0, H], c: "dark" },
-      { g: "cyl", p: [-0.18, 0.36, 0], s: [0.47, 0.06, 0.47], r: [0, 0, H], c: "dark" },
-      { g: "cyl", p: [-0.68, 0.36, 0], s: [0.4, 0.12, 0.4], r: [0, 0, H], c: "iron" }, // fan cowl
+      { g: "cyl", p: [-0.32, 0.36, 0], s: [0.42, 0.6, 0.42], r: [0, 0, H], c: "body", zone: "motor" }, // motor
+      ...[-0.54, -0.46, -0.38, -0.3, -0.22, -0.14].map((x) => ring(x, 0.36, 0, 0.47, "x", "motor")), // cooling fins
+      { g: "cyl", p: [-0.64, 0.36, 0], s: [0.38, 0.05, 0.38], r: [0, 0, H], c: "iron", zone: "motor" }, // end shield (bearing)
+      { g: "cyl", p: [-0.01, 0.36, 0], s: [0.38, 0.05, 0.38], r: [0, 0, H], c: "iron", zone: "motor" },
+      { g: "cyl", p: [-0.72, 0.36, 0], s: [0.42, 0.12, 0.42], r: [0, 0, H], c: "iron" }, // fan cowl
       { g: "box", p: [-0.3, 0.62, 0], s: [0.16, 0.1, 0.14], c: "body" }, // terminal box
-      { g: "cyl", p: [0.36, 0.38, 0], s: [0.56, 0.3, 0.56], r: [H, 0, 0], c: "accent" }, // volute
+      { g: "box", p: [0.06, 0.36, 0.13], s: [0.2, 0.24, 0.02], c: "accent" }, // coupling guard, open
+      { g: "box", p: [0.06, 0.36, -0.13], s: [0.2, 0.24, 0.02], c: "accent" },
+      { g: "cyl", p: [0.36, 0.38, 0], s: [0.56, 0.3, 0.56], r: [H, 0, 0], c: "accent", zone: "rotor" }, // volute
+      { g: "cyl", p: [0.36, 0.38, 0.16], s: [0.6, 0.035, 0.6], r: [H, 0, 0], c: "iron", zone: "rotor" },
       { g: "box", p: [0.36, 0.14, 0], s: [0.3, 0.12, 0.34], c: "iron" },
-      { g: "cyl", p: [0.86, 0.38, 0], s: [0.17, 0.7, 0.17], r: [0, 0, H], c: "iron" }, // inlet pipe
-      { g: "cyl", p: [0.62, 0.38, 0], s: [0.27, 0.04, 0.27], r: [0, 0, H], c: "iron" },
-      { g: "cyl", p: [1.19, 0.38, 0], s: [0.27, 0.04, 0.27], r: [0, 0, H], c: "iron" },
+      { g: "cyl", p: [0.86, 0.38, 0], s: [0.17, 0.7, 0.17], r: [0, 0, H], c: "iron", zone: "inlet" }, // inlet pipe
+      { g: "cyl", p: [0.62, 0.38, 0], s: [0.27, 0.04, 0.27], r: [0, 0, H], c: "iron", zone: "inlet" },
+      { g: "cyl", p: [1.19, 0.38, 0], s: [0.27, 0.04, 0.27], r: [0, 0, H], c: "iron", zone: "inlet" },
       { g: "cyl", p: [0.36, 0.8, 0], s: [0.15, 0.5, 0.15], c: "accent" }, // outlet pipe
       { g: "cyl", p: [0.36, 0.6, 0], s: [0.25, 0.04, 0.25], c: "iron" },
       { g: "cyl", p: [0.36, 1.05, 0], s: [0.25, 0.04, 0.25], c: "iron" },
       { g: "cyl", p: [0.36, 0.9, 0.09], s: [0.09, 0.03, 0.09], r: [H, 0, 0], c: "cream" }, // gauge
     ],
     spin: [
-      { p: [0.06, 0.36, 0], axis: "x", radius: 0.13, width: 0.06, ratio: 1 }, // coupling
-      { p: [-0.755, 0.36, 0], axis: "x", radius: 0.17, width: 0.02, ratio: 1, blades: 7 }, // motor cooling fan
-      { p: [0.36, 0.38, 0.16], axis: "z", radius: 0.2, width: 0.025, ratio: 1, blades: 5 }, // impeller (shown)
+      { p: [0.06, 0.36, 0], axis: "x", radius: 0.1, width: 0.06, ratio: 1 }, // coupling
+      { p: [-0.8, 0.36, 0], axis: "x", radius: 0.17, width: 0.02, ratio: 1, blades: 7 }, // motor cooling fan
+      { p: [0.36, 0.38, 0.18], axis: "z", radius: 0.2, width: 0.025, ratio: 1, blades: 5 }, // impeller (shown)
     ],
     belts: [],
+    flows: [
+      { p: [0.86, 0.38, 0], axis: "x", len: 0.7, radius: 0.095, dir: -1 }, // water in
+      { p: [0.36, 0.82, 0], axis: "y", len: 0.46, radius: 0.085, dir: 1 }, // and up the outlet
+    ],
   },
   motor: {
     parts: [
       { g: "box", p: [0, 0.06, 0], s: [1.4, 0.12, 0.72], c: "iron" },
       { g: "box", p: [-0.38, 0.14, -0.02], s: [0.42, 0.08, 0.46], c: "iron" },
-      { g: "cyl", p: [-0.38, 0.32, -0.02], s: [0.4, 0.56, 0.4], r: [H, 0, 0], c: "body" }, // motor
-      { g: "cyl", p: [-0.38, 0.32, -0.14], s: [0.43, 0.05, 0.43], r: [H, 0, 0], c: "dark" },
-      { g: "cyl", p: [-0.38, 0.32, 0.1], s: [0.43, 0.05, 0.43], r: [H, 0, 0], c: "dark" },
+      { g: "cyl", p: [-0.38, 0.32, -0.02], s: [0.4, 0.56, 0.4], r: [H, 0, 0], c: "body", zone: "motor" }, // motor
+      ...[-0.2, -0.12, -0.04, 0.04, 0.12].map((z) => ring(-0.38, 0.32, z, 0.45, "z", "motor")),
       { g: "box", p: [-0.38, 0.56, 0], s: [0.14, 0.1, 0.16], c: "body" },
-      { g: "cyl", p: [-0.38, 0.32, 0.3], s: [0.05, 0.12, 0.05], r: [H, 0, 0], c: "steel" }, // shaft
+      { g: "cyl", p: [-0.38, 0.32, 0.3], s: [0.05, 0.12, 0.05], r: [H, 0, 0], c: "steel", zone: "motor" }, // shaft
+      { g: "box", p: [-0.04, 0.5, 0.29], s: [0.92, 0.6, 0.015], c: "iron", zone: "belt" }, // belt guard (back plate)
       { g: "box", p: [0.3, 0.28, -0.05], s: [0.5, 0.32, 0.5], c: "iron" }, // pedestal
-      { g: "cyl", p: [0.3, 0.7, -0.05], s: [0.86, 0.34, 0.86], r: [H, 0, 0], c: "accent" }, // blower housing
-      { g: "cyl", p: [0.3, 0.7, -0.24], s: [0.36, 0.06, 0.36], r: [H, 0, 0], c: "iron" }, // inlet ring
+      { g: "cyl", p: [0.3, 0.7, -0.05], s: [0.86, 0.34, 0.86], r: [H, 0, 0], c: "accent", zone: "rotor" }, // housing
+      { g: "cyl", p: [0.3, 0.7, -0.24], s: [0.4, 0.05, 0.4], r: [H, 0, 0], c: "iron", zone: "inlet" }, // inlet ring
       { g: "box", p: [0.3, 1.2, -0.05], s: [0.32, 0.28, 0.3], c: "accent" }, // outlet duct
       { g: "box", p: [0.3, 1.36, -0.05], s: [0.38, 0.04, 0.36], c: "iron" },
-      { g: "cyl", p: [0.3, 0.7, 0.2], s: [0.05, 0.22, 0.05], r: [H, 0, 0], c: "steel" },
+      { g: "cyl", p: [0.3, 0.7, 0.2], s: [0.05, 0.22, 0.05], r: [H, 0, 0], c: "steel", zone: "rotor" },
     ],
     spin: [
       { p: [-0.38, 0.32, 0.34], axis: "z", radius: 0.09, width: 0.07, ratio: 1 },
       { p: [0.3, 0.7, 0.34], axis: "z", radius: 0.18, width: 0.07, ratio: 0.09 / 0.18 },
-      { p: [0.3, 0.7, -0.255], axis: "z", radius: 0.16, width: 0.02, ratio: 0.09 / 0.18, blades: 8 }, // blower wheel
+      { p: [0.3, 0.7, -0.27], axis: "z", radius: 0.16, width: 0.02, ratio: 0.09 / 0.18, blades: 8 }, // impeller, seen through the inlet
       { p: [-0.38, 0.32, -0.315], axis: "z", radius: 0.17, width: 0.02, ratio: 1, blades: 7 }, // motor fan
     ],
     belts: [[0, 1]],
+    flows: [],
   },
   loom: {
     parts: [
@@ -150,34 +188,80 @@ export const SHAPES: Record<Shape, { parts: Part[]; spin: Spinner[]; belts: Belt
       { g: "box", p: [0, 0.04, 0.38], s: [1.4, 0.08, 0.08], c: "iron" },
       { g: "box", p: [0, 0.96, -0.36], s: [1.42, 0.08, 0.1], c: "accent" }, // top beam
       { g: "cyl", p: [0, 0.32, -0.3], s: [0.3, 1.24, 0.3], r: [0, 0, H], c: "body" }, // warp beam
-      { g: "box", p: [0, 0.6, -0.1], s: [1.16, 0.015, 0.5], r: [0.45, 0, 0], c: "cream" }, // warp sheet
-      { g: "box", p: [0, 0.74, 0.12], s: [1.24, 0.14, 0.05], c: "iron" }, // reed
+      { g: "box", p: [0, 0.55, -0.16], s: [1.16, 0.015, 0.36], r: [0.55, 0, 0], c: "cream" }, // warp sheet
+      {
+        g: "box",
+        p: [0, 0.7, -0.03],
+        s: [1.12, 0.24, 0.02],
+        c: "dark",
+        anim: { kind: "slide", axis: "y", amp: 0.05, ratio: CRANK },
+      }, // heddle frames
+      {
+        g: "box",
+        p: [0, 0.7, 0.02],
+        s: [1.12, 0.24, 0.02],
+        c: "dark",
+        anim: { kind: "slide", axis: "y", amp: 0.05, ratio: CRANK, phase: Math.PI },
+      },
+      {
+        g: "box",
+        p: [0, 0.74, 0.12],
+        s: [1.24, 0.14, 0.05],
+        c: "iron",
+        anim: { kind: "slide", axis: "z", amp: 0.035, ratio: CRANK, phase: 1.2 },
+      }, // reed (sley)
+      {
+        g: "box",
+        p: [0, 0.665, 0.15],
+        s: [0.13, 0.035, 0.05],
+        c: "steel",
+        anim: { kind: "slide", axis: "x", amp: 0.52, ratio: CRANK / 2 },
+      }, // shuttle
       { g: "box", p: [0, 0.8, 0.34], s: [1.3, 0.06, 0.1], c: "body" }, // breast beam
+      { g: "box", p: [0, 0.6, 0.27], s: [1.0, 0.015, 0.16], r: [-0.7, 0, 0], c: "cream" }, // woven cloth
       { g: "cyl", p: [0, 0.42, 0.32], s: [0.2, 1.22, 0.2], r: [0, 0, H], c: "body" }, // cloth roller
-      { g: "cyl", p: [0, 0.42, 0.32], s: [0.25, 1.0, 0.25], r: [0, 0, H], c: "cream" }, // cloth
+      { g: "cyl", p: [0, 0.42, 0.32], s: [0.26, 1.0, 0.26], r: [0, 0, H], c: "cream" }, // cloth
       { g: "cyl", p: [0, 0.36, 0.06], s: [0.06, 1.38, 0.06], r: [0, 0, H], c: "steel" }, // crank shaft
-      { g: "cyl", p: [-1.0, 0.2, 0.36], s: [0.28, 0.38, 0.28], r: [0, 0, H], c: "body" }, // drive motor
-      { g: "box", p: [-1.0, 0.06, 0.36], s: [0.34, 0.1, 0.3], c: "iron" },
+      { g: "box", p: [-0.92, 0.3, 0.06], s: [0.26, 0.32, 0.3], c: "dark", zone: "rotor" }, // gearbox
+      { g: "cyl", p: [-0.92, 0.48, 0.06], s: [0.2, 0.04, 0.2], c: "iron", zone: "rotor" },
+      { g: "cyl", p: [-1.05, 0.2, 0.36], s: [0.28, 0.38, 0.28], r: [0, 0, H], c: "body", zone: "motor" }, // drive motor
+      ...[-1.15, -1.07, -0.99].map((x) => ring(x, 0.2, 0.36, 0.32, "x", "motor")),
+      { g: "box", p: [-1.05, 0.06, 0.36], s: [0.34, 0.1, 0.3], c: "iron" },
+      { g: "box", p: [-0.79, 0.3, 0.44], s: [0.03, 0.42, 0.44], c: "iron", zone: "belt" }, // belt guard (outer plate)
     ],
     spin: [
       { p: [-0.79, 0.2, 0.36], axis: "x", radius: 0.07, width: 0.06, ratio: 1 },
-      { p: [-0.79, 0.36, 0.06], axis: "x", radius: 0.22, width: 0.06, ratio: 0.07 / 0.22 }, // flywheel
-      { p: [0.74, 0.36, 0.06], axis: "x", radius: 0.14, width: 0.04, ratio: 0.07 / 0.22 }, // gear wheel
-      { p: [-1.2, 0.2, 0.36], axis: "x", radius: 0.12, width: 0.02, ratio: 1, blades: 6 }, // motor fan
+      { p: [-0.79, 0.36, 0.06], axis: "x", radius: 0.22, width: 0.06, ratio: CRANK }, // flywheel
+      { p: [0.74, 0.36, 0.06], axis: "x", radius: 0.14, width: 0.04, ratio: CRANK }, // gear wheel
+      { p: [-1.25, 0.2, 0.36], axis: "x", radius: 0.12, width: 0.02, ratio: 1, blades: 6 }, // motor fan
+      { p: [0.63, 0.32, -0.3], axis: "x", radius: 0.19, width: 0.03, ratio: 0.012 }, // warp beam flanges (slow)
+      { p: [-0.63, 0.32, -0.3], axis: "x", radius: 0.19, width: 0.03, ratio: 0.012 },
+      { p: [0.56, 0.42, 0.32], axis: "x", radius: 0.15, width: 0.03, ratio: 0.016 }, // cloth beam
     ],
     belts: [[0, 1]],
+    flows: [],
   },
   mill: {
     parts: [
       { g: "box", p: [0, 0.26, 0], s: [0.72, 0.52, 0.72], c: "iron" }, // stand
-      { g: "cyl", p: [0, 0.66, 0], s: [0.84, 0.28, 0.84], c: "accent" }, // stone casing
-      { g: "cyl", p: [0, 0.82, 0], s: [0.62, 0.05, 0.62], c: "accent" },
-      { g: "cone", p: [0, 1.06, 0], s: [0.6, 0.42, 0.6], c: "body" }, // hopper
-      { g: "cyl", p: [0, 1.28, 0], s: [0.62, 0.03, 0.62], c: "iron" },
-      { g: "box", p: [0, 0.5, 0.42], s: [0.16, 0.1, 0.18], r: [-0.3, 0, 0], c: "iron" }, // spout
-      { g: "box", p: [0, 0.2, 0.56], s: [0.28, 0.34, 0.18], c: "cream" }, // flour bag
-      { g: "cyl", p: [0.82, 0.2, -0.05], s: [0.3, 0.42, 0.3], r: [0, 0, H], c: "body" }, // motor
+      { g: "cyl", p: [0, 0.66, 0], s: [0.84, 0.28, 0.84], c: "accent", zone: "rotor" }, // stone casing
+      { g: "cyl", p: [0, 0.82, 0], s: [0.62, 0.05, 0.62], c: "accent", zone: "rotor" },
+      { g: "cone", p: [0, 1.06, 0], s: [0.6, 0.42, 0.6], c: "body", zone: "inlet" }, // hopper
+      { g: "cyl", p: [0, 1.28, 0], s: [0.62, 0.03, 0.62], c: "iron", zone: "inlet" },
+      { g: "cyl", p: [0, 1.2, 0], s: [0.5, 0.02, 0.5], c: "cream" }, // grain in the hopper
+      { g: "box", p: [0, 0.48, 0.44], s: [0.16, 0.08, 0.26], r: [-0.45, 0, 0], c: "iron" }, // flour chute
+      {
+        g: "box",
+        p: [0, 0.22, 0.6],
+        s: [0.3, 0.36, 0.2],
+        c: "cream",
+        anim: { kind: "fill", axis: "y", amp: 0.6, ratio: 0.01 },
+      }, // sack filling
+      { g: "box", p: [0, 0.03, 0.6], s: [0.42, 0.04, 0.3], c: "iron" },
+      { g: "cyl", p: [0.82, 0.2, -0.05], s: [0.3, 0.42, 0.3], r: [0, 0, H], c: "body", zone: "motor" }, // motor
+      ...[0.72, 0.8, 0.88].map((x) => ring(x, 0.2, -0.05, 0.34, "x", "motor")),
       { g: "box", p: [0.82, 0.06, -0.05], s: [0.4, 0.1, 0.34], c: "iron" },
+      { g: "box", p: [0.45, 0.33, -0.14], s: [0.2, 0.46, 0.015], c: "iron", zone: "belt" }, // belt guard
     ],
     spin: [
       { p: [0.46, 0.2, -0.05], axis: "x", radius: 0.07, width: 0.07, ratio: 1 },
@@ -186,8 +270,21 @@ export const SHAPES: Record<Shape, { parts: Part[]; spin: Spinner[]; belts: Belt
       { p: [0, 0.86, 0], axis: "y", radius: 0.27, width: 0.025, ratio: 0.07 / 0.2, blades: 3 }, // stone feeder arms
     ],
     belts: [[0, 1]],
+    flows: [],
   },
 };
+
+/** Which zone a named fault shows in (the CWRU classifier's or the owner's word). */
+export function faultZone(fault: string | null | undefined): Zone | null {
+  if (!fault) return null;
+  const f = fault.toLowerCase();
+  if (f.includes("belt")) return "belt";
+  if (f.includes("bearing") || f.includes("race") || f.includes("ball")) return "motor";
+  if (f.includes("imbalance") || f.includes("unbalance") || f.includes("impeller") || f.includes("rotor"))
+    return "rotor";
+  if (f.includes("clog") || f.includes("block") || f.includes("inlet") || f.includes("choke")) return "inlet";
+  return null;
+}
 
 /** Height above the floor for ripples, rings' lights and floating labels. */
 export const TOP: Record<Shape, number> = { pump: 1.1, motor: 1.4, loom: 1.04, mill: 1.32 };
