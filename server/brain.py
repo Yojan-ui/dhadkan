@@ -27,7 +27,7 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 
@@ -100,7 +100,8 @@ class Brain:
                                route_cfg={"start_xy": tech.get("xy_km", [0, 0]), "hours": tech.get("hours_per_day", 7),
                                           "kmph": cfg.get("road_kmph", 22)},
                                lock=self.lock, rules_reply=self._rules_reply, score_audio=self._score_audio,
-                               executors={"alert_owner": self._alert_owner})  # fmt: skip
+                               executors={"alert_owner": self._alert_owner,
+                                          "ask_check_sensor": self._ask_check_sensor})  # fmt: skip
         if self.planner.llm_on:
             self.agent.driver = "planner"
             self._stop = threading.Event()
@@ -195,6 +196,31 @@ class Brain:
         past its alarm (server/agent.run_rules) and server/owner_alerts sends each once on WhatsApp."""
         got = self.live.run_agent("rules")
         return {"alerts": got["alerts"], "run_id": got["run_id"], "provider": self.live.alerts.provider}
+
+    SENSOR_TEXT: ClassVar[dict[str, str]] = {
+        "en": "{name}: no readings are arriving from its phone or sensor. The machine itself may be fine. Please check "
+        "that the phone is on, charged and in place.",
+        "hi": "{name}: फ़ोन या सेंसर से रीडिंग नहीं आ रही है। मशीन शायद ठीक है। कृपया देखें कि फ़ोन चालू है, चार्ज है "
+        "और अपनी जगह पर है।",
+        "hi_latn": "{name}: phone ya sensor se reading nahi aa rahi. Machine shayad theek hai. Kripya dekhein ki phone "
+        "chalu hai, charge hai aur apni jagah par hai.",
+    }  # other languages: English until a native speaker reviews a translation (server/regional_langs.yaml)
+
+    def _ask_check_sensor(self, mid: str) -> str | None:
+        """The planner's executor for a quiet sensor: one WhatsApp to the owner (informational, nothing paid,
+        nothing controlled), in the owner's language where a text exists. Returns the text, or None (no contact).
+        """
+        a = self.live.alerts
+        m = self.live.c.machines.get(mid)
+        to = a.contact(m["factory"], machine=mid) if m else None
+        if not m or not to:
+            return None
+        lang = a.owner_lang(mid)
+        body = self.SENSOR_TEXT.get(lang, self.SENSOR_TEXT["en"]).format(name=m["name"])
+        a.notifier.send(
+            machine=mid, factory=m["factory"], severity="info", to=to, lang=lang, body=body, kind="sensor"
+        )
+        return body
 
     def _rules_reply(self, ev: Event) -> dict[str, Any] | None:
         """The rules reply to the owner (owner_agent.run_rules: tools in a fixed order, templates)."""

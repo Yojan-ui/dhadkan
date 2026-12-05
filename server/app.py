@@ -951,6 +951,10 @@ class Live:
                 if self.demo.get("hold"):  # the owner said 1: the repair runs now; the replay's clock waits
                     self.demo["phase"] = "repair under way (the agent runs it; the replay is paused)"
                     break
+                while self.demo.get("stopped") or self.demo.get("muted"):  # a curveball: no readings arrive
+                    self.demo["phase"] = ("machine stopped (SIMULATED): readings paused" if self.demo.get("stopped")
+                                          else "sensor muted (SIMULATED): no readings arriving")  # fmt: skip
+                    await asyncio.sleep(0.5)
                 await asyncio.to_thread(self.step)
                 self.demo["at"] = k + 1
                 self.flow.on_reading(mid, background=tick_s > 0)  # stage messages, once per stage
@@ -1337,6 +1341,23 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             raise HTTPException(409, f"WhatsApp not sent: {link['hint']}, then start Demo mode again.")
         tasks["demo"] = asyncio.create_task(live.run_ims_demo(to, body.lang))
         return {"on": True, "to": bool(to), "provider": live.alerts.provider}
+
+    @app.post("/api/demo/curveball/{kind}", dependencies=[Depends(auth.owner)])
+    async def curveball(kind: str) -> dict[str, Any]:
+        """A SIMULATED surprise in Demo mode (server/curveballs.py): the agent re-plans and the trace says why."""
+        from . import curveballs
+        from .notify.service import is_demo_number
+
+        mid = live.demo.get("machine")
+        f = live.c.machines[mid]["factory"] if mid else "A"
+
+        def simulated_ok(phone: str) -> bool:  # the rule of /api/wa/simulate
+            return live.alerts.provider == "dry_run" or is_demo_number(phone)
+
+        try:
+            return await asyncio.to_thread(curveballs.apply, live, kind, _phones(f), simulated_ok)
+        except curveballs.Refused as e:
+            raise HTTPException(409, str(e)) from e
 
     @app.get("/api/alert-media/{name}")
     def alert_media(name: str) -> Response:
