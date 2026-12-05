@@ -17,12 +17,10 @@ import {
   ACCENT,
   PAINT,
   SHAPES,
-  SHED,
   beltRuns,
   bladeMatrix,
   discMatrix,
   partMatrix,
-  shedCenter,
   type Geo,
   type Paint,
   type Part,
@@ -41,72 +39,11 @@ const RISE_S = 0.5,
 const easeOut = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 
 interface Inst {
-  mi: number; // machine index, -1 = shed structure
-  roof?: boolean; // roof frame (hidden when the camera is inside a shed)
+  mi: number; // machine index
   fi: number; // factory index (for the entrance)
   part: Part;
   base: THREE.Vector3;
   color: THREE.Color;
-}
-
-const SHED_COLORS = { floor: "#2A2C2F", wall: "#3A3D41", post: "#4B4F55", truss: "#5C6168" };
-
-function shedParts(fi: number, n: number): Inst[] {
-  const c = shedCenter(fi, n);
-  const { w, d, wall, roof } = SHED;
-  const out: Inst[] = [];
-  let overhead = false; // parts hidden with the roof when the camera is inside a bay
-  const box = (
-    p: [number, number, number],
-    s: [number, number, number],
-    col: string,
-    r?: [number, number, number],
-  ) =>
-    out.push({
-      mi: -1,
-      fi,
-      part: { g: "box", p, s, r, c: "iron" },
-      base: c,
-      color: new THREE.Color(col),
-      roof: overhead || p[1] >= roof - 0.01,
-    });
-  box([0, 0.06, 0], [w, 0.12, d], SHED_COLORS.floor);
-  box([0, 0.12 + wall / 2, -d / 2], [w, wall, 0.12], SHED_COLORS.wall);
-  box([-w / 2, 0.12 + wall / 2, 0], [0.12, wall, d], SHED_COLORS.wall);
-  box([w / 2, 0.12 + wall / 2, 0], [0.12, wall, d], SHED_COLORS.wall);
-  box([-w * 0.33, 0.12 + wall / 2, d / 2], [w * 0.34, wall, 0.12], SHED_COLORS.wall); // front, with the door gap
-  box([w * 0.33, 0.12 + wall / 2, d / 2], [w * 0.34, wall, 0.12], SHED_COLORS.wall);
-  for (const x of [-w / 2, 0, w / 2])
-    for (const z of [-d / 2, d / 2]) box([x, roof / 2, z], [0.13, roof, 0.13], SHED_COLORS.post);
-  for (const z of [-d / 2, d / 2]) box([0, roof, z], [w + 0.1, 0.1, 0.1], SHED_COLORS.truss); // eaves
-  const rise = 0.7,
-    half = d / 2,
-    len = Math.hypot(half, rise),
-    tilt = Math.atan2(rise, half);
-  box([0, roof + rise, 0], [w + 0.1, 0.1, 0.1], SHED_COLORS.truss); // ridge
-  for (const x of [-w / 2, -w / 4, 0, w / 4, w / 2]) {
-    box([x, roof + rise / 2, -half / 2], [0.08, 0.08, len], SHED_COLORS.truss, [tilt, 0, 0]);
-    box([x, roof + rise / 2, half / 2], [0.08, 0.08, len], SHED_COLORS.truss, [-tilt, 0, 0]);
-  }
-  // steel: crane runway beams on the long walls, a crane bridge with its hoist, a cable tray and an
-  // electrical panel on the back wall, and walkway markings on the floor (static scenery, no data)
-  const rail = roof - 0.32;
-  overhead = true;
-  for (const z of [-d / 2 + 0.12, d / 2 - 0.12]) {
-    box([0, rail, z], [w - 0.1, 0.14, 0.1], SHED_COLORS.truss);
-    box([0, rail + 0.08, z], [w - 0.1, 0.02, 0.16], SHED_COLORS.truss);
-  }
-  const cx = w / 2 - 0.35; // crane parked at the end of the bay, out of the line of sight
-  box([cx, rail + 0.13, 0], [0.12, 0.12, d - 0.2], "#5A4E2C"); // crane bridge (muted yellow)
-  box([cx, rail - 0.02, 0.2], [0.22, 0.14, 0.2], "#4B4F55"); // hoist
-  box([cx, rail - 0.45, 0.2], [0.012, 0.7, 0.012], "#2A2C30"); // hoist rope
-  box([cx, rail - 0.82, 0.2], [0.08, 0.06, 0.05], "#4B4F55"); // hook block
-  box([0, roof - 0.62, -d / 2 + 0.12], [w - 0.4, 0.04, 0.22], "#3C4046"); // cable tray
-  overhead = false;
-  box([-w / 2 + 0.12, 0.62, -0.2], [0.08, 0.7, 0.42], "#2F3237"); // electrical panel on the side wall
-  box([-w / 2 + 0.17, 0.78, -0.2], [0.012, 0.08, 0.3], "#55595F");
-  for (const z of [-0.42, 0.5]) box([0, 0.125, z], [w - 0.5, 0.004, 0.035], "#6E6233"); // walkway between the machine rows
-  return out;
 }
 
 const BELT_VS = /* glsl */ `
@@ -132,7 +69,8 @@ interface Props {
   hover: string | null;
   selected: string | null;
   reduced: boolean;
-  roofs: boolean;
+  /** per factory: inside a scheduled power cut (everything coasts to a stop) */
+  cuts: boolean[];
   onHover: (id: string | null) => void;
   onPick: (id: string) => void;
   onInspect: (id: string) => void;
@@ -146,7 +84,7 @@ export function Machines({
   hover,
   selected,
   reduced,
-  roofs,
+  cuts,
   onHover,
   onPick,
   onInspect,
@@ -167,7 +105,6 @@ export function Machines({
   const shapeKey = machines.map((m) => m.id + m.shape).join() + factories.map((f) => f.id).join();
   const insts = useKeyed(shapeKey, () => {
     const by: Record<Geo, Inst[]> = { box: [], cyl: [], cone: [] };
-    factories.forEach((_, fi) => shedParts(fi, factories.length).forEach((p) => by.box.push(p)));
     machines.forEach((m, mi) => {
       const base = pos[m.id];
       if (!base) return;
@@ -228,9 +165,9 @@ export function Machines({
       const mesh = refs[g].current;
       if (!mesh) return;
       insts[g].forEach((it, i) => {
-        const id = it.mi >= 0 ? machines[it.mi].id : null;
+        const id = machines[it.mi].id;
         const c = it.color.clone();
-        if (id && (id === hover || id === selected)) c.lerp(lift, 0.18);
+        if (id === hover || id === selected) c.lerp(lift, 0.18);
         mesh.setColorAt(i, c);
       });
       mesh.count = insts[g].length;
@@ -254,7 +191,7 @@ export function Machines({
       h.computeBoundingSphere();
     }
     settled.current = false;
-  }, [insts, hover, selected, machines, pos, refs, roofs]);
+  }, [insts, hover, selected, machines, pos, refs]);
 
   // the estate's meshes hide labels that sit behind them
   useEffect(() => {
@@ -279,7 +216,7 @@ export function Machines({
     const k = 1 - Math.exp(-dt * 10);
     const coast = 1 - Math.exp(-dt * 1.4); // a motor spins down (and up) over about two seconds
     const amp = machines.map((m, i) => {
-      const run = isRunning(m) ? 1 : 0;
+      const run = isRunning(m) && !cuts[fIndex[m.factory] ?? 0] ? 1 : 0;
       speed.current[i] = (speed.current[i] ?? run) + (run - (speed.current[i] ?? run)) * coast;
       const target = store.frame[m.id]?.risk ?? 0; // live only: a stopped or silent machine has no frame
       live.current[i] = (live.current[i] ?? 0) + (target - (live.current[i] ?? 0)) * k;
@@ -300,10 +237,7 @@ export function Machines({
       const mesh = refs[g].current;
       if (!mesh) return;
       insts[g].forEach((it, i) => {
-        if (it.mi < 0) {
-          if (settled.current && !entering) return; // sheds only move during the entrance
-          off.set(0, rise(it.fi) - (it.roof && !roofs ? 50 : 0), 0); // roofs drop out of sight when zoomed in
-        } else shake(it.mi, it.fi);
+        shake(it.mi, it.fi);
         mesh.setMatrixAt(i, partMatrix(it.base, it.part, off, tmp));
       });
       mesh.instanceMatrix.needsUpdate = true;

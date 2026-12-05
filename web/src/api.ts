@@ -362,6 +362,7 @@ export interface Plant {
   label: string;
   shed: { w: number; d: number; roof: number; gate: [number, number] };
   kinds: Record<string, string>;
+  office?: { x: number; z: number; w: number; d: number; h: number } | null;
   factories: Record<
     string,
     {
@@ -369,6 +370,7 @@ export interface Plant {
       machines: Record<string, PlantNode>;
       utilities: Record<string, PlantNode>;
       edges: PlantEdge[];
+      conveyor?: { from: [number, number]; to: [number, number]; goods: "roll" | "crate" | "sack" } | null;
     }
   >;
   whatif: Record<string, WhatIf>;

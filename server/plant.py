@@ -113,11 +113,13 @@ def payload(cfg: dict[str, Any]) -> dict[str, Any]:
         "label": LABEL,
         "shed": p["shed"],
         "kinds": p["kinds"],
+        "office": p.get("office"),
         "factories": {
             fid: {
                 "process": f["process"],
                 "machines": f["machines"],
                 "utilities": f["utilities"],
+                "conveyor": f.get("conveyor"),
                 "edges": [{"from": a, "to": b, "kind": k} for a, b, k in f["edges"]],
             }
             for fid, f in p["factories"].items()

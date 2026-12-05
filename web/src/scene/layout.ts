@@ -1,40 +1,52 @@
 // A small industrial estate: the sheds stand in a row on one ground plane, facing a shared road.
 // The map is schematic (not to scale); travel times come from the real km in sim/cluster.json.
+// Inside each shed, machines stand where data/sim/plant.json puts them (a SIMULATED layout); a machine the
+// layout does not know (one registered from the live recorder) takes the first free spare slot.
 import * as THREE from "three";
-import type { Factory, Machine, Shape } from "../api";
+import type { Factory, Machine, Plant, Shape } from "../api";
 
-export const SHED = { w: 5.6, d: 4.6, wall: 0.45, roof: 2.5 };
-const GAP = 1.6;
-export const ROAD = { z: SHED.d / 2 + 1.45, w: 2.0 };
+export const SHED = { w: 8.4, d: 6.0, wall: 0.5, roof: 3.0, rise: 0.85 };
+const GAP = 2.6;
+export const ROAD = { z: SHED.d / 2 + 1.7, w: 2.2 };
 
 export function shedCenter(i: number, n: number) {
   return new THREE.Vector3((i - (n - 1) / 2) * (SHED.w + GAP), 0, 0);
 }
 export const roadPoint = (x: number, lane = 0) => new THREE.Vector3(x, 0.05, ROAD.z + lane);
 export function basePoint(n: number) {
-  return roadPoint(-((n - 1) / 2) * (SHED.w + GAP) - SHED.w / 2 - 0.9);
+  return roadPoint(-((n - 1) / 2) * (SHED.w + GAP) - SHED.w / 2 - 1.2);
 }
 export function estateExtent(n: number) {
   const half = ((n - 1) / 2) * (SHED.w + GAP) + SHED.w / 2;
-  return { minX: -half - 1.4, maxX: half + 0.6, minZ: -SHED.d / 2 - 0.3, maxZ: ROAD.z + ROAD.w / 2 + 0.2 };
+  return { minX: -half - 1.6, maxX: half + 0.6, minZ: -SHED.d / 2 - 1.2, maxZ: ROAD.z + ROAD.w / 2 + 0.2 };
 }
 
-const SLOTS: [number, number][] = [
-  [-1.35, -0.95],
-  [1.35, -0.95],
-  [-1.35, 1.05],
-  [1.35, 1.05],
-  [0, 0.05], // a fifth machine (registered from the live recorder)
+/** Spare places for machines the layout does not know (live recorder machines), in shed coordinates. */
+const SPARE: [number, number][] = [
+  [2.6, 2.3],
+  [-1.2, 0.15],
+  [1.6, 0.15],
+];
+/** Used when the plant layout has not loaded: the old four-up grid. */
+const GRID: [number, number][] = [
+  [-1.9, -1.25],
+  [1.6, -1.25],
+  [-1.9, 1.3],
+  [1.6, 1.3],
 ];
 
-export function machinePositions(factories: Factory[], machines: Machine[]) {
+export function machinePositions(factories: Factory[], machines: Machine[], plant?: Plant) {
   const pos: Record<string, THREE.Vector3> = {};
   factories.forEach((f, fi) => {
     const c = shedCenter(fi, factories.length);
+    const lay = plant?.factories[f.id]?.machines ?? {};
+    let spare = 0,
+      grid = 0;
     machines
       .filter((m) => m.factory === f.id)
-      .forEach((m, i) => {
-        const [x, z] = SLOTS[i % SLOTS.length];
+      .forEach((m) => {
+        const at = lay[m.id];
+        const [x, z] = at ? [at.x, at.z] : plant ? SPARE[spare++ % SPARE.length] : GRID[grid++ % GRID.length];
         pos[m.id] = new THREE.Vector3(c.x + x, 0.12, c.z + z);
       });
   });

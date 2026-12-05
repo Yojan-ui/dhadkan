@@ -1297,6 +1297,12 @@ body:has(.lite) {
 .mtag-sim {
   color: var(--muted);
 }
+.mtag-util {
+  --tc: #3d4046;
+  color: #b8bbc0;
+  border-style: dashed;
+  border-left-style: solid;
+}
 .scene-reset {
   position: absolute;
   top: 12px;

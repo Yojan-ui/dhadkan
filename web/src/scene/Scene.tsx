@@ -11,6 +11,7 @@ import * as THREE from "three";
 import type { Machine, Meta, State } from "../api";
 import { C, inr, twinState, twinWords } from "../theme";
 import { CameraRig, type Goal, type View } from "./CameraRig";
+import { Buildings } from "./Building";
 import { ArcLabels, Contagion, useArcs } from "./Contagion";
 import { Conveyors } from "./Conveyors";
 import { useKeyed } from "./fx";
@@ -18,10 +19,14 @@ import { Decor } from "./Decor";
 import { Ground } from "./Ground";
 import { Label, LabelProjector } from "./labels";
 import { SHED, TOP, estateExtent, machinePositions, shedCenter } from "./layout";
+import { Life } from "./Life";
+import { Links, useLinks } from "./Links";
 import { Machines } from "./Machines";
+import { inPowerCut } from "./plant";
 import { Rings } from "./Rings";
 import { RouteLabels, RouteMesh, useRoute } from "./Route";
 import { Sensors } from "./Sensors";
+import { Utilities, useUtilities } from "./Utilities";
 
 interface Props {
   state: State;
@@ -183,9 +188,17 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
   }, []);
   const factories = meta.factories;
   const n = factories.length;
-  const pos = useKeyed(machines.map((m) => m.id + m.factory).join(), () =>
-    machinePositions(factories, machines),
+  const plant = meta.plant;
+  const pos = useKeyed(machines.map((m) => m.id + m.factory).join() + (plant ? "p" : ""), () =>
+    machinePositions(factories, machines, plant),
   );
+  const util = useUtilities(factories, plant);
+  const links = useLinks(factories, machines, plant, pos, util.spots);
+  const [utilHover, setUtilHover] = useState<string | null>(null);
+  const hoveredUtil = util.spots.find((u) => u.id === utilHover);
+  // scheduled power cuts on the factory clock (cluster.json, ASSUMPTION): the shed goes dark and spins down
+  const cutKey = factories.map((f) => (inPowerCut(state.clock, f.power_cuts) ? 1 : 0)).join();
+  const cuts = useMemo(() => cutKey.split(",").map((x) => x === "1"), [cutKey]);
   const goal = useMemo(() => goalFor(view, meta, pos, aspect), [view, meta, pos, aspect]);
   const selected = view.kind === "machine" ? view.id : null;
   const debug = new URLSearchParams(location.search).has("debug");
@@ -249,6 +262,25 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
 
         <Ground n={n} />
         <Decor n={n} />
+        <Buildings factories={factories} plant={plant} roofs={view.kind === "cluster"} cuts={cuts} />
+        <Utilities util={util} onHover={setUtilHover} />
+        <Links
+          links={links}
+          machines={machines}
+          cuts={cuts}
+          connections={false}
+          focus={selected}
+          cascade={null}
+          reduced={reduced}
+        />
+        <Life
+          factories={factories}
+          machines={machines}
+          pos={pos}
+          demoOn={state.demo.on}
+          reduced={reduced}
+          hidden={lowFx}
+        />
         <Selection>
           <Machines
             machines={machines}
@@ -258,7 +290,7 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
             hover={hover}
             selected={selected}
             reduced={reduced}
-            roofs={view.kind === "cluster"}
+            cuts={cuts}
             onHover={onHover}
             onPick={pick}
             onInspect={(id) => onView({ kind: "machine", id, close: true })}
@@ -279,7 +311,7 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
           )}
         </Selection>
         <Rings machines={machines} pos={pos} reduced={reduced} />
-        <Conveyors factories={factories} machines={machines} reduced={reduced} />
+        <Conveyors factories={factories} machines={machines} plant={plant} cuts={cuts} reduced={reduced} />
         <Sensors
           machines={machines}
           factories={factories}
@@ -323,6 +355,23 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
               </Label>
             );
           })}
+        {hoveredUtil && (
+          <Label at={hoveredUtil.at}>
+            <div className="mtag mtag-util">
+              <b>{hoveredUtil.label}</b> · not monitored · {plant?.label ?? "simulated layout"}
+            </div>
+          </Label>
+        )}
+        {factories.map(
+          (f, i) =>
+            cuts[i] && (
+              <Label key={`cut-${f.id}`} at={[shedCenter(i, n).x, SHED.roof * 0.6, 0]}>
+                <div className="mtag mtag-offline">
+                  scheduled power cut {f.power_cuts?.map(([a, b]) => `${a}–${b}`).join(", ")} · simulated
+                </div>
+              </Label>
+            ),
+        )}
         {alerting.map((m) => (
           <Label key={`alert-${m.id}`} at={pos[m.id].clone().setY(pos[m.id].y + TOP[m.shape] + 0.55)} occlude>
             <div className="alert-tag">
