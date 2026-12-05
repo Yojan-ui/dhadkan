@@ -10,6 +10,7 @@ import { HealthRing, Spectro2D } from "./bits";
 import { ExplainCard } from "./Explain";
 import { ForecastBlock } from "./Forecast";
 import { PapersBlock } from "./Papers";
+import { PlantBlock } from "./PlantBlock";
 import type { Loaded } from "./hooks";
 import { playClip, stopClip } from "./hooks";
 import { TimeMachine } from "./TimeMachine";
@@ -28,6 +29,9 @@ export function MachinePanel({
   tickHours,
   onClose,
   onInside,
+  machines = [],
+  whatIf = false,
+  onWhatIf,
   flat,
   hist,
   ex,
@@ -44,6 +48,11 @@ export function MachinePanel({
   onClose: () => void;
   /** fly in close and show the machine in X-ray (desktop 3D only) */
   onInside?: () => void;
+  /** all machines (names for the plant links) */
+  machines?: Machine[];
+  /** the cascade of this machine is shown in the scene */
+  whatIf?: boolean;
+  onWhatIf?: (on: boolean) => void;
   flat?: boolean;
   hist: Loaded<History>;
   ex: Loaded<Explanation>;
@@ -105,6 +114,8 @@ export function MachinePanel({
       {!past && <OperatingBlock m={m} />}
 
       {!past && <ApprovalCard machine={m} messages={messages} factories={meta.factories} route={route} />}
+
+      {!past && <PlantBlock m={m} meta={meta} machines={machines} whatIf={whatIf} onWhatIf={onWhatIf} />}
 
       <p className={`say ${m.status === "alarm" || m.status === "early_match" ? "hot" : ""}`}>
         {past && l ? <span className="muted">On {fmtClock(l.ts)}: </span> : null}

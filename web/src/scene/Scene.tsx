@@ -20,9 +20,9 @@ import { Ground } from "./Ground";
 import { Label, LabelProjector } from "./labels";
 import { SHED, TOP, estateExtent, machinePositions, shedCenter } from "./layout";
 import { Life } from "./Life";
-import { Links, useLinks } from "./Links";
+import { Links, STEP_S, useLinks, type Cascade } from "./Links";
 import { Machines } from "./Machines";
-import { inPowerCut } from "./plant";
+import { downstream, factoryEdges, inPowerCut } from "./plant";
 import { Rings } from "./Rings";
 import { RouteLabels, RouteMesh, useRoute } from "./Route";
 import { Sensors } from "./Sensors";
@@ -41,6 +41,11 @@ interface Props {
   hover: string | null;
   onHover: (id: string | null) => void;
   onView: (v: View) => void;
+  /** the plant's links (SIMULATED layout) drawn over the floor */
+  connections?: boolean;
+  onConnections?: (on: boolean) => void;
+  /** "What if it stops?": show this machine's cascade */
+  whatIf?: string | null;
 }
 
 const BG = "#121417";
@@ -183,7 +188,19 @@ function daysWords(m: Machine) {
   return "no countdown";
 }
 
-export default function Scene({ state, machines, meta, view, reduced, hover, onHover, onView }: Props) {
+export default function Scene({
+  state,
+  machines,
+  meta,
+  view,
+  reduced,
+  hover,
+  onHover,
+  onView,
+  connections = false,
+  onConnections,
+  whatIf = null,
+}: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState(1.4);
   useEffect(() => {
@@ -226,6 +243,29 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
   const flagged = xm && (isAlerting(xm) || xm.status === "watch");
   const xzone = xm && flagged ? faultZone(card?.fault ?? machineFault(xm)) : null;
   const xfi = xm ? factories.findIndex((f) => f.id === xm.factory) : -1;
+  // the cascade: "What if it stops?" from the panel, or on its own for a selected machine on watch / alert.
+  // It ripples along material links; what runs out of work turns amber with a "would stop" tag.
+  const sel = selected ? machines.find((m) => m.id === selected) : undefined;
+  const autoSrc = sel && !xm && (sel.status === "watch" || isAlerting(sel)) ? sel.id : null;
+  const casSrc = whatIf ?? autoSrc;
+  const reach = casSrc ? downstream(factoryEdges(plant, casSrc), casSrc) : [];
+  const cascade = useKeyed<Cascade | null>(`${casSrc}:${reach.length}`, () =>
+    casSrc && reach.length
+      ? {
+          from: casSrc,
+          t0: performance.now() / 1000,
+          depth: Object.fromEntries(reach.map((r) => [r.id, r.depth])),
+        }
+      : null,
+  );
+  const amber = useMemo(
+    () =>
+      cascade
+        ? Object.fromEntries(Object.entries(cascade.depth).map(([id, d]) => [id, cascade.t0 + d * STEP_S]))
+        : null,
+    [cascade],
+  );
+  const showLinks = connections || cascade !== null;
   // lower-end laptops: drop the pixel ratio first, then ambient occlusion, if the frame rate falls
   const [dpr, setDpr] = useState(1.75);
   const [lowFx, setLowFx] = useState(false);
@@ -281,9 +321,9 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
           links={links}
           machines={machines}
           cuts={cuts}
-          connections={false}
-          focus={selected}
-          cascade={null}
+          connections={showLinks}
+          focus={cascade?.from ?? selected}
+          cascade={cascade}
           reduced={reduced}
         />
         <Life
@@ -331,7 +371,7 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
             </EffectComposer>
           )}
         </Selection>
-        <Rings machines={machines} pos={pos} reduced={reduced} hidden={xrayId} />
+        <Rings machines={machines} pos={pos} reduced={reduced} hidden={xrayId} amber={amber} />
         <Conveyors factories={factories} machines={machines} plant={plant} cuts={cuts} reduced={reduced} />
         <Sensors
           machines={machines}
@@ -391,6 +431,22 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
         {xm && xrayId && (
           <XRayCallout m={xm} base={pos[xm.id]} zone={xzone ?? null} card={xrayId ? card : null} />
         )}
+        {cascade &&
+          Object.entries(cascade.depth).map(([id, d]) => {
+            const m = machines.find((x) => x.id === id);
+            const p = pos[id];
+            if (!m || !p) return null;
+            return (
+              <Label key={`stop-${id}`} at={[p.x, TOP[m.shape] + 0.55, p.z]}>
+                <div
+                  className="mtag mtag-would"
+                  style={{ animationDelay: reduced ? "0s" : `${d * STEP_S}s` }}
+                >
+                  <b>{m.name}</b> · would stop · {plant?.label ?? "simulated layout"}
+                </div>
+              </Label>
+            );
+          })}
         {hoveredUtil && (
           <Label at={hoveredUtil.at}>
             <div className="mtag mtag-util">
@@ -442,10 +498,31 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
         {!inMachine && <ArcLabels arcs={arcs} machines={machines} pos={pos} reduced={reduced} />}
         {!inMachine && plan && <RouteLabels plan={plan} reduced={reduced} />}
       </div>
-      {view.kind !== "cluster" && (
-        <button className="btn scene-reset" onClick={() => onView({ kind: "cluster" })} title="0">
-          Whole factory view
-        </button>
+      <div className="scene-tools">
+        {view.kind !== "cluster" && (
+          <button className="btn" onClick={() => onView({ kind: "cluster" })} title="0">
+            Whole factory view
+          </button>
+        )}
+        {plant && onConnections && !xm && (
+          <button
+            className={`btn ${connections ? "on" : ""}`}
+            aria-pressed={connections}
+            onClick={() => onConnections(!connections)}
+            title="C: power, air, water and material links"
+          >
+            Connections
+          </button>
+        )}
+      </div>
+      {showLinks && !xm && (
+        <div className="conn-legend small" aria-label="link legend">
+          <span className="ck ck-power">power</span>
+          <span className="ck ck-air">air</span>
+          <span className="ck ck-water">water</span>
+          <span className="ck ck-material">material</span>
+          <span className="muted">{plant?.label ?? "simulated layout"}</span>
+        </div>
       )}
       {xm && xrayId && (
         <XRayHud

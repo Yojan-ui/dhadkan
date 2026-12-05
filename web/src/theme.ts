@@ -19,7 +19,7 @@ export const C = {
   accent: "#FE5101",
 };
 
-const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+export const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
 
 /** How close a machine is to its own alarm level, 0..1 (the ring's fill). */

@@ -785,7 +785,7 @@
 }
 
 /* the 3D scene inside the command centre */
-.cc .scene-reset {
+.cc .scene-tools {
   top: 8px;
   left: 8px;
 }

@@ -1303,11 +1303,60 @@ body:has(.lite) {
   border-style: dashed;
   border-left-style: solid;
 }
-.scene-reset {
+.scene-tools {
   position: absolute;
   top: 12px;
   left: 12px;
   z-index: 3;
+  display: flex;
+  gap: 8px;
+}
+.scene-tools .btn.on {
+  border-color: #c9c6c0;
+  background: #26282c;
+}
+.conn-legend {
+  position: absolute;
+  top: 54px;
+  left: 12px;
+  z-index: 3;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 8px;
+  background: rgba(10, 11, 13, 0.8);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.ck::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  margin-right: 4px;
+  vertical-align: middle;
+  border-top: 2px solid #9a9ea5;
+}
+.ck-power::before {
+  border-top: 2px dashed #8d8f93;
+}
+.ck-air::before {
+  border-top-color: #8fa6ad;
+}
+.ck-water::before {
+  border-top: 3px solid #6f8396;
+}
+.ck-material::before {
+  border-top: 3px solid #a8a49c;
+}
+.mtag-would {
+  --tc: #e3a23b;
+  opacity: 0;
+  animation: would-in 0.4s ease-out forwards;
+}
+@keyframes would-in {
+  to {
+    opacity: 1;
+  }
 }
 .twin-legend {
   position: absolute;

@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { store, type Machine } from "../api";
-import { fill, twinRGB, twinState, type Twin } from "../theme";
+import { TWIN_HEX, fill, hex, twinRGB, twinState, type Twin } from "../theme";
 import { pulses } from "./fx";
 import { TOP } from "./layout";
 
@@ -67,6 +67,7 @@ varying float vAlpha;
 void main() { if (vAlpha < 0.01) discard; gl_FragColor = vec4(0.82, 0.83, 0.85, vAlpha); }`;
 
 const PER = 3; // ripples per machine
+const WATCH_RGB = hex(TWIN_HEX.watch) as [number, number, number];
 const STATE_CODE: Record<Twin, number> = { normal: 0, watch: 1, alert: 2, offline: 3, learning: 4 };
 const PULSE_S = 0.3;
 
@@ -75,12 +76,15 @@ export function Rings({
   pos,
   reduced,
   hidden = null,
+  amber = null,
 }: {
   machines: Machine[];
   pos: Record<string, THREE.Vector3>;
   reduced: boolean;
   /** a machine shown in X-ray: no ring under it (it would swamp the ghost) */
   hidden?: string | null;
+  /** cascade: machine id -> performance.now()/1000 when its ring turns amber ("would stop") */
+  amber?: Record<string, number> | null;
 }) {
   const ring = useRef<THREE.InstancedMesh>(null);
   const rip = useRef<THREE.InstancedMesh>(null);
@@ -159,12 +163,14 @@ export function Rings({
     ringMat.uniforms.uMotion.value = reduced ? 0 : 1;
     machines.forEach((m, i) => {
       // every machine has a ring in its state's colour; the filled arc (risk) shows on watch and alert
-      const st = twinState(m);
-      const target = st === "watch" || st === "alert" ? fill(m) : -1;
+      const at = amber?.[m.id];
+      const would = at !== undefined && now >= at && twinState(m) !== "alert";
+      const st = would ? "watch" : twinState(m);
+      const target = would ? 1 : st === "watch" || st === "alert" ? fill(m) : -1; // "would stop": a full amber ring
       if (target < 0 || (shown.current[i] ?? -1) < 0) shown.current[i] = target;
       shown.current[i] = (shown.current[i] ?? 0) + (target - (shown.current[i] ?? 0)) * k;
       fa.setX(i, shown.current[i]);
-      const [r, g, b] = twinRGB(m);
+      const [r, g, b] = would ? WATCH_RGB : twinRGB(m);
       ca.setXYZ(i, r, g, b);
       sa.setX(i, STATE_CODE[st]);
       const s = pulses.get(m.id);

@@ -78,7 +78,7 @@ def main() -> None:
             settle(page, 4)
             click_if(page, "Connections")
             click_if(page, "What if it stops?")
-            settle(page, 4)
+            settle(page, 6)
             shot(page, out, f"{prefix}cascade")
         if want("tour"):
             page.goto(URL)

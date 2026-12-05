@@ -349,6 +349,7 @@ export interface WhatIf {
   shared: Partial<Record<"power" | "air" | "water", string[]>>;
   downtime_h: number;
   machines_stopped: number;
+  extra_workers_idle: number;
   alone_inr: number;
   extra_idle_inr: number;
   with_stops_inr: number;

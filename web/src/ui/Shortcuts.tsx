@@ -14,6 +14,7 @@ export interface Keys {
   play?: () => void;
   live?: () => void;
   replay: () => void;
+  connections?: () => void;
 }
 
 export const KEYS: [string, string][] = [
@@ -27,6 +28,7 @@ export const KEYS: [string, string][] = [
   ["Space", "play / pause the 14 days"],
   ["N", "back to now (live)"],
   ["D", "demo replay on / off (restarts from empty)"],
+  ["C", "connections: power, air, water and material links (simulated layout)"],
   ["O  E  L", "operator, evaluation, decision log"],
 ];
 
@@ -58,6 +60,7 @@ export function useShortcuts(k: Keys) {
         " ": c.play,
         n: c.live,
         d: c.replay,
+        c: c.connections,
         o: () => c.drawer("operator"),
         e: () => c.drawer("eval"),
         l: () => c.drawer("log"),

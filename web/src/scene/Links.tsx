@@ -243,9 +243,9 @@ export function Links({
       const m = byId[s.from];
       const stopped = cuts[s.fi] || (m ? !isRunning(m) : false);
       run[s.i] = stopped ? 0 : 1;
-      hi[s.i] = !connections || !focus ? 1 : s.from === focus || s.to === focus ? 1.5 : 0.22;
       const d = cascade && s.kind === "material" ? cascade.depth[s.to] : undefined;
       const onPath = d !== undefined && (s.from === cascade?.from || cascade?.depth[s.from] !== undefined);
+      hi[s.i] = !connections || !focus ? 1 : onPath || s.from === focus || s.to === focus ? 1.5 : 0.22;
       rip[s.i] = onPath && cascade ? (reduced ? 0 : cascade.t0 + ((d as number) - 1) * STEP_S) : -1;
       if (onPath && reduced) u.uTime.value = 1e6; // no motion: the whole path shows at once
     }

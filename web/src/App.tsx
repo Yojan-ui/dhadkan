@@ -68,6 +68,8 @@ function Main() {
     return m ? { kind: "machine", id: m } : { kind: "cluster" };
   });
   const [hover, setHover] = useState<string | null>(null);
+  const [connections, setConnections] = useState(false); // the plant's links (SIMULATED layout) in the scene
+  const [whatIf, setWhatIf] = useState<string | null>(null); // "What if it stops?": this machine's cascade
   const [drawer, setDrawer] = useState<DrawerName>(null);
 
   const selId = view.kind === "machine" ? view.id : null;
@@ -223,6 +225,12 @@ function Main() {
     replay: () => {
       if (state) post("/api/replay", { on: !state.replay.on });
     },
+    connections: phone
+      ? undefined
+      : () => {
+          setConnections(!connections);
+          if (connections) setWhatIf(null);
+        },
   });
 
   if (!state || !meta) return <BootSkeleton phone={phone} connected={connected} />;
@@ -236,6 +244,16 @@ function Main() {
       tickHours={state.tick_hours}
       onClose={back}
       onInside={phone ? undefined : () => setView({ kind: "machine", id: sel.id, close: true })}
+      machines={state.machines}
+      whatIf={whatIf === sel.id}
+      onWhatIf={
+        phone
+          ? undefined
+          : (on) => {
+              setWhatIf(on ? sel.id : null);
+              if (on) setConnections(true);
+            }
+      }
       flat={phone}
       hist={hist}
       ex={ex}
@@ -321,6 +339,12 @@ function Main() {
               hover={hover}
               onHover={setHover}
               onView={setView}
+              connections={connections}
+              onConnections={(on) => {
+                setConnections(on);
+                if (!on) setWhatIf(null);
+              }}
+              whatIf={whatIf}
             />
           </Suspense>
         </main>
