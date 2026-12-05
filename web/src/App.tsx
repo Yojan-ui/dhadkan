@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MechanicScreen } from "./screens/Mechanic";
 import { MillScreen } from "./screens/Mill";
 import { CommandCentre } from "./cc/CommandCentre";
@@ -21,6 +21,8 @@ import { useExplain, useHistory } from "./ui/hooks";
 import { MachinePanel, type TM } from "./ui/MachinePanel";
 import { PhoneList } from "./ui/PhoneList";
 import { Help, useShortcuts } from "./ui/Shortcuts";
+import { Tour } from "./ui/Tour";
+import type { TourStep } from "./ui/tourSteps";
 import { BootSkeleton } from "./ui/Skeleton";
 
 // Desktop starts fetching the 3D code at once, in parallel with the first state; phones never download it.
@@ -70,6 +72,39 @@ function Main() {
   const [hover, setHover] = useState<string | null>(null);
   const [connections, setConnections] = useState(false); // the plant's links (SIMULATED layout) in the scene
   const [whatIf, setWhatIf] = useState<string | null>(null); // "What if it stops?": this machine's cascade
+  // "How it works": the walkthrough; what was on screen before it started, so Skip can put it back
+  const [tour, setTour] = useState(false);
+  const before = useRef<{
+    view: View;
+    connections: boolean;
+    whatIf: string | null;
+    drawer: DrawerName;
+  } | null>(null);
+  const startTour = () => {
+    before.current = { view, connections, whatIf, drawer };
+    setTour(true);
+  };
+  const tourStep = (s: TourStep) => {
+    setDrawer(null);
+    setView(s.view);
+    setConnections(s.connections);
+    setWhatIf(s.whatIf);
+  };
+  const endTour = (finished: boolean) => {
+    const b = before.current;
+    setTour(false);
+    if (finished || !b) {
+      setView({ kind: "cluster" });
+      setConnections(false);
+      setWhatIf(null);
+      setDrawer(null);
+    } else {
+      setView(b.view);
+      setConnections(b.connections);
+      setWhatIf(b.whatIf);
+      setDrawer(b.drawer);
+    }
+  };
   const [drawer, setDrawer] = useState<DrawerName>(null);
 
   const selId = view.kind === "machine" ? view.id : null;
@@ -225,6 +260,7 @@ function Main() {
     replay: () => {
       if (state) post("/api/replay", { on: !state.replay.on });
     },
+    tour: phone || tour ? undefined : startTour,
     connections: phone
       ? undefined
       : () => {
@@ -287,7 +323,7 @@ function Main() {
       </Drawer>
     ) : drawer === "keys" ? (
       <Drawer title="How to read this" onClose={() => setDrawer(null)} reduced={reduced}>
-        <Help meta={meta} />
+        <Help meta={meta} onTour={phone ? undefined : startTour} />
       </Drawer>
     ) : (
       panel
@@ -347,6 +383,7 @@ function Main() {
               whatIf={whatIf}
             />
           </Suspense>
+          {tour && <Tour state={state} meta={meta} onStep={tourStep} onEnd={endTour} />}
         </main>
         <div className="right" aria-hidden={!right}>
           {right}

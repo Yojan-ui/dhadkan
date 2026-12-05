@@ -1702,3 +1702,66 @@ body:has(.lite) {
     background: rgba(254, 81, 1, 0.5);
   }
 }
+
+/* "How it works" walkthrough */
+.help-tour {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.tour {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  z-index: 6;
+  width: min(440px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: rgba(10, 11, 13, 0.92);
+  border: 1px solid #3a3d42;
+  border-left: 3px solid #fe5101;
+  border-radius: 6px;
+}
+.tour h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.tour p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.tour-hi {
+  color: #c9c6c0;
+}
+.tour-inr {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tour-phone {
+  align-self: flex-start;
+  max-width: 92%;
+  padding: 8px;
+  background: #0b141a;
+  border-radius: 8px;
+}
+.tour-bubble {
+  background: #1f2c34;
+  color: #e9edef;
+  padding: 6px 9px;
+  border-radius: 7px 7px 7px 2px;
+  font-size: 13px;
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow: auto;
+}
+.tour-demo {
+  padding: 6px 8px;
+  border: 1px dashed #4a4d53;
+  border-radius: 4px;
+}

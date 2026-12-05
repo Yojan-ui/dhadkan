@@ -84,9 +84,11 @@ def main() -> None:
             page.goto(URL)
             page.wait_for_selector(".scene canvas", timeout=60000)
             settle(page, 4)
+            page.keyboard.press("?")  # the walkthrough lives in the help drawer
+            settle(page, 1)
             if click_if(page, "How it works"):
                 settle(page, 2)
-                for _ in range(3):
+                for _ in range(4):  # to the cascade step
                     click_if(page, "Next")
                     settle(page, 2.5)
                 shot(page, out, f"{prefix}tour")

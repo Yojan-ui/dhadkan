@@ -15,10 +15,12 @@ export interface Keys {
   live?: () => void;
   replay: () => void;
   connections?: () => void;
+  tour?: () => void;
 }
 
 export const KEYS: [string, string][] = [
   ["?", "show these keys"],
+  ["W", "how it works: a short walkthrough (Esc skips it)"],
   ["Esc", "close the right panel / back to the whole estate"],
   ["0", "whole estate"],
   ["1 2 3", "fly into shed A, B or C"],
@@ -61,6 +63,7 @@ export function useShortcuts(k: Keys) {
         n: c.live,
         d: c.replay,
         c: c.connections,
+        w: c.tour,
         o: () => c.drawer("operator"),
         e: () => c.drawer("eval"),
         l: () => c.drawer("log"),
@@ -76,9 +79,19 @@ export function useShortcuts(k: Keys) {
 }
 
 /** The "?" panel: how to read the scene, the keys, and what is assumed. */
-export function Help({ meta }: { meta: Meta }) {
+export function Help({ meta, onTour }: { meta: Meta; onTour?: () => void }) {
   return (
     <div className="help">
+      {onTour && (
+        <div className="help-tour">
+          <button className="btn" onClick={onTour}>
+            How it works
+          </button>
+          <span className="small muted">
+            eight short steps around the floor; it sends nothing and Skip puts everything back
+          </span>
+        </div>
+      )}
       <h3>The scene</h3>
       <ul className="small">
         <li>
@@ -90,6 +103,11 @@ export function Help({ meta }: { meta: Meta }) {
         <li>Shake = the anomaly score of the current second. Ripples = loudness.</li>
         <li>Dashed orange arcs join a machine to the shed where the same fault was confirmed.</li>
         <li>The orange line on the road is the technician&rsquo;s route, stops numbered in order.</li>
+        <li>
+          Connections (C) draws the power, air, water and material links of the simulated layout; &ldquo;What
+          if it stops?&rdquo; ripples amber along what would run out of work. Double click a machine to see
+          inside it.
+        </li>
       </ul>
       <h3>Keys</h3>
       <table className="kv">

@@ -2,8 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isRunning, twinState, twinWords } from "../src/theme.ts";
-import type { Alert, Machine, PlantEdge } from "../src/api.ts";
+import type { Alert, Machine, Meta, PlantEdge, State } from "../src/api.ts";
 import { loopSteps } from "../src/ui/loop.ts";
+import { tourSteps } from "../src/ui/tourSteps.ts";
 import { readFileSync } from "node:fs";
 import {
   cascadeEdges,
@@ -142,4 +143,47 @@ test("repair loop: a dry-run alert counts as sent and says dry run; the owner's 
   assert.equal(steps.booked.done, true);
   assert.equal(steps.verified.done, true);
   assert.equal(steps.part.done, false); // no MOCK order recorded
+});
+
+// ---- the walkthrough: eight steps, ends on the whole view, never claims rupees the backend did not give
+
+test("walkthrough: eight steps from the whole floor back to it, rupees only from the plant payload", () => {
+  const plant = JSON.parse(readFileSync(new URL("../../data/sim/plant.json", import.meta.url), "utf-8"));
+  const ids = Object.values(plant.factories as Record<string, { machines: Record<string, unknown> }>).flatMap(
+    (f) => Object.keys(f.machines),
+  );
+  const machines = ids.map((id) => m({ id, name: id, factory: id[0], status: "ok" }));
+  const whatif = Object.fromEntries(
+    ids.map((id) => [
+      id,
+      {
+        stops: id === "C-F1" ? ["C-G1"] : [],
+        stops_all: [],
+        shared: {},
+        downtime_h: 12,
+        machines_stopped: 0,
+        extra_workers_idle: 0,
+        alone_inr: 111,
+        extra_idle_inr: 0,
+        with_stops_inr: 222,
+        planned_saves_inr: 333,
+        planned_saves_h: 4,
+        basis: "estimate · simulated layout · assumptions in costs.json",
+      },
+    ]),
+  );
+  const state = { machines, alerts: [], demo: { on: false, phase: "" }, whatsapp: { provider: "dry_run" } };
+  const meta = { factories: [{ id: "A", name: "A" }], plant: { label: "simulated layout", whatif } };
+  const steps = tourSteps(state as unknown as State, meta as unknown as Meta);
+  assert.equal(steps.length, 8);
+  assert.equal(steps[0].view.kind, "cluster");
+  assert.equal(steps[7].view.kind, "cluster");
+  const cas = steps.find((s) => s.key === "cascade");
+  assert.equal(cas?.whatIf, "C-F1");
+  assert.deepEqual(
+    cas?.rupees?.map((r) => r.inr),
+    [111, 222],
+  );
+  for (const s of steps) for (const r of s.rupees ?? []) assert.ok([111, 222, 333].includes(r.inr));
+  assert.ok(steps.every((s) => !/sent to|sending/i.test(s.body) || /sends nothing/.test(s.body)));
 });
