@@ -11,7 +11,7 @@
   Tasks: setup data demo-data train results demo demo-ims serve dev test lint fmt clean compare rul
          mill mill-pack eval-agent llm-check kb-build
          kb-search demo-agents tunnel live-trial voice-models
-         tts-eval wa-web lyzr-setup help.  $env:PORT overrides the port (default 8600).
+         tts-eval wa-web lyzr-setup twin-shots help.  $env:PORT overrides the port (default 8600).
   Exits non-zero when any step fails.
 #>
 param(
@@ -108,6 +108,7 @@ switch ($Task) {
     }
     "compare" { Assert-Venv; Invoke-Native $Py @("-m", "edge.compare") }
     "rul" { Assert-Venv; Invoke-Native $Py @("-m", "edge.rul") }
+    "twin-shots" { Assert-Venv; Invoke-Native $Py @("-m", "tools.twin_shots", "docs/twin", "after_") }
     "llm-check" { Assert-Venv; Invoke-Native $Py @("-m", "server.llm_check") }
     "lyzr-setup" { Assert-Venv; Invoke-Native $Py (@("-m", "tools.lyzr_agent", "setup") + $Rest) }
     "kb-build" { Assert-Venv; Invoke-Native $Py @("-m", "server.kb", "build") }

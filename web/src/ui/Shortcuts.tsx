@@ -96,11 +96,14 @@ export function Help({ meta, onTour }: { meta: Meta; onTour?: () => void }) {
       <ul className="small">
         <li>
           <span className="ring-sw" /> A glowing ring under a machine fills clockwise toward its own alarm
-          level: amber near it, orange at alarm or when it sounds like a fault confirmed in another shed.
-          Healthy machines have no ring.
+          level: amber near it, orange at alarm or when it sounds like a fault confirmed in another shed. A
+          healthy machine keeps a faint ring; grey means stopped or no signal.
         </li>
         <li>An orange outline, light and label mark a machine that needs a visit now.</li>
-        <li>Shake = the anomaly score of the current second. Ripples = loudness.</li>
+        <li>
+          Shake = the anomaly score of the current second, clear only past the alarm level. Ripples =
+          loudness. Speeds are assumed from the nameplate.
+        </li>
         <li>Dashed orange arcs join a machine to the shed where the same fault was confirmed.</li>
         <li>The orange line on the road is the technician&rsquo;s route, stops numbered in order.</li>
         <li>

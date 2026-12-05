@@ -282,8 +282,8 @@ export default function Scene({
         style={{ background: BG }}
       >
         <PerformanceMonitor
-          onDecline={() => (dpr > 1 ? setDpr(1) : setLowFx(true))}
-          onIncline={() => setDpr(1.75)}
+          onDecline={() => (lowFx ? setDpr(1) : setLowFx(true))} // bloom, AO and people go first, then pixels
+          onIncline={() => (dpr < 1.75 ? setDpr(1.75) : setLowFx(false))}
           flipflops={3}
           onFallback={() => {
             setDpr(1);

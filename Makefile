@@ -5,7 +5,7 @@ PYTHON  ?= $(shell command -v python3.12 2>/dev/null || command -v python3 2>/de
 PORT    ?= 8600
 WEB_SRC := $(shell find web/src web/index.html web/public -type f 2>/dev/null) web/package.json web/vite.config.ts
 
-.PHONY: setup data demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial voice-models tts-eval wa-web lyzr-setup
+.PHONY: setup data demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial voice-models tts-eval wa-web lyzr-setup twin-shots
 
 setup:                       ## venv, Python and web dependencies
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 12) else "Python 3.12+ needed: make setup PYTHON=/path/to/python3.12")'
@@ -54,6 +54,9 @@ dev: web/node_modules        ## backend on $(PORT) + Vite dev server with hot re
 
 compare:                     ## choose the per-machine detector on selection units, report on held-out units
 	$(PY) -m edge.compare
+
+twin-shots:                  ## screenshots of the 3D floor into docs/twin/ (TWIN_SHOTS_URL: a dry-run server)
+	$(PY) -m tools.twin_shots docs/twin after_
 
 rul:                         ## time to maintenance threshold, leave one NASA IMS bearing out
 	$(PY) -m edge.rul

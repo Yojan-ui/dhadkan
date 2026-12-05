@@ -1,6 +1,8 @@
-"""Screenshots of the factory floor (?view=floor) for docs/twin/: python -m tools.twin_shots OUT_DIR [PREFIX].
+"""Screenshots of the factory floor (?view=floor) for docs/twin/: python -m tools.twin_shots OUT_DIR [PREFIX] [SHOTS].
 
-Headless Chromium (Playwright) with software WebGL. Shots: the whole floor, shed A close up, Loom 1's X-ray,
+Run it against a server started with DHADKAN_DRY_RUN=1 (TWIN_SHOTS_URL), never one that sends WhatsApp.
+
+Headless Chromium (Playwright) with software WebGL. Shots: the whole floor, shed A close up, the alarmed loom's X-ray,
 Connections with a cascade, and a walkthrough card. Each shot drives the page through its own UI (buttons and
 keys), never through hidden hooks, so a shot fails if the control a judge would use is broken.
 """

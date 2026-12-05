@@ -51,7 +51,9 @@ export default function App() {
   if (view === "cc" && !phone) return <CommandCentre />;
   // The Digital Twin is the home page on a desktop (?view=twin still works); the classic factory screen
   // (3D floor, Needs attention, Demo mode) is at ?view=floor, and stays the home page on a phone.
-  if ((view === "twin" || (view !== "floor" && !q.get("m"))) && !phone) return <TwinScreen />;
+  // ?view=cluster is the same floor (the whole-estate camera), for links that name the view
+  if ((view === "twin" || (view !== "floor" && view !== "cluster" && !q.get("m"))) && !phone)
+    return <TwinScreen />;
   return (
     <LazyMotion features={domAnimation} strict>
       <Main />
