@@ -8,6 +8,7 @@ import { get, useLive, useMeta, type DiagnosisCard, type Machine } from "../api"
 import { TwinNav } from "../iso/Nav";
 import { P, statusColour } from "../iso/palette";
 import { useReducedMotion } from "../theme";
+import { driverWord, engineWord } from "../cc/engine";
 import { ApprovalCard } from "../ui/ApprovalBar";
 import { Spectro2D } from "../ui/bits";
 import { playClip, useHistory } from "../ui/hooks";
@@ -25,6 +26,7 @@ interface TraceStep {
   reply: string | null;
   outcome: string | null;
   grounding_ok: boolean;
+  model?: string | null;
 }
 interface Twin {
   machine: {
@@ -47,7 +49,16 @@ interface Twin {
   parts: TwinPart[];
   card: DiagnosisCard | null;
   card_text: string | null;
-  trace: { cases: { case: string; machine: string; steps: TraceStep[] }[]; error?: string };
+  trace: {
+    cases: {
+      case: string;
+      machine: string;
+      state?: string | null;
+      driver?: string | null;
+      steps: TraceStep[];
+    }[];
+    error?: string;
+  };
   records: {
     id: number;
     record: {
@@ -294,19 +305,25 @@ export function MachineTwinScreen({ id }: { id: string }) {
             <p className="mt-dim">The planner opens a case at the first alarm.</p>
           )}
           {twin.trace.cases.map((c) => (
-            <ol key={c.case} className="mt-trace">
-              {c.steps.map((s, k) => (
-                <li key={k} className={s.grounding_ok ? "" : "bad"}>
-                  <b>{s.event}</b> <small className="mono">{s.engine}</small>
-                  {s.tools.length > 0 && (
-                    <span className="mono">
-                      {s.tools.map((t) => (t.ok ? "" : "✗ ") + t.tool).join(" → ")}
-                    </span>
-                  )}
-                  {s.outcome && <em>{s.outcome}</em>}
-                </li>
-              ))}
-            </ol>
+            <div key={c.case}>
+              <p className="mono mt-dim">
+                {c.case === "-" ? "no case open yet" : `case ${c.case}`} · {c.state ?? "—"} ·{" "}
+                {driverWord(c.driver)}
+              </p>
+              <ol className="mt-trace">
+                {c.steps.map((s, k) => (
+                  <li key={k} className={s.grounding_ok ? "" : "bad"}>
+                    <b>{s.event}</b> <small className="mono">{engineWord(s.engine, s.model ?? null)}</small>
+                    {s.tools.length > 0 && (
+                      <span className="mono">
+                        {s.tools.map((t) => (t.ok ? "" : "✗ ") + t.tool).join(" → ")}
+                      </span>
+                    )}
+                    {s.outcome && <em>{s.outcome}</em>}
+                  </li>
+                ))}
+              </ol>
+            </div>
           ))}
         </Panel>
         <Panel title="Repair records" note={twin.records.length ? "signed (Ed25519)" : "none yet"}>

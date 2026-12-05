@@ -227,19 +227,37 @@ class Planner:
 
         idem = idem or f"note:{type_}:{machine or factory or '-'}:{uuid.uuid4().hex[:10]}"
         with self.lock:
+            if case_id is None and machine:  # one trace per case: the machine's open case, when there is one
+                case_id = (self.s.open_case(machine) or {}).get("id")
             if not self.s.put_event(idem, type_, factory, machine, case_id, payload or {}, source):
                 return -1  # seen before (a retried webhook)
             self.s.set_event(idem, status="handled", handled=self.s.clock())
         return self.record(idem, type_, machine=machine, case_id=case_id, engine=engine, tools=tools,
                            outcome=outcome, reasoning=reasoning, model=model)  # fmt: skip
 
+    def alarm_case(self, machine: str, health: dict[str, Any] | None, ref: str) -> str | None:
+        """The case an alarm belongs to, opened now if the machine has none (server/maint/agent.open_for_alarm):
+        one trace per case from the first alarm on. None for a machine the maintenance store does not know."""
+        with self.lock:
+            try:
+                self.s.machine(machine)
+            except KeyError:
+                return None
+            return str(self.agent.open_for_alarm(machine, health, ref)["id"])
+
     def act_now(self, ev: Event) -> int | None:
         """An alarm the owner must hear about: the alert goes out now, not after a slow model turn. The
         model's (or the rules') turn on the same event follows and is the next line of the trace."""
         run = self.executors.get("alert_owner")
-        if ev.type != "alarm" or not ev.payload.get("alert_owner") or run is None:
+        if ev.type not in ("alarm", "daily_tick") or not ev.payload.get("alert_owner") or run is None:
             return None
         t0 = time.perf_counter()
+        cid = ev.case_id
+        if cid is None and ev.type == "alarm" and ev.machine:  # the case exists from the first alarm on
+            cid = self.alarm_case(ev.machine, ev.payload.get("health"), ev.idem)
+            if cid:
+                with self.lock:
+                    self.s.set_event(ev.idem, case_id=cid)
         try:  # outside the planner's lock: the alert writer takes the live cluster's own locks
             res, ok = run(ev.machine), True
         except Exception as e:
@@ -248,9 +266,9 @@ class Planner:
         summary = (f"{len(sent)} WhatsApp alert(s) to the owner ({res.get('provider', '?')})" if ok and sent
                    else "no new alert (already sent for this machine, or nothing past its alarm)" if ok
                    else f"alert failed: {res['error']}")  # fmt: skip
-        return self.record(ev.idem, ev.type, machine=ev.machine, case_id=ev.case_id, engine="code", t0=t0,
+        return self.record(ev.idem, ev.type, machine=ev.machine, case_id=cid, engine="code", t0=t0,
                            tools=[{"tool": "alert_owner", "input": {"machine": ev.machine}, "ok": ok,
-                                   "result": {"summary": summary, "alerts": sent}}],
+                                   "result": {"summary": summary, "alerts": sent, "run_id": res.get("run_id")}}],
                            outcome=summary,
                            reasoning="an alarm is told to the owner at once (fixed-plan alert writer: faults.yaml "
                                      "text, the owner's language, reply 1 to book); the planner decides the rest")  # fmt: skip
@@ -310,6 +328,8 @@ class Planner:
             return None
         raw = env.get("DHADKAN_LLM_SKIP_EVENTS")
         skip = {x.strip() for x in (raw or ROUTINE_ON_LOCAL).split(",") if x.strip()} - {"none"}
+        if ev.payload.get("want_llm"):  # the owner pressed the Granite button: this one goes to the model
+            return None
         return f"routine event on a local model ({ev.type}): rules" if ev.type in skip else None
 
     def _unsure(self, ev: Event, case: dict[str, Any] | None) -> bool:

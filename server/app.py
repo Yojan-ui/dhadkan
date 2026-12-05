@@ -792,11 +792,12 @@ class Live:
 
     def run_agent(self, engine: str = "rules") -> dict[str, Any]:
         """The fixed-plan alert writer (server/agent.py): drafts one owner message per machine past its alarm
-        and sends each on WhatsApp once. On an alarm the planner calls it (Brain._alert_owner) as its executor.
+        and sends each on WhatsApp once. The planner calls it (Brain._alert_owner) as its executor; the model's
+        decisions are the planner's (server/planner), so there is no LLM path here (`engine` is kept for callers).
         """
         with self.lock:
             before = self.c.db.execute("SELECT COALESCE(MAX(id), 0) FROM tool_calls").fetchone()[0]
-            run_id, note = agent.run_llm(self.c) if engine == provider.NAME else agent.run_rules(self.c)
+            run_id, note = agent.run_rules(self.c)
             for t in self.c.db.execute(
                 "SELECT id, tool, input FROM tool_calls WHERE id>? ORDER BY id", (before,)
             ):
@@ -1220,7 +1221,10 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             raise HTTPException(400, f"engine is rules or {provider.NAME}")
         if body.engine == provider.NAME and not provider.available():
             raise HTTPException(400, "no local LLM: start Ollama and pull " + provider.chat_model())
-        return await asyncio.to_thread(live.run_agent, body.engine)
+        brain = getattr(live, "brain", None)
+        if brain is not None:  # one planner event (alert writer, then the planner's turn), in the one trace
+            return await asyncio.to_thread(brain.manual_run, body.engine == provider.NAME)
+        return await asyncio.to_thread(live.run_agent, "rules")
 
     @app.post("/api/reply", dependencies=[Depends(auth.owner)])
     def reply(body: ReplyIn) -> dict[str, Any]:
@@ -1585,6 +1589,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         )
         if got is None:
             raise HTTPException(404, "no open alert for that number")
+        brain.settle()
         return got
 
     def _media(m: dict[str, Any], provider: Any) -> bytes:
@@ -1643,6 +1648,8 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
                 got = None
             if got:
                 out.append(got)
+        if live_brain := getattr(live, "brain", None):  # decide what the messages set off (one trace)
+            await asyncio.to_thread(live_brain.settle)
         return out
 
     @app.get("/webhooks/whatsapp")

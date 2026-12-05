@@ -308,7 +308,12 @@ class Flow:
         if brain is None:
             return
         with contextlib.suppress(Exception):  # the trace must never cost the owner a message
-            brain.planner.note(type_, machine=mid, factory=self.live.c.machines.get(mid, {}).get("factory"),
+            cid = (
+                brain.planner.alarm_case(mid, None, f"flow:{inp.get('stage', type_)}")
+                if type_ == "alarm"
+                else None
+            )
+            brain.planner.note(type_, machine=mid, case_id=cid, factory=self.live.c.machines.get(mid, {}).get("factory"),
                                engine=engine, source=source, payload=payload or inp, outcome=summary,
                                tools=[{"tool": tool, "input": inp, "ok": True, "result": {"summary": summary}}],
                                reasoning="the WhatsApp stage flow (server/factory/flow.py) acted; recorded here")  # fmt: skip

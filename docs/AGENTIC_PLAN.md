@@ -1,8 +1,159 @@
 # Agentic finale plan (PS 4.3): Phase 0
 
-Written 2026-12-05 against `main` at `e013565`. Deadlines: prototype round 13 Dec 2026, 11:59 PM IST; Grand
-Finale 27 Dec 2026. One branch and one pull request per phase. Before every commit, `make lint` (zero
-warnings) and `make test` must pass, and `dev.ps1` changes along with the `Makefile`. Nothing below is built yet.
+Written 2026-12-05 against `main` at `e013565`; the "Agentic 10/10" priority added 2026-12-06. Deadlines:
+prototype round 13 Dec 2026, 11:59 PM IST; Grand Finale 27 Dec 2026. One branch and one pull request per phase.
+Before every commit, `make lint` (zero warnings) and `make test` must pass, and `dev.ps1` changes along with the
+`Makefile`. Phase 1 is built (PR #29, in review); nothing after it is built yet.
+
+## Agentic 10/10: the priority before 13 Dec
+
+These six phases come first and land before 13 Dec, in this order, after Phase 1. They reuse the Phase 2–4
+designs below where they overlap (named in each). Every guardrail stays as it is:
+- no tool or code path can stop, start or control a machine;
+- outward or paid actions go through `server/modules/gate.py` / `server/maint/agent.py` with an owner approval
+  bound to the payload, re-checked at send time;
+- ₹ amounts and part numbers come only from `server/faults.yaml` and tool outputs, and `grounding.py` covers
+  every new message type;
+- DEMO / MOCK / SIMULATED stays labelled on screen and in the API;
+- the planner stays on local Granite with the rules as fallback, and no cloud LLM SDK is added;
+- no number is invented: result files are left blank until you run them.
+
+| # | phase (branch) | what lands | builds on | target |
+|---|---|---|---|---|
+| A1 | one brain, one case (`agentic/a1-one-case`) | Phase 1 routed alarms and replies; A1 finishes the rest | Phase 1 | 7–8 Dec |
+| A2 | curveballs (`agentic/a2-curveballs`) | four demo buttons; the agent re-plans live and the trace says why | A1 | 8–9 Dec |
+| A3 | own decisions (`agentic/a3-decisions`) | five planner tools with rules fallbacks and tests | Phase 2 table | 9–11 Dec |
+| A4 | learn from outcomes (`agentic/a4-learn`) | verify → outcome label → next diagnosis; "learned from N repairs" | Phase 2 "close the loop" | 11 Dec |
+| A5 | real-system tools (`agentic/a5-integrations`) | Modbus / OPC UA read (simulated device in the demo), MQTT alarm publish (owner-gated) | Phase 3 rows 1–2 | 12 Dec |
+| A6 | proof (`agentic/a6-proof`) | `make eval-agent LIVE=1` → `docs/AGENT_EVAL.md`; fan-trial recorder → `docs/FAN_TRIAL.md`; blanks until you run them | Phase 4.2–4.3 | 12–13 Dec |
+
+### A1. One brain, one case
+
+What's left after Phase 1:
+- Alarms that arrive before a case opens currently sit under "no case open yet" in the trace.
+- The repair loop (`repair_done`, `verify_result`) and the legacy `/api/agent/run` still decide partly outside
+  the planner.
+
+1. **One case per alarm.** The `alarm` event opens (or joins) the machine's case *before* any step is recorded.
+   Every later step for that machine carries the case id until the case closes:
+   - `alert_owner`, stage messages, owner and mechanic replies, voice notes;
+   - repair and verify.
+
+   Files: `server/planner/agent.py` (`act_now`, `note`), `server/maint/agent.py`, `server/factory/flow.py`.
+2. **The repair loop goes through the planner.** `repair_done` and `verify_result` are planner events. Granite
+   decides the next step (close, second opinion, warranty claim via `server/coverage.py`) and the rules plan
+   is the fallback. The verification itself (re-record vs baseline v1) stays deterministic code.
+3. **Owner chat:** it already goes through the planner as `owner_reply` (channel "chat"). Each answer will now
+   be attached to the machine's open case when the question names a machine.
+4. **`/api/agent/run`** becomes a planner event (`daily_tick` with `reason: "manual run"`); its old LLM path is
+   removed. `run_llm` stays only for the no-brain test path.
+5. **UI:** the machine panel and the command centre show **one trace per case**:
+   - event → reasoning → tools → approval → outcome, with each step's engine (Granite · model / rules /
+     code / template);
+   - a case header with state, driver (planner or fixed plan), tokens and ₹ of LLM cost.
+
+   Files: `web/src/cc/trace.tsx`, `web/src/machine/MachineTwin.tsx`.
+
+**Tests** (`tests/test_one_case.py`):
+- one Demo-mode alarm → exactly one case, and every step of the run carries it;
+- a repair → `verify_result` decided by the planner (rules with Ollama off);
+- `/api/agent/run` leaves a decision;
+- a retried webhook is still one decision.
+
+**Demo moment:** click Loom 4 → one case, with every step from the first alarm to "verified fixed" and who
+decided each.
+
+### A2. Curveballs: the agent re-plans live
+
+Four buttons in the Demo mode bar, each labelled SIMULATED:
+
+| button | what it injects (a planner event, never a machine command) | expected re-plan, and the trace line |
+|---|---|---|
+| machine stopped | readings with off-level RMS → operating state `off` (minimal version here; A3 adds the full gate) | alarm held, no WhatsApp; "held: machine is off (RMS below its off level), not a fault" |
+| sensor muted | readings stop for N intervals (heartbeat missed) | "sensor lost, not machine stopped"; the owner is asked to check the phone or sensor; no fault alarm |
+| mechanic says no | a `mechanic_reply` decline on the booked job | next mechanic by rating and distance → new booking question to the owner; "<mechanic> declined → asking about <next> (rating, km)" (demo technicians, MOCK) |
+| owner says wait | an `owner_reply` "2" (later) | snooze with a re-check time from risk; a re-ask if the score worsens; "owner chose later → re-check at 18:00 or sooner if risk ≥ x" |
+
+- **API:** `POST /api/demo/curveball/{kind}`. It's refused unless Demo mode is running and `auth.owner_or_demo`
+  allows it, and it emits through the same `EventBus` as real inputs.
+- **Files:** `server/app.py`, `server/planner/agent.py`, `server/health.py` (heartbeat), `web/src/...` (demo bar).
+- **Tests** (`tests/test_curveballs.py`): each button → the expected decision, no alert (stopped / muted),
+  rebooking that still waits for the owner's "1", and a source check that the endpoint never writes machine
+  state.
+- **Guardrail:** "machine stopped" is an *observation* of a stopped machine. Nothing in the code stops one
+  (`tests/test_guardrails.py` gets the new endpoint in its scan).
+
+### A3. Decisions the agent owns (planner tools, rules fallback, tests, trace line)
+
+Each tool's output carries `source` and `label`.
+
+| tool | input → output | rules fallback | tests |
+|---|---|---|---|
+| `request_rerecord` | `{case_id, seconds: 30, reason, expires_min ≤ 240}` → `{question_id, holds_alarm: true, expires_at}`, used when confidence is low (detectors disagree or the quality flags are set) | ask once, hold, alarm on timeout | `tests/test_rerecord.py`: hold, answer → re-score, timeout → alarm |
+| `raise_sampling` | `{machine, interval_s ∈ [30, default], until_calm_n ≤ 20, reason}` → `{interval_s, previous_s}`, used on watch | halve the interval (bounded); restore after N calm readings | `tests/test_sampling.py`: bounds, restore, the recorder and sim honour `next_interval_s`; guardrail: it writes only the sensor interval |
+| `operating_state` gate | code on every reading: off / idle / loaded (RMS, plus Modbus speed or current from A5 when present); a baseline per state; off is never scored | same code | `tests/test_opstate.py`: off not scored, per-state baseline, a speed change held |
+| `neighbour_check` | `{machine}` → `{worst, influenced: [{id, by, link: "shaft"}]}` from `neighbours:` in the factory YAML | same code | `tests/test_neighbours.py`; NASA IMS test 2: b2–b4 "influenced by b1" (record `neighbour_<UTC>.json`) |
+| `plan_mechanic_week` | `{technician_id, days: 1..6}` → `{days: [{date, stops: [{case_id, machine, factory, why}]}], route_km}` across sheds | urgency × ₹ at risk; `server/route.py` per day | `tests/test_week_plan.py`: across 3 factories, a swap on WhatsApp, bookings still gated |
+
+### A4. Learn from outcomes
+
+1. **After `repair_done`:** verify (re-record vs baseline v1) → `fixed` / `not_fixed` / `inconclusive`. The
+   outcome is stored as a **label** in a new `labels` table in `server/maint/store.py`, with these fields:
+   - machine, type, fault named, part replaced, features before and after;
+   - outcome, source (`verified` / `owner_said` / `demo`), and when.
+2. **Next diagnosis uses the labels.** `server/diagnosis.py` and `edge/faulttype.py` get a labelled-neighbour
+   vote:
+   - nearest past repairs by features, on the same machine type first;
+   - it adjusts the fault ranking and confidence, and never ₹ or part numbers;
+   - the trace says "matches 2 past verified repairs (bearing 6205, fixed)".
+
+   **Demo labels are labelled `demo` and never counted as field evidence.**
+3. **UI:** a "learned from N repairs" chip on the machine panel and the owner screen, where N counts verified
+   labels. Demo labels are shown separately as "N demo".
+4. **Tests** (`tests/test_learn.py`): a verified repair adds a label, the next similar case ranks that fault
+   higher, a `not_fixed` label lowers it, demo labels are never counted as verified, and ₹ is unchanged.
+
+### A5. Real-system tools: read-only or owner-gated
+
+| tool | real provider | demo | gate |
+|---|---|---|---|
+| `read_machine_signals` (read only) | Modbus TCP via `pymodbus` (read input / holding registers only); OPC UA via `asyncua` (read only); register map per machine in the factory YAML | `tools/modbus_sim.py`, a local SIMULATED device whose speed and current follow the demo (and the "machine stopped" curveball) | none; a guardrail test greps the providers for `write_` / `set_value` |
+| `publish_alarm` | MQTT via `paho-mqtt`, topic `dhadkan/<factory>/<machine>/alarm`, publish only, no subscriptions that act | in-process broker stub plus a log panel (SIMULATED) | **owner-gated:** approval kind `publish_alarm` bound to the payload, or the owner's standing "publish alarms to MQTT" setting in the factory profile (set on screen, logged in the audit chain, read by the gate) |
+
+- **Dependencies:** `pymodbus`, `asyncua` and `paho-mqtt` are optional imports. The server and tests run
+  without them.
+- **Tests** (`tests/test_integrations.py`): the simulated read, a provider that's down → the planner notes it
+  and carries on, Modbus speed feeding the operating state, and MQTT refused without approval or the setting,
+  plus a payload change at send time refused.
+
+### A6. Proof
+
+1. **`make eval-agent LIVE=1`** (and `.\dev.ps1 eval-agent -Live`):
+   - it runs the planner scenarios, plus new ones for A1–A5 (each curveball, each tool, each provider down,
+     a gate refusal on each outward tool), on local Granite;
+   - writes the run record `docs/runs/planner_live_<UTC>.json`;
+   - renders **`docs/AGENT_EVAL.md`** from the record: per scenario, pass or fail, tools chosen, re-plans,
+     grounding rejections, gate violations (must be 0), latency and tokens.
+
+   Without a record the file shows the table with blanks and "not run yet: run `make eval-agent LIVE=1`".
+2. **Fan-trial recorder** (`scripts/live_trial.py --record`, `make fan-trial`):
+   - guides 20 normal plus 20 fault readings on a real fan (coin taped on), in two phone positions;
+   - computes recall and false alarms with Wilson intervals;
+   - writes `docs/runs/fan_trial_<UTC>.json` and renders **`docs/FAN_TRIAL.md`**, which stays blank until you
+     run it.
+3. **Tests:** both renderers on fixture records, blanks when there's no record, and a test that the
+   committed AGENT_EVAL.md / FAN_TRIAL.md contain only numbers present in a record under `docs/runs/`.
+4. **`docs/DEMO_SCRIPT.md`** (Phase 4.4): the 3-minute finale script, now with the curveballs.
+
+**You run:** `make eval-agent LIVE=1` (Granite on CPU: expect tens of minutes) and the fan trial (~30 min,
+needs your hands). I commit only what the records say.
+
+### After 13 Dec (unchanged designs below)
+
+Phase 1b (real data; the downloads can run in parallel from now, and I ask before anything over 20 GB),
+Phase 1c (India data and recordings), the rest of Phase 2 (`set_sampling` is A3's `raise_sampling`), the
+Phase 3 work order, export and partner API, Phase 4.1's remaining scenarios, and Phase 5.
+
 
 ## What the code does today (read before planning)
 
@@ -336,7 +487,7 @@ through the existing gate.
    unanswerable ones are marked. **The audit's list of 32 questions isn't in the repo.** Send me the list,
    or I'll draft the 32 from AUDIT.md, RESULTS.md and the PS 4.3 text and mark them as my draft.
 
-## Order and cut line for 13 Dec (recommendation)
+## Order and cut line for 13 Dec (superseded 2026-12-06 by "Agentic 10/10" above; kept for the record)
 
 Eight days aren't enough for every phase. I suggest:
 
@@ -353,7 +504,7 @@ downloads alongside Phase 1 coding.
 
 ## What I need from you before or during the phases
 
-1. "go" (this plan).
+1. "go" on the Agentic 10/10 order (A1 → A6).
 2. Native reviewers' names for `regional_langs.yaml` (Phase 1c).
 3. Approval for downloads over 20 GB when I list them (Phase 1b).
 4. The audit's 32 judge questions, if they exist anywhere (Phase 5.6).
