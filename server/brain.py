@@ -99,7 +99,8 @@ class Brain:
                                factories=self.factories, health_of=self.health.get, live=live,
                                route_cfg={"start_xy": tech.get("xy_km", [0, 0]), "hours": tech.get("hours_per_day", 7),
                                           "kmph": cfg.get("road_kmph", 22)},
-                               lock=self.lock, rules_reply=self._rules_reply, score_audio=self._score_audio)  # fmt: skip
+                               lock=self.lock, rules_reply=self._rules_reply, score_audio=self._score_audio,
+                               executors={"alert_owner": self._alert_owner})  # fmt: skip
         if self.planner.llm_on:
             self.agent.driver = "planner"
             self._stop = threading.Event()
@@ -148,6 +149,7 @@ class Brain:
         ev = self.bus.emit(type_, **kw)
         if ev is None:
             return None
+        self.planner.act_now(ev)  # an alarm's owner alert goes out now (recorded as a decision)
         if self.planner.llm_on:
             return {"queued": ev.idem}
         out = self.bus.handle(ev)
@@ -157,6 +159,12 @@ class Brain:
             self.version += 1
             self.live.version += 1
         return out
+
+    def _alert_owner(self, mid: str | None) -> dict[str, Any]:
+        """The planner's alert executor: the fixed-plan writer drafts the owner's message for every machine
+        past its alarm (server/agent.run_rules) and server/owner_alerts sends each once on WhatsApp."""
+        got = self.live.run_agent("rules")
+        return {"alerts": got["alerts"], "run_id": got["run_id"], "provider": self.live.alerts.provider}
 
     def _rules_reply(self, ev: Event) -> dict[str, Any] | None:
         """The rules reply to the owner (owner_agent.run_rules: tools in a fixed order, templates)."""

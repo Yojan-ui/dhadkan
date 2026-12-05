@@ -144,7 +144,7 @@ def test_agent_refuses_invented_numbers_and_templates_fill_the_gap():
             return {"name": "Loom 4", "shed": "Shed A"}
 
         def health(self, mid):
-            return {"time_left": "2-5 days to fault level", "summary": "alarm"}
+            return {"time_left": "2-5 days to the maintenance threshold (estimate)", "summary": "alarm"}
 
         def diagnosis(self, mid):
             return {"fault": "bearing_wear", "fix_now_inr_incl_labour": [315, 680], "summary": "bearing_wear"}

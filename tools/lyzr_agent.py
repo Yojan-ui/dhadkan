@@ -63,7 +63,7 @@ def ping() -> int:
     if not lyzr.configured():
         print("Lyzr is off: set LYZR_API_KEY and LYZR_AGENT_ID in .env (and DHADKAN_LYZR not 0).")
         return 2
-    facts = {"health": {"time_left": "2-5 days to fault level", "summary": "alarm at 140% of alarm"},
+    facts = {"health": {"time_left": "2-5 days to the maintenance threshold (estimate)", "summary": "alarm at 140% of alarm"},
              "diagnosis": {"fault": "bearing_wear", "part": "bearing 6204", "fix_now_inr_incl_labour": [315, 680],
                            "breakdown_total_inr": 18500, "warranty": "none"}}  # fmt: skip
     task = ("TEST (demo data). Machine Loom 4 (Shed A) reached stage 'repair_soon'. Write the owner's message in "

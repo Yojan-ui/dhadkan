@@ -22,6 +22,7 @@ four roles. A reply goes to the most recent open question for that phone:
 Nothing here stops a machine; the owner decides.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -128,9 +129,9 @@ class Flow:
         r = next((x for x in self.live.ranking() if x["machine_id"] == mid), {})
         est = r.get("days_to_fault_level") or {}
         if est.get("status") == "estimate":
-            left = f"{est.get('low')}-{est.get('high')} days to fault level"
+            left = f"{est.get('low')}-{est.get('high')} days to the maintenance threshold (estimate)"
         elif est.get("status") == "at_fault_level":
-            left = "already at fault level"
+            left = "already at the maintenance threshold"
         else:
             left = "no reliable estimate yet"
         return {"machine": mid, "status": r.get("status"), "score_vs_alarm": r.get("risk"), "days_rising": r.get("days_rising"),
@@ -284,8 +285,33 @@ class Flow:
             kind="tool",
             stage=stage,
         )
-        wa_agent.compose(self, mid, stage, set(ROLES_FOR[stage]))
+        sent = wa_agent.compose(self, mid, stage, set(ROLES_FOR[stage]))
         self._note_fault(mid)
+        self._trace("alarm" if stage != "watch" else "health_change", mid, "send_stage_messages",
+                    {"stage": stage, "roles": sorted(sent)}, f"stage {stage}: WhatsApp to {', '.join(sorted(sent))}",
+                    engine=getattr(self, "last_engine", "template"), source="flow")  # fmt: skip
+
+    def _trace(
+        self,
+        type_: str,
+        mid: str,
+        tool: str,
+        inp: dict[str, Any],
+        summary: str,
+        *,
+        engine: str = "code",
+        source: str = "owner",
+        payload: dict[str, Any] | None = None,
+    ) -> None:
+        """What the WhatsApp flow did, as a decision in the planner's one trace (never acted on twice)."""
+        brain = getattr(self.live, "brain", None)
+        if brain is None:
+            return
+        with contextlib.suppress(Exception):  # the trace must never cost the owner a message
+            brain.planner.note(type_, machine=mid, factory=self.live.c.machines.get(mid, {}).get("factory"),
+                               engine=engine, source=source, payload=payload or inp, outcome=summary,
+                               tools=[{"tool": tool, "input": inp, "ok": True, "result": {"summary": summary}}],
+                               reasoning="the WhatsApp stage flow (server/factory/flow.py) acted; recorded here")  # fmt: skip
 
     def _note_fault(self, mid: str, fault: str | None = None) -> None:
         f = (
@@ -359,8 +385,10 @@ class Flow:
                 if not dx.get("warranty") or "No published" in str(dx["warranty"])
                 else dx["warranty"]
             )
-        left = {"already at fault level": "abhi fault level par hai", "no reliable estimate yet": "abhi pakka andaaz nahi"}.get(
-            h["time_left"], h["time_left"].replace(" days to fault level", " din me fault level"))  # fmt: skip
+        left = {"already at the maintenance threshold": "abhi maintenance ki seema par hai",
+                "no reliable estimate yet": "abhi pakka andaaz nahi"}.get(
+            h["time_left"], h["time_left"].replace(" days to the maintenance threshold (estimate)",
+                                                   " din me maintenance ki seema (andaaz)"))  # fmt: skip
         if role == "owner":
             if stage == "watch":
                 return f"{tag} {what} Andaaz: {left}. Abhi kuch karne ki zaroorat nahi, hum nazar rakh rahe hain."
@@ -425,6 +453,9 @@ class Flow:
             kind="reply",
         )
         if audio is not None and t is not None and t["expects"] == "recording":
+            self._trace(
+                "owner_voice_note", mid, "verify_recording", {"thread": t["id"]}, "re-recording checked"
+            )
             return self._verify(t, audio)
         if audio is not None:
             text = self._transcribe(audio)
@@ -433,6 +464,9 @@ class Flow:
             return self._ask_recording(t)
         choice = parse_choice(text or "")
         if t is not None and choice:
+            self._trace("mechanic_reply" if t["role"] == "mechanic" else "owner_reply", mid, "apply_choice",
+                        {"choice": choice, "role": t["role"], "stage": t["stage"]},
+                        f"{t['role']} chose {choice}", payload={"text": text, "channel": "whatsapp"})  # fmt: skip
             return self._answer(t, choice)
         return self.send_current(mid)
 

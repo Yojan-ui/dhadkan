@@ -138,7 +138,7 @@ def ims_section(rec: dict[str, Any], path: Path) -> list[str]:
         "## 3. Run-to-failure (NASA IMS bearings)",
         "",
         f"Record: `docs/runs/{path.name}`. Health score per bearing from its own first 10% of snapshots",
-        "(1.0 = the 95th percentile of that healthy start). Days-to-failure = the dashboard's trend estimator",
+        "(1.0 = the 95th percentile of that healthy start). Remaining time = the dashboard's trend estimator",
         "on log10(score). The failure level, trend window and range calibration all come from the OTHER",
         "failed bearings (leave one out). **Raw** = the estimator's own 10-90% bootstrap range; **calibrated**",
         "= mid x the 10th-90th percentile of real/estimated ratios on the other bearings (the range the",

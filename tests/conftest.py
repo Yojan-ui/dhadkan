@@ -35,6 +35,35 @@ os.environ["DHADKAN_DRY_RUN"] = "1"
 auth.LOCAL_CLIENTS.add("testclient")
 auth.LOCAL_HOSTS.add("testserver")
 
+# device keys for the tests' simulated devices (server/devicekeys.py): every ingest POST is signed
+TEST_DEVICE_KEY = "11" * 32
+os.environ["DHADKAN_DEVICE_KEYS"] = ",".join(
+    f"{d}:{TEST_DEVICE_KEY}" for d in ("esp-1", "sim-device-1", "test-device")
+)
+
+
+class SignedClient(TestClient):
+    """A TestClient whose posts to /api/ingest/register and /api/ingest/reading are signed like a device's:
+    the browser recorder's session key when /api/ingest/live/start issued one, else the test device key."""
+
+    def post(self, url: Any, *args: Any, json: Any = None, headers: Any = None, **kw: Any) -> Any:  # type: ignore[override]
+        if (
+            str(url) in ("/api/ingest/register", "/api/ingest/reading")
+            and json is not None
+            and "content" not in kw
+        ):
+            import json as _json
+
+            from server import devicekeys
+
+            body = _json.dumps(json).encode()
+            dev = str(json.get("device") or "test-device")
+            key = devicekeys.KEYS.session(dev) or TEST_DEVICE_KEY
+            h = {"Content-Type": "application/json", **devicekeys.headers(dev, key, body), **(headers or {})}
+            return super().post(url, *args, content=body, headers=h, **kw)
+        return super().post(url, *args, json=json, headers=headers, **kw)
+
+
 OWNER_A, SUPERVISOR_A = "+91 90000 11111", "+91 90000 22222"
 # a coarser replay than the UI's (~110 readings); the alarm still comes from the real curve
 TEST_READINGS = 40

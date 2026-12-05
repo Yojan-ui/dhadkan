@@ -11,7 +11,7 @@ import type { Cascade, Factory, Machine, Plant as PlantData } from "../api";
 import { C, isRunning } from "../theme";
 import { SHED, shedCenter } from "./layout";
 import { occluders } from "./labels";
-import { KIND_COLOUR, SACKS, UTIL_AT, UTIL_PARTS, plantRuns, segMatrix, type Run } from "./plant";
+import { KIND_COLOUR, SACKS, UTIL_AT, UTIL_PARTS, plantRuns, segMatrix, type Run } from "./plantLayout";
 
 const FLOW_VS = /* glsl */ `
 attribute float aLen; attribute float aSpeed; attribute vec3 aCol; attribute float aGlow;

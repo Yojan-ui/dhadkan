@@ -1,4 +1,4 @@
-// Days to fault level: the estimate in words, and the last 7 days with the projected band.
+// Time to the maintenance threshold: the estimate (a range) in words, and the last 7 days with the projected band.
 import type { Forecast as F, HistoryRow, Machine } from "../api";
 import { C, inr } from "../theme";
 
@@ -46,7 +46,7 @@ export function ForecastBlock({ m, rows, tickHours }: { m: Machine; rows: Histor
   return (
     <section className="fc">
       <div className="row between small">
-        <b>Days to fault level</b>
+        <b>Time to maintenance threshold</b>
         {m.rupees_at_risk > 0 && (
           <span className="mono accent">{inr(m.rupees_at_risk)} at risk in 2 days</span>
         )}

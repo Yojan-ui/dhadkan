@@ -1,4 +1,4 @@
-"""Days to fault level, rupees at risk, and the route that uses them."""
+"""Time to the maintenance threshold, rupees at risk, and the route that uses them."""
 
 import json
 

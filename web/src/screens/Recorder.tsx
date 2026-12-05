@@ -8,7 +8,8 @@ import {
   SR,
   base64,
   level,
-  readingBody,
+  importKey,
+  postReading,
   resample,
   sendOrder,
   t,
@@ -199,6 +200,7 @@ export function RecorderScreen() {
   const run = useRef(0); // bumps on every start/stop: an old loop sees it changed and ends
   const db = useRef<IDBDatabase | null>(null);
   const device = useRef(deviceId());
+  const signKey = useRef<CryptoKey | null>(null); // the session key from /api/ingest/live/start (memory only)
   const secure = window.isSecureContext;
 
   const refresh = useCallback(async () => {
@@ -235,7 +237,7 @@ export function RecorderScreen() {
     const all = sendOrder(await idb<Pending[]>(d, "readonly", (s) => s.getAll()));
     for (const p of all) {
       try {
-        const out = await post<LiveStatus & { duplicate: boolean }>("/api/ingest/reading", readingBody(p));
+        const out = await postReading<LiveStatus & { duplicate: boolean }>(p, signKey.current);
         setStatus(out);
         await idb(d, "readwrite", (s) => s.delete(p.key));
       } catch (e) {
@@ -267,7 +269,7 @@ export function RecorderScreen() {
       samples_b64: base64(toInt16(x)),
     };
     try {
-      const out = await post<LiveStatus>("/api/ingest/reading", readingBody(p));
+      const out = await postReading<LiveStatus>(p, signKey.current);
       setStatus(out);
       setError(null);
       return out;
@@ -296,11 +298,12 @@ export function RecorderScreen() {
       const my = ++run.current;
       const cancelled = () => run.current !== my;
       try {
-        const st = await post<LiveStatus>("/api/ingest/live/start", {
+        const st = await post<LiveStatus & { device_key?: string }>("/api/ingest/live/start", {
           machine,
           device: device.current,
           quick,
         });
+        signKey.current = st.device_key ? await importKey(st.device_key) : null; // readings are signed
         if (m === "learn" || !st.live) setStatus(st);
       } catch (e) {
         setError(String((e as Error).message));

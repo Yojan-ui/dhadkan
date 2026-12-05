@@ -23,7 +23,7 @@ import { Inside } from "./Inside";
 import { Label, LabelProjector } from "./labels";
 import { Life } from "./Life";
 import { PlantMesh } from "./Plant";
-import { KIND_COLOUR, KIND_WORD, UTIL_AT, utilPoint } from "./plant";
+import { KIND_COLOUR, KIND_WORD, UTIL_AT, utilPoint } from "./plantLayout";
 import { STEPS, Tour } from "./Tour";
 import { SHED, TOP, estateExtent, machinePositions, shedCenter } from "./layout";
 import { Machines } from "./Machines";

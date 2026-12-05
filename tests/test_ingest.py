@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from server import ingest
+from tests.conftest import SignedClient
 from tools.sim_device import payload, vibration
 
 T0 = 1_795_000_000.0
@@ -15,7 +16,7 @@ T0 = 1_795_000_000.0
 def client(tmp_path) -> TestClient:
     app = FastAPI()
     app.include_router(ingest.router(tmp_path / "ingest.db"))
-    return TestClient(app)
+    return SignedClient(app)
 
 
 def test_simulated_vibration_node_learns_then_flags_a_growing_fault(tmp_path):

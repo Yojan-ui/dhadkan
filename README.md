@@ -52,8 +52,10 @@ replays these clips for the other machines, so `npm run demo` needs them.
 
 **4. (Optional) WhatsApp keys**
 
-Without keys everything still runs: each message is built, logged and shown as **dry run**. To get real
-WhatsApp alerts on your phone through the Twilio sandbox:
+Without keys everything still runs: each message is built, logged and shown as **dry run**. The demo sends
+real WhatsApp through the **built-in link** (`tools/wa-web`, your own number linked like WhatsApp Web; see
+"Your own WhatsApp" below). The Meta Cloud API and Twilio providers are coded and tested with fakes but have
+not sent a real message. To use the Twilio sandbox instead:
 
 ```bash
 cp .env.example .env
@@ -67,7 +69,7 @@ Then fill in `.env`:
 | `TWILIO_WA_FROM` | the sandbox "From" number on Twilio's *Try WhatsApp* page, e.g. `whatsapp:+14155238886` |
 | `OWNER_PHONE` | your phone as `whatsapp:+91XXXXXXXXXX`; first send the sandbox `join ...` code from it |
 | `NGROK_AUTHTOKEN` | optional, from ngrok.com: opens a public URL so your WhatsApp replies (1 / 2 / 3) reach the demo |
-| `ANTHROPIC_API_KEY` | optional: lets Claude read photos and PDFs of papers and answer free-text questions; rules are used without it |
+| `ANTHROPIC_API_KEY` | optional, cloud, off by default: lets Claude read photos and PDFs of papers; the planner never uses it (it runs on local Granite) |
 
 With `NGROK_AUTHTOKEN` set, the demo prints a URL. Paste `<that URL>/whatsapp/twilio` (method POST) into
 Twilio's sandbox setting *When a message comes in*.
@@ -144,7 +146,7 @@ flowchart LR
   B --> C[Anomaly score<br/>per machine baseline]
   C --> D[Diagnosis<br/>faults.yaml: fault, part, cost in rupees]
   D --> E[Owner's agent<br/>observe, diagnose, plan, ask, act, verify]
-  E --> F[WhatsApp via Twilio<br/>owner's language]
+  E --> F[WhatsApp: built-in link for the demo<br/>Meta / Twilio coded<br/>owner's language]
   F -->|owner replies 1 / 2 / 3| E
   E --> G[Mechanic booked, repair verified<br/>by comparing sound to baseline]
   C --> H[Web app: 3D factory, command centre, owner and mechanic screens]
@@ -180,8 +182,9 @@ npm run demo      # backend + web app; the NASA IMS bearing run-to-failure plays
   ask owner → act → verify with twelve tools: get_machine_health, get_spectrogram, diagnose_fault,
   find_local_mechanic, check_part_stock, estimate_cost_inr, check_warranty_insurance,
   read_machine_documents, schedule_repair, send_whatsapp, verify_repair, log_warranty_claim.
-  - It uses Claude Fable 5.2 (tool use) when `ANTHROPIC_API_KEY` is set, and rules otherwise or offline.
-  - It acts on an alarm by itself.
+  - Its chat and every alarm are events into the one planner (`server/planner`), which runs on local Granite
+    through Ollama, with the rules plan when Ollama is not answering. Every decision names its engine in the trace.
+  - It acts on an alarm by itself: one `alarm` event; the owner's WhatsApp goes out at once, then the planner decides.
   - Anything that costs money waits for the owner's "1 = Haan" on WhatsApp. No tool can stop a machine.
   - The command centre's maintenance agent talks on WhatsApp too (`server/cc_whatsapp.py`, `DHADKAN_CC_WHATSAPP=1`):
     it sends the owner its booking question with a ref, the owner's "1" / "2" (to `/whatsapp/twilio`) decides it,
@@ -241,8 +244,8 @@ The owner receives:
 > बेयरिंग 6205 (पुराने जैसा नंबर), ~₹315-680, 1-2 घंटा। 1.5 दिन से ज़्यादा चलाया तो मोटर जल सकती है
 > (~₹2,000)। जवाब दें: 1 = मिस्त्री बुलाओ, 2 = बाद में, 3 = पूरी जानकारी। (अनुमानित दाम और वारंटी, डीलर से पक्का करें।)
 
-*(Output of `server/diagnosis.py`. Inputs: bearing wear, 2 HP motor, estimate 1.5–5 days to fault
-level, rising for 2 days. The English version reads "Consider stopping it · Loom 1 – The ball bearing in the
+*(Output of `server/diagnosis.py`. Inputs: bearing wear, 2 HP motor, estimate 1.5–5 days to the
+maintenance threshold (a range, not a failure date), rising for 2 days. The English version reads "Consider stopping it · Loom 1 – The ball bearing in the
 motor is wearing out … Reply 1 = send mechanic, 2 = later, 3 = details. (Typical prices and
 warranty, confirm with dealer.)")*
 
@@ -260,7 +263,7 @@ flowchart LR
     MIC["Microphone<br/>10 s clip"] --> AE["Autoencoder<br/>trained on NORMAL sound only<br/>(DCASE 2020 / MIMII DUE)"]
     VIB["Vibration sensor<br/>(optional)"] --> FT["Fault-type classifier<br/>trained on CWRU labels"]
   end
-  AE -->|"score vs this machine's<br/>own alarm level"| TREND["Trend → days to fault level<br/>calibrated on NASA IMS<br/>run-to-failure"]
+  AE -->|"score vs this machine's<br/>own alarm level"| TREND["Trend → time to maintenance threshold (range)<br/>calibrated on NASA IMS<br/>run-to-failure"]
   FT -->|"inner race / outer race / ball"| CARD
   OWNER["Owner's word<br/>'khat-khat', voice note"] --> CARD
   TREND --> SEV["Severity<br/>Watch · Repair soon ·<br/>Stop now · Replace"]
@@ -274,9 +277,10 @@ flowchart LR
 1. **Listen.** One conv autoencoder per machine type learns what *normal* sounds like. It never sees
    a fault in training. A clip's score is its reconstruction error relative to that machine's own
    alarm level (1.0 = alarm).
-2. **Trend.** The score's recent trend is projected to the level at which real bearings reached
-   failure on the NASA IMS rig. The output is a range ("likely 2–5 days"), or no estimate when the
-   trend is not significant.
+2. **Trend.** The score's recent trend is projected to the maintenance threshold, set from the level at
+   which real bearings reached failure on the NASA IMS rig. The output is a severity band and the time to the
+   maintenance threshold as a range (low to high days), or no estimate when the trend is not significant.
+   It is never a failure date.
 3. **Name it.** With a vibration sensor, a random forest trained only on CWRU's labelled bearing
    faults says inner race, outer race or ball. Without one, the owner's word for the sound
    ("khat-khat", "seeti") picks the fault. The card says which source named it.
@@ -502,8 +506,8 @@ The summary below is written by `python -m edge.results` from the records in `do
   to another (Rexnord ZA-2115, 20 kHz) through geometry-normalised defect orders. It fails on a CWRU
   fault size it never saw (see RESULTS.md).
 - **Four failures.** NASA IMS has four run-to-failure bearings. The failure level and trend window
-  are chosen leave-one-out, but that is still only four cases. Days-to-failure is an extrapolation of
-  the trend, not a physical wear model.
+  are chosen leave-one-out, but that is still only four cases. The time to the maintenance threshold is an
+  extrapolation of the trend with a range, not a physical wear model, and never a failure date.
 - **DCASE training subset.** Bandwidth limited training to the first 100 normal clips per machine ID
   (about a tenth of the official train split). Evaluation uses the full official test split.
 - **Sound-only detection is weak for fan and valve.** On the official split they are near chance, and

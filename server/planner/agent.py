@@ -129,8 +129,12 @@ class Planner:
                  health_of: Callable[[str], dict[str, Any] | None] | None = None, live: Any = None,
                  route_cfg: dict[str, Any] | None = None, lock: Any = None,
                  rules_reply: Callable[[Event], dict[str, Any] | None] | None = None,
-                 score_audio: Callable[[str, Any], float | None] | None = None, a2a_http: Any = None) -> None:  # fmt: skip
+                 score_audio: Callable[[str, Any], float | None] | None = None, a2a_http: Any = None,
+                 executors: dict[str, Callable[..., dict[str, Any]]] | None = None) -> None:  # fmt: skip
         self.s, self.agent, self.bus, self.client = store, agent, bus, client
+        # code that carries out a decision the planner owns at once, before (and whatever) the model decides:
+        # "alert_owner" = the owner's WhatsApp alert on an alarm (Live.run_agent: the fixed-plan alert writer)
+        self.executors = executors or {}
         self.a2a_http = a2a_http  # partner-agent HTTP client (None: the real one)
         self.factories = factories or {}
         self.health_of = health_of or (lambda _m: None)
@@ -197,6 +201,59 @@ class Planner:
             self.s.log("planner", "decision", cid, decision=did, idem=ev.idem, engine=out["engine"],
                        tools=[c["tool"] for c in out.get("calls", [])], cost_inr=out.get("cost_inr", 0))  # fmt: skip
         return {"decision": did, "case": cid, "effects": effects, **out}
+
+    # ------------------------------------------------------------------ decisions carried out by code
+    def record(self, idem: str, type_: str, *, machine: str | None, case_id: str | None, engine: str,
+               tools: list[dict[str, Any]], outcome: str, reasoning: str, model: str | None = None,
+               t0: float | None = None) -> int:  # fmt: skip
+        """One decision row for something code did on the planner's behalf (the same trace as the model's)."""
+        with self.lock:
+            did = self.s.start_decision(idem, type_, case_id, machine, engine, model)
+            self.s.set_decision(did, status="done", tool_calls=tools, outcome=outcome, reasoning=reasoning,
+                                ended=self.s.clock(),
+                                latency_ms=round((time.perf_counter() - (t0 or time.perf_counter())) * 1000))  # fmt: skip
+            self.s.log("planner", "decision", case_id, decision=did, idem=idem, engine=engine,
+                       tools=[t["tool"] for t in tools])  # fmt: skip
+        return did
+
+    def note(self, type_: str, *, machine: str | None, factory: str | None, engine: str,
+             tools: list[dict[str, Any]], outcome: str, reasoning: str, source: str,
+             payload: dict[str, Any] | None = None, case_id: str | None = None, idem: str | None = None,
+             model: str | None = None) -> int:  # fmt: skip
+        """An event that another part of the system already acted on (a stage message, a reply the WhatsApp
+        flow answered, an approval button): stored as handled, so the planner never acts on it a second time,
+        and recorded as a decision naming its engine, so the one trace shows it."""
+        import uuid
+
+        idem = idem or f"note:{type_}:{machine or factory or '-'}:{uuid.uuid4().hex[:10]}"
+        with self.lock:
+            if not self.s.put_event(idem, type_, factory, machine, case_id, payload or {}, source):
+                return -1  # seen before (a retried webhook)
+            self.s.set_event(idem, status="handled", handled=self.s.clock())
+        return self.record(idem, type_, machine=machine, case_id=case_id, engine=engine, tools=tools,
+                           outcome=outcome, reasoning=reasoning, model=model)  # fmt: skip
+
+    def act_now(self, ev: Event) -> int | None:
+        """An alarm the owner must hear about: the alert goes out now, not after a slow model turn. The
+        model's (or the rules') turn on the same event follows and is the next line of the trace."""
+        run = self.executors.get("alert_owner")
+        if ev.type != "alarm" or not ev.payload.get("alert_owner") or run is None:
+            return None
+        t0 = time.perf_counter()
+        try:  # outside the planner's lock: the alert writer takes the live cluster's own locks
+            res, ok = run(ev.machine), True
+        except Exception as e:
+            res, ok = {"error": f"{type(e).__name__}: {e}"[:200]}, False
+        sent = res.get("alerts") or []
+        summary = (f"{len(sent)} WhatsApp alert(s) to the owner ({res.get('provider', '?')})" if ok and sent
+                   else "no new alert (already sent for this machine, or nothing past its alarm)" if ok
+                   else f"alert failed: {res['error']}")  # fmt: skip
+        return self.record(ev.idem, ev.type, machine=ev.machine, case_id=ev.case_id, engine="code", t0=t0,
+                           tools=[{"tool": "alert_owner", "input": {"machine": ev.machine}, "ok": ok,
+                                   "result": {"summary": summary, "alerts": sent}}],
+                           outcome=summary,
+                           reasoning="an alarm is told to the owner at once (fixed-plan alert writer: faults.yaml "
+                                     "text, the owner's language, reply 1 to book); the planner decides the rest")  # fmt: skip
 
     def _no_llm_reason(self, case: dict[str, Any] | None) -> str | None:
         if not self.llm_on:

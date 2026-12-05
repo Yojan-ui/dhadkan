@@ -116,6 +116,15 @@ def owner(request: Request) -> dict[str, Any]:
     return require(request, "owner")
 
 
+def owner_or_demo(request: Request) -> dict[str, Any]:
+    """FastAPI dependency for the live recorder's controls: anyone while the server runs as a demo (no tokens:
+    the phone recorder arrives through a tunnel and has no way to log in), only the owner once tokens are set.
+    """
+    if demo_mode():
+        return {"role": "owner", "demo": True}
+    return require(request, "owner")
+
+
 def staff(request: Request) -> dict[str, Any]:
     """FastAPI dependency: the owner or the technician."""
     return require(request, "owner", "technician")

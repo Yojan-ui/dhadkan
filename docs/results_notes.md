@@ -29,7 +29,7 @@ These notes are written by hand. Every number they refer to is in the generated 
 
 - **The alarm fires on every IMS bearing that failed**, days before the end. On test 2 (the Demo-mode
   bearing), the score stays flat around 1 for the first ~3.7 days. It then rises steadily over about
-  3 days to failure.
+  3 days to the end of the run (the bearing failed).
 - **The CWRU-trained classifier names the Demo-mode bearing correctly** (outer race, test 2 bearing 1)
   from the last 5% of its vibration, and also the test 1 ball/roller defect. It never saw a Rexnord
   bearing or a 20 kHz signal. It transfers only through defect frequencies computed from the

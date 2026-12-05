@@ -12,7 +12,7 @@ flowchart LR
   end
   subgraph Server["server/ (FastAPI + WebSocket, 2 Hz)"]
     OB --> SIM["readings<br/>sim.py, app.py"]
-    SIM --> FC["days to fault level<br/>forecast.py (IMS-calibrated)"]
+    SIM --> FC["time to maintenance threshold (range)<br/>forecast.py (IMS-calibrated)"]
     SIM --> DX["diagnosis card<br/>diagnosis.py + faults.yaml"]
     VIB["vibration (optional)<br/>faulttype.py (CWRU)"] --> DX
     SIM -. "only when the fault<br/>is not named" .-> UN["Granite (local Ollama)<br/>understand.py"] --> DX
@@ -85,7 +85,7 @@ flowchart LR
 | `server/maint/sync.py` | idempotent push of the audit chain (tampering refused), pull of the owner's WhatsApp decisions, first-decision-wins conflicts asked again |
 | `server/maint/evaluate.py` | 200 randomised fault-injection runs of the workflow |
 | `server/flourmill.py`, `server/mill_api.py` | the end-to-end story on recorded readings; `/api/mill/*` |
-| `server/ingest.py`, `hardware/`, `tools/sim_device.py` | device readings labelled live / upload / simulated, idempotent per device sequence number |
+| `server/ingest.py`, `hardware/`, `tools/sim_device.py` | device readings labelled live / upload / simulated, idempotent per device sequence number, HMAC-signed (`server/devicekeys.py`) |
 
 Guardrails added in this pass (tested): `book_job` and `order_part` refuse without an approved
 approval of the right kind for the same case, checked when created and again when sent; questions
@@ -209,7 +209,7 @@ flowchart LR
   Sources --> EV["planner/events.py<br/>typed events, stored once<br/>(idempotency key, maint store)"]
   EV --> CODE["code first:<br/>numbered reply -> decision,<br/>measurement re-score,<br/>re-plan technician, warranty"]
   CODE --> PL{"Ollama answering,<br/>under budget?"}
-  PL -->|yes| LLM["planner/agent.py + llm.py<br/>context: case, memory, preferences,<br/>order book, open cases<br/>Haiku / Sonnet / Fable by event<br/>turns, tokens, ₹ per case bounded"]
+  PL -->|yes| LLM["planner/agent.py + llm.py<br/>context: case, memory, preferences,<br/>order book, open cases<br/>Granite model by event<br/>turns, tokens, ₹ per case bounded"]
   PL -->|no| RULES["fixed plan<br/>maint/agent PLAN_FIX<br/>(handoff)"]
   LLM -->|"tool calls"| TB["planner/tools.py<br/>schema, factory scope,<br/>grounding of outgoing text"]
   TB --> GATE["MaintenanceAgent.act<br/>approval gate (created + sent),<br/>autonomy policy, idempotency,<br/>offline queue"]
@@ -224,7 +224,7 @@ flowchart LR
 
 | module | does |
 |---|---|
-| `server/planner/events.py` | 11 typed events; stored in the maintenance store (`events`) under an idempotency key, so a retried webhook or a restart is handled once; `drain()` resumes events left running by a crash |
+| `server/planner/events.py` | 13 typed events; stored in the maintenance store (`events`) under an idempotency key, so a retried webhook or a restart is handled once; `drain()` resumes events left running by a crash |
 | `server/planner/agent.py` | per event: code-side effects first (an owner's numbered reply on a reply channel becomes a decision on the approval that option names; a recording or hand check re-scores the case; preferences are noted; a no-show or decline re-plans), then Granite with the full context (knowledge chunks, partner offers), then the grounding check and the Guardian; every turn is a row in `decisions` |
 | `server/planner/llm.py` | model routing from `.env` (`DHADKAN_MODEL_ROUTINE/PLAN/DIAGNOSE`), the client from `server/provider.py` (Granite on Ollama), ₹ cost from usage (₹0 for a local model unless priced), the bounded loop |
 | `server/planner/tools.py` | the decision tools (find_mechanics, propose_slots, check_parts, compare_options, triage, request_measurement, recall / remember, ask_owner, tell_owner, book_job, order_part); data sources labelled on every result |
@@ -236,6 +236,29 @@ re-check, the idempotent action queue, the audit chain, the warranty claim, and 
 case over when the planner cannot (no key, offline, over the ₹ cap, a model refusal, an LLM error). A case
 handed to the fixed plan stays there. Without a key nothing changes from before this pass: cases get the
 fixed plan and the owner's chat gets the rules reply, and each event is still logged as a decision.
+
+### One brain (Phase 1, December 2026)
+
+Every alarm, owner reply, voice note and mechanic reply is a planner event, with one trace
+(`/api/agent/trace`, the command centre's Trace panel) that names the engine of every step:
+
+| path | how it reaches the planner | engine in the trace |
+|---|---|---|
+| Demo-mode alarm, replay digest | `owner_agent.on_alarm(..., alert=True)`: one `alarm` event; the planner's `alert_owner` executor (`Brain._alert_owner`, the fixed-plan alert writer `Live.run_agent("rules")`) tells the owner at once, outside the planner lock, then the planner's own turn on the same event | `code`, then `Granite · <model>` or `rules (fixed plan)` |
+| stage WhatsApp messages (`factory/flow.py`) | sent by the stage flow, then recorded with `Planner.note` as a handled `alarm` / `health_change` decision | `template`, or `claude (cloud, opt-in)` / `lyzr (cloud, opt-in)` when that writer is configured |
+| owner / mechanic replies and voice notes the stage flow answers | recorded with `Planner.note` (handled, so the planner never applies them twice) | `code` |
+| the screen's approval button (`/api/reply`) | `Live.reply` records an `owner_reply` decision (`record_approval`) | `code` |
+| WhatsApp webhooks | `owner_reply` / `owner_voice_note` / `mechanic_reply` events, as before | `code`, then Granite or rules |
+
+`Planner.note` stores the event under its idempotency key and marks it handled, so a retried webhook is one
+decision. `/api/agent/run` (the legacy rules / LLM run button) is left as it was.
+
+### Signed device readings
+
+`/api/ingest/register` and `/api/ingest/reading` refuse a post without a valid HMAC-SHA256 signature (401,
+nothing stored): `server/devicekeys.py`, keys in `DHADKAN_DEVICE_KEYS` (`make device-key NAME=...`). The
+browser recorder gets a 12 h session key bound to one machine from `/api/ingest/live/start`; with owner
+tokens configured only the owner can start the recorder. Tests: `tests/test_ingest_auth.py`.
 
 Guardrails added (tests in `tests/test_guardrails.py`, `tests/test_planner_core.py`, `tests/test_planner_replan.py`):
 the planner has no tool that controls a machine and its code never touches machine state; only the owner's own

@@ -2,6 +2,9 @@
 // rupees. Used by the command centre (AI Agents page) and the twin's agent dock. Data: server/brain.planner_trace.
 import { inr } from "../theme";
 import { ts, type PlannerCase, type PlannerTrace } from "./data";
+import { engineWord } from "./engine";
+
+export { engineWord };
 
 export const rupees = (v: number) => (v > 0 && v < 1 ? `₹${v.toFixed(2)}` : inr(v));
 
@@ -21,11 +24,6 @@ const EVENT_WORD: Record<string, string> = {
   daily_tick: "new day",
 };
 
-export function engineWord(engine: string, model: string | null) {
-  if (engine.startsWith("granite")) return model ? `Granite · ${model}` : "Granite";
-  return "rules (fixed plan)";
-}
-
 function GuardianLine({ checks }: { checks: { target: string; ok: boolean; reasons: string[] }[] }) {
   const refused = checks.filter((c) => !c.ok);
   if (refused.length === 0) return <div className="tiny mono">Guardian: {checks.length} checks passed</div>;
@@ -43,7 +41,7 @@ export function TraceCase({ c, compact = false }: { c: PlannerCase; compact?: bo
     <div className="cc-trace">
       <div className="row between">
         <b className="small">
-          {c.case}{" "}
+          {c.case === "-" ? "no case open yet" : c.case}{" "}
           {c.machine && c.machine !== c.case ? <span className="mono tiny muted">{c.machine}</span> : null}
         </b>
         <span className="tiny muted mono">
@@ -126,9 +124,22 @@ export function TraceCase({ c, compact = false }: { c: PlannerCase; compact?: bo
   );
 }
 
+const LOOSE = new Set([
+  "alarm",
+  "owner_reply",
+  "owner_voice_note",
+  "owner_photo",
+  "mechanic_reply",
+  "mechanic_no_show",
+]);
+
 export function TraceList({ t }: { t: PlannerTrace | undefined }) {
   if (!t) return <p className="small muted">No planner yet.</p>;
   const cases = t.cases.filter((c) => c.case !== "-");
+  // Steps on no case yet: the alarms, replies and voice notes the planner handled before a case opened
+  // (routine health_change bookkeeping is left out here; /api/agent/trace has everything).
+  const loose = t.cases.find((c) => c.case === "-");
+  const looseSteps = (loose?.steps ?? []).filter((s) => LOOSE.has(s.event)).slice(-8);
   return (
     <>
       <p className="tiny muted">
@@ -141,7 +152,10 @@ export function TraceList({ t }: { t: PlannerTrace | undefined }) {
       {cases.map((c) => (
         <TraceCase key={c.case} c={c} />
       ))}
-      {cases.length === 0 && <p className="small muted">No case has reached the planner yet.</p>}
+      {loose && looseSteps.length > 0 && <TraceCase c={{ ...loose, steps: looseSteps }} />}
+      {cases.length === 0 && looseSteps.length === 0 && (
+        <p className="small muted">No case has reached the planner yet.</p>
+      )}
     </>
   );
 }

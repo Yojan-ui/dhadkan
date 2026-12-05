@@ -5,6 +5,9 @@ an uploaded recording, or the simulated device (tools/sim_device.py).
     POST /api/ingest/reading    {device, seq, machine, kind, sr, samples_b64, source, ts?}
     GET  /api/ingest/{machine}  latest readings with their source label
 
+Both POSTs are signed (server/devicekeys.py): a device key from .env, or for the browser recorder a session key
+that /api/ingest/live/start returns. Unsigned or badly signed posts get 401 and nothing is stored.
+
 The live recorder (web ?view=record, server/live_feed.py) uses the same reading endpoint. For a machine of
 the cluster that the recorder feeds, the reading goes into the brain's pipeline (baseline -> detectors ->
 health -> planner events) instead of the separate ingest store:
@@ -26,19 +29,23 @@ normal; its spectrum above the sensor's Nyquist frequency is empty and is the sa
 it does not move the per-machine comparison. This path is tested with the simulated device only.
 """
 
+import asyncio
 import base64
 from pathlib import Path
 from typing import Any
 
 import librosa
 import numpy as np
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from edge import summary
 from edge.baseline import SOURCES, BaselineStore
 from edge.config import ROOT, SR
 from edge.detectors import WIDTH
+
+from . import auth
+from .devicekeys import KEYS
 
 MAX_SECONDS = 30.0
 
@@ -102,6 +109,13 @@ def decode(b64: str, sr: int) -> np.ndarray:
     return x if sr == SR else librosa.resample(x, orig_sr=sr, target_sr=SR)
 
 
+def _parse(model: type[BaseModel], raw: bytes) -> Any:
+    try:
+        return model.model_validate_json(raw)
+    except ValidationError as e:
+        raise HTTPException(422, e.errors(include_url=False, include_context=False)) from e
+
+
 def router(db_path: Path | None = None, brain: Any = None) -> APIRouter:
     r = APIRouter(prefix="/api/ingest")
     store = BaselineStore(db_path or ROOT / "data" / "ingest.db")
@@ -123,25 +137,26 @@ def router(db_path: Path | None = None, brain: Any = None) -> APIRouter:
                               "live": f.status(mid) if f.is_live(mid) else None} for mid, m in c.machines.items()],
                 "quick": {"clips": QUICK_CLIPS, "seconds": QUICK_LEARN_S, "clip_s": CLIP_S, "label": QUICK_LABEL}}  # fmt: skip
 
-    @r.post("/live/machine")
+    @r.post("/live/machine", dependencies=[Depends(auth.owner_or_demo)])
     def live_machine(body: LiveMachineIn) -> dict[str, Any]:
         try:
             return need_feed().add_machine(body.factory, body.name, body.mtype, body.hp)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
 
-    @r.post("/live/start")
+    @r.post("/live/start", dependencies=[Depends(auth.owner_or_demo)])
     def live_start(body: LiveStartIn) -> dict[str, Any]:
         try:
-            return need_feed().start(body.machine, body.device, body.quick)
+            st = need_feed().start(body.machine, body.device, body.quick)
         except KeyError as e:
             raise HTTPException(404, "unknown machine") from e
+        return {**st, **KEYS.issue(body.device, body.machine)}  # the page signs its readings with this
 
-    @r.post("/live/stop")
+    @r.post("/live/stop", dependencies=[Depends(auth.owner_or_demo)])
     def live_stop(body: LiveStopIn) -> dict[str, Any]:
         return need_feed().stop(body.machine)
 
-    @r.post("/live/mark")
+    @r.post("/live/mark", dependencies=[Depends(auth.owner_or_demo)])
     def live_mark(body: LiveMarkIn) -> dict[str, Any]:
         try:
             return need_feed().mark(body.machine, body.label)
@@ -156,12 +171,22 @@ def router(db_path: Path | None = None, brain: Any = None) -> APIRouter:
         return f.status(machine)
 
     @r.post("/register")
-    def register(body: RegisterIn) -> dict[str, Any]:
+    async def register(request: Request) -> dict[str, Any]:
+        raw = await request.body()
+        body = _parse(RegisterIn, raw)
+        KEYS.verify(request.headers, raw, body.machine)
         store.register(body.machine, body.mtype, learning_days=body.learning_days, now=body.ts)
         return store.machine(body.machine)
 
     @r.post("/reading")
-    def reading(body: ReadingIn) -> dict[str, Any]:
+    async def reading(request: Request) -> dict[str, Any]:
+        raw = await request.body()
+        body = _parse(ReadingIn, raw)
+        if KEYS.verify(request.headers, raw, body.machine) != body.device:
+            raise HTTPException(401, "the signing device is not the reading's device")
+        return await asyncio.to_thread(_reading, body)
+
+    def _reading(body: ReadingIn) -> dict[str, Any]:
         if body.source not in SOURCES:
             raise HTTPException(422, f"source must be one of {SOURCES}")
         if (

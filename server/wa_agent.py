@@ -34,7 +34,7 @@ Any action that costs money or stops a machine needs the owner's '1' first.
 If unsure, say so."""
 
 TOOLS = [
-    {"name": "get_machine_health", "description": "Current score, trend and days-to-failure for a machine",
+    {"name": "get_machine_health", "description": "Current score, trend and time to the maintenance threshold (a range, never a failure date) for a machine",
      "input_schema": {"type": "object", "properties": {"machine_id": {"type": "string"}}, "required": ["machine_id"]}},
     {"name": "diagnose_fault", "description": "Match features to faults.yaml; returns fault, cause, fix, part, price range, warranty",
      "input_schema": {"type": "object", "properties": {"machine_id": {"type": "string"}}, "required": ["machine_id"]}},
@@ -222,8 +222,14 @@ def compose(flow: Any, machine: str, stage: str, roles: set[str], client: Any = 
                 f"Claude unavailable ({type(e).__name__}); template used",
                 kind="tool",
             )
+    written = set(sent)
     for role in sorted(roles - set(sent)):
         text = flow.template(machine, role, stage)
         flow.send(machine, role, text, stage=stage, by="template")
         sent[role] = text
+    # which engine wrote them, for the planner's trace (cloud engines only when configured: DHADKAN_WA_ENGINE)
+    by = engine() if written and client is None else "template"
+    flow.last_engine = (
+        "template" if not written else f"{by} (cloud, opt-in)" if by in ("claude", "lyzr") else by
+    )
     return sent

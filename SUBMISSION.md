@@ -19,7 +19,7 @@ language, gets the right repair booked only after the owner says yes, and checks
 
 ```bash
 npm run setup     # first time only: Python venv + web app
-cp .env.example .env   # then fill in TWILIO_SID, TWILIO_TOKEN, TWILIO_WA_FROM, OWNER_PHONE, ANTHROPIC_API_KEY
+cp .env.example .env   # optional: WhatsApp (built-in link: WA_WEB_TOKEN, OWNER_PHONE), DHADKAN_DEVICE_KEYS
 npm run demo      # backend + web app; the NASA IMS bearing failure replays as Loom 1
 ```
 
@@ -29,12 +29,15 @@ Set `DHADKAN_DRY_RUN=1` in `.env` to rehearse without sending real WhatsApp mess
 
 - Real run-to-failure data: the NASA IMS bearing failure replays as a loom motor, the fault grows live.
 - Digital twin and command centre dashboards (main factory screen, plus `?view=cc`, `?view=owner`, `?view=mechanic`).
-- Diagnosis from sound: fault name, severity, days to failure, part number and cost in rupees.
-- Owner's agent (observe, diagnose, plan, ask owner, act, verify) with Claude tool use, rules offline.
-- Real WhatsApp alerts through Twilio, in Hindi and other Indian languages; owner replies 1 / 2 / 3.
+- Diagnosis from sound: fault name, severity band, time to the maintenance threshold (with its range), part number
+  and cost in rupees from `server/faults.yaml`.
+- One planner (`server/planner`) for every alarm, owner reply, voice note and mechanic reply: local IBM Granite
+  through Ollama, the fixed rules plan when Ollama is not answering; one trace names the engine of every step.
+- WhatsApp alerts in 12 owner languages (7 of them drafts awaiting native review); owner replies 1 / 2 / 3.
+  The demo sends through the built-in WhatsApp Web link (`tools/wa-web`); Meta Cloud API and Twilio are coded.
 - Anything that costs money waits for the owner's "1 = Haan". No tool can stop a machine.
 - Command centre maintenance agent on WhatsApp: booking question with a ref, rate-capped, only `.env` numbers.
-- 315 automated tests (`npm test`).
+- 886 automated tests: 876 Python + 10 web (`make test`, 5 Dec 2026).
 
 ## Demo steps (about 3 minutes)
 

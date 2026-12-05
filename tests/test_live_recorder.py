@@ -15,6 +15,7 @@ from edge.baseline import BaselineStore
 from edge.config import MODELS, SR
 from server import app as app_mod
 from server.live_feed import QUICK_CLIPS, QUICK_LABEL
+from tests.conftest import SignedClient
 
 pytestmark = pytest.mark.skipif(
     not (MODELS / "fan" / "model.tflite").exists(), reason="needs trained models (python -m edge.train)"
@@ -50,7 +51,7 @@ def reading(
 @pytest.fixture()
 def world(tmp_path):
     app = app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
-    return app, TestClient(app)
+    return app, SignedClient(app)
 
 
 def learn(c: TestClient, rng: np.random.Generator, t0: float, n: int = QUICK_CLIPS) -> float:
@@ -99,6 +100,9 @@ def test_a_resent_clip_is_counted_once(world):
     again = reading(c, 7, b64, ts).json()  # the phone did not get the reply and sent it again
     assert not first["duplicate"] and again["duplicate"] and again["id"] == first["id"]
     assert c.get(f"/api/ingest/live/{MID}").json()["readings"] == 1
+    from server.devicekeys import KEYS
+
+    KEYS.issue("phone-2", MID)  # a second phone gets its own session key (signed readings)
     other = reading(c, 7, b64, ts, device="phone-2").json()  # the same seq from another device is new
     assert not other["duplicate"]
 
@@ -161,7 +165,7 @@ def test_simulator_steps_do_not_feed_a_live_machine(world):
 
 def test_a_new_machine_registered_from_the_recorder_survives_a_restart(tmp_path):
     app = app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
-    c = TestClient(app)
+    c = SignedClient(app)
     spec = c.post(
         "/api/ingest/live/machine", json={"factory": "A", "name": "Table fan", "mtype": "fan", "hp": 0.1}
     ).json()
