@@ -89,6 +89,9 @@ class OwnerAlerts:
         # judge only hears about the demo machine (never about other machines' false alarms).
         self.contact_override: dict[str, str] = {}
         self.lang_override: dict[str, str] = {}
+        self._was_linked = (
+            False  # the built-in WhatsApp link's last state (tick flushes the queue when it comes up)
+        )
         self.expert: dict[str, dict[str, Any]] = (
             {}
         )  # machine -> Granite's second look (or the rules fallback)
@@ -758,7 +761,14 @@ class OwnerAlerts:
 
         self.notifier.escalate(contact, text)
         self.release_due()
-        self.notifier.retry()
+        link = self.link()
+        if (
+            link and link["linked"] and not self._was_linked
+        ):  # the WhatsApp link just came up: send the queue now
+            self.notifier.outbox.flush(force=True)
+        else:
+            self.notifier.retry()
+        self._was_linked = bool(link and link["linked"])
         brain = getattr(self.live, "brain", None)
         loop = brain.modules.modules.get("repair") if brain is not None else None
         if loop is not None:  # remind a mechanic who has not answered; re-plan when the window is over
