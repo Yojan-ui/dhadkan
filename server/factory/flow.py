@@ -90,9 +90,15 @@ class Flow:
         self.live.c.db.executescript(SCHEMA)
 
     # ---------------------------------------------------------------- facts (tool handlers use these)
-    def contact(self, role: str) -> dict[str, Any]:
+    def contact(self, role: str, mid: str | None = None) -> dict[str, Any]:
         c = dict(self.cfg["contacts"][role])
         c["phone"] = expand(str(c.get("phone", "")))
+        # Demo mode: the number typed on the screen gets the owner's messages for the demo machine, not .env's owner
+        override = (
+            getattr(self.live.alerts, "contact_override", {}).get(mid) if mid and role == "owner" else None
+        )
+        if override:
+            c["phone"] = expand(str(override))
         return c
 
     def display(self, mid: str) -> dict[str, str]:
@@ -216,7 +222,7 @@ class Flow:
 
     def send(self, mid: str, role: str, text: str, stage: str | None = None, by: str = "flow",
              expects: str | None = None, context: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
-        c = self.contact(role)
+        c = self.contact(role, mid)
         phone = c["phone"]
         if not phone:
             self.log(mid, "out", role, None, text, "no_contact", kind=by, stage=stage)

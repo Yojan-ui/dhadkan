@@ -234,3 +234,19 @@ def test_phone_screen_gets_the_label_whatsapp_alerted_at(world):
     )
     got = client.get("/api/diagnosis/A-G1?lang=hi_latn").json()["alerted"]
     assert got == {"level": top, "label": kb.load()["severity"]["labels"][top]["hi_latn"]}
+
+
+@needs_ims
+def test_demo_mode_number_gets_the_owners_messages(tmp_path):
+    """The number typed in Demo mode gets the owner's stage messages for the demo machine (it used to go to
+    .env's owner, so the judge's phone stayed silent); the other roles keep their own numbers."""
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setenv("OWNER_PHONE", "whatsapp:" + OWNER.replace(" ", ""))
+        _, _, live, _ = ims_world(tmp_path, mp, to="+91 90000 77777")
+        owner = out_msgs(live, "owner")
+        assert owner and all(m["phone"].endswith("77777") for m in owner)  # the timeline masks the middle
+        assert live.flow.contact("owner")["phone"] == "whatsapp:+919876500007"  # no machine: .env's owner
+        assert all(not m["phone"].endswith("77777") for m in out_msgs(live) if m["role"] != "owner")
+    finally:
+        mp.undo()

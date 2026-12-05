@@ -165,3 +165,38 @@ def test_demo_mode_refuses_a_number_when_the_link_is_down(tmp_path, monkeypatch)
     assert c.get("/api/state").json()["whatsapp"]["link"]["running"] is False
     r = c.post("/api/demo", json={"on": True, "to": TO})
     assert r.status_code == 409 and "make wa-web" in r.json()["detail"]
+
+
+def test_queue_goes_out_as_soon_as_the_link_comes_up(tmp_path):
+    """An alert queued while tools/wa-web was down is sent on the first tick after it links, not after backoff."""
+    from fastapi.testclient import TestClient  # noqa: F401  (app import side effects match the other tests)
+
+    from server import app as app_mod
+
+    app = app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
+    alerts = app.state.live.alerts
+    state = {"up": False}
+    sent: list[str] = []
+
+    class Link:
+        name = "whatsapp_web"
+
+        def link(self):
+            return {"running": state["up"], "linked": state["up"], "hint": None}
+
+        def send(self, to, text, media, **kw):
+            if not state["up"]:
+                raise ConnectionError("down")
+            sent.append(to)
+            return {"provider": self.name, "ids": ["X"]}
+
+    alerts.notifier.wa = Link()
+    alerts.notifier.outbox.put("alert", {"alert_id": 0, "to": TO, "lang": "en", "body": "b", "media": [],
+                                         "template": None, "buttons": None})  # fmt: skip
+    alerts.notifier.outbox.flush(force=True)  # fails: link down, backs off
+    assert not sent
+    alerts.tick()
+    assert not sent  # still down
+    state["up"] = True
+    alerts.tick()
+    assert sent == [TO]
