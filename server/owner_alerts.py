@@ -112,6 +112,11 @@ class OwnerAlerts:
     def provider(self) -> str:
         return str(self.notifier.wa.name)
 
+    def link(self) -> dict[str, Any] | None:
+        """The built-in WhatsApp link's health (WHATSAPP_PROVIDER=web only), else None."""
+        check = getattr(self.notifier.wa, "link", None)
+        return check() if callable(check) else None
+
     def owner_lang(self, mid: str) -> str:
         """WhatsApp language: Demo mode's choice, else DHADKAN_LANG_<factory> (e.g. hi_latn), else the factory's."""
         f = self.live.c.machines[mid]["factory"]
