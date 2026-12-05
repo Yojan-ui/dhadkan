@@ -1,0 +1,77 @@
+{
+ "_note": "SIMULATED layout, for the demo. How the machines in each simulated factory depend on each other and on the utilities (power, compressed air, water) and on each other (material flow, standby pumps). Nothing here is measured; a real factory draws its own. Used only for the 3D connections view and the cascade estimate (server/plant.py); every rupee comes from costs.json.",
+ "_kinds": {
+  "power": "electricity from the transformer through the distribution panel (DB)",
+  "air": "compressed air or forced air the downstream machine needs to run",
+  "water": "process or cooling water",
+  "material": "product moves from the upstream machine to the downstream one",
+  "standby": "the downstream machine takes over when the upstream one stops (so its failure stops nothing)"
+ },
+ "_stops": "stops: true = if the upstream machine stops, the downstream one has to stop too (after its buffer runs out)",
+ "utilities": {
+  "transformer": {"label": "Transformer", "label_local": "ट्रांसफॉर्मर"},
+  "db": {"label": "Distribution panel", "label_local": "डीबी पैनल"},
+  "compressor": {"label": "Air compressor", "label_local": "कंप्रेसर"},
+  "tank": {"label": "Water tank", "label_local": "पानी की टंकी"},
+  "intake": {"label": "Grain intake", "label_local": "अनाज इनटेक"},
+  "dispatch": {"label": "Dispatch", "label_local": "डिस्पैच"}
+ },
+ "factories": {
+  "A": {
+   "process": "Weaving: the loom runs on its gearbox drive; the blower clears lint from the loom shed; Pump 1 feeds the humidifier and sizing water, Pump 2 stands by for it.",
+   "utilities": ["transformer", "db", "compressor", "tank", "dispatch"],
+   "edges": [
+    {"from": "transformer", "to": "db", "kind": "power", "stops": true},
+    {"from": "db", "to": "A-P1", "kind": "power", "stops": true},
+    {"from": "db", "to": "A-P2", "kind": "power", "stops": true},
+    {"from": "db", "to": "A-F1", "kind": "power", "stops": true},
+    {"from": "db", "to": "A-G1", "kind": "power", "stops": true},
+    {"from": "db", "to": "compressor", "kind": "power", "stops": true},
+    {"from": "compressor", "to": "A-G1", "kind": "air", "stops": true},
+    {"from": "tank", "to": "A-P1", "kind": "water", "stops": true},
+    {"from": "tank", "to": "A-P2", "kind": "water", "stops": true},
+    {"from": "A-P1", "to": "A-G1", "kind": "water", "stops": true},
+    {"from": "A-P2", "to": "A-P1", "kind": "standby", "stops": false},
+    {"from": "A-F1", "to": "A-G1", "kind": "air", "stops": true},
+    {"from": "A-G1", "to": "dispatch", "kind": "material", "stops": true}
+   ]
+  },
+  "B": {
+   "process": "Pump fabrication: the gearbox drive runs the rolling and press line; finished pumps go to the two test bays (Pump 1 and Pump 2 rigs); the blower is the fume extractor the line cannot run without.",
+   "utilities": ["transformer", "db", "compressor", "tank", "dispatch"],
+   "edges": [
+    {"from": "transformer", "to": "db", "kind": "power", "stops": true},
+    {"from": "db", "to": "B-P1", "kind": "power", "stops": true},
+    {"from": "db", "to": "B-P2", "kind": "power", "stops": true},
+    {"from": "db", "to": "B-F1", "kind": "power", "stops": true},
+    {"from": "db", "to": "B-G1", "kind": "power", "stops": true},
+    {"from": "db", "to": "compressor", "kind": "power", "stops": true},
+    {"from": "compressor", "to": "B-G1", "kind": "air", "stops": true},
+    {"from": "B-F1", "to": "B-G1", "kind": "air", "stops": true},
+    {"from": "tank", "to": "B-P1", "kind": "water", "stops": true},
+    {"from": "tank", "to": "B-P2", "kind": "water", "stops": true},
+    {"from": "B-G1", "to": "B-P1", "kind": "material", "stops": true},
+    {"from": "B-G1", "to": "B-P2", "kind": "material", "stops": true},
+    {"from": "B-P1", "to": "dispatch", "kind": "material", "stops": true},
+    {"from": "B-P2", "to": "dispatch", "kind": "material", "stops": true}
+   ]
+  },
+  "C": {
+   "process": "Flour: grain comes in, Blower 1 lifts it to the mill, the mill grinds it, Blower 2 carries the flour to bagging and dispatch; Pump 1 dampens the grain before milling.",
+   "utilities": ["transformer", "db", "tank", "intake", "dispatch"],
+   "edges": [
+    {"from": "transformer", "to": "db", "kind": "power", "stops": true},
+    {"from": "db", "to": "C-P1", "kind": "power", "stops": true},
+    {"from": "db", "to": "C-F1", "kind": "power", "stops": true},
+    {"from": "db", "to": "C-F2", "kind": "power", "stops": true},
+    {"from": "db", "to": "C-G1", "kind": "power", "stops": true},
+    {"from": "tank", "to": "C-P1", "kind": "water", "stops": true},
+    {"from": "C-P1", "to": "C-G1", "kind": "water", "stops": true},
+    {"from": "intake", "to": "C-F1", "kind": "material", "stops": true},
+    {"from": "C-F1", "to": "C-G1", "kind": "material", "stops": true},
+    {"from": "C-G1", "to": "C-F2", "kind": "material", "stops": true},
+    {"from": "C-F2", "to": "dispatch", "kind": "material", "stops": true}
+   ]
+  }
+ }
+}

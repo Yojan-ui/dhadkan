@@ -9,22 +9,22 @@
   text-transform: uppercase;
 }
 .twin-nav a {
-  color: #7f8fa9;
+  color: #8a8a8a;
   text-decoration: none;
   padding: 3px 8px;
-  border: 1px solid rgba(63, 169, 245, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 3px;
-  background: rgba(11, 18, 32, 0.6);
+  background: rgba(20, 21, 23, 0.6);
   transition:
     color 0.15s,
     border-color 0.15s;
 }
 .twin-nav a:hover {
-  color: #e6edf7;
-  border-color: rgba(63, 169, 245, 0.7);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.7);
 }
 .twin-nav a.here {
-  color: #3fa9f5;
-  border-color: #3fa9f5;
-  box-shadow: 0 0 8px rgba(63, 169, 245, 0.25);
+  color: #c9ccd1;
+  border-color: #c9ccd1;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.25);
 }

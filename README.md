@@ -95,8 +95,9 @@ The planner stays on local Granite.
 npm run demo           # builds the web app, starts the server on port 8600 and opens the browser
 ```
 
-Open **http://127.0.0.1:8600** if the browser does not open by itself. You will see the Digital Twin:
-the factory floor with the agent's story at its foot. Press **Demo mode (NASA IMS)**: Loom 1 replays a real bearing that failed on the NASA IMS test rig, its health
+Open **http://127.0.0.1:8600** if the browser does not open by itself. You will see the factory screen:
+the 3D digital twin of three small factories in the middle, Needs attention on the left. Press **How it
+works** on the 3D view for a guided walk through it. Press **Demo mode (NASA IMS)**: Loom 1 replays a real bearing that failed on the NASA IMS test rig, its health
 score climbs, the diagnosis card opens, and the WhatsApp alerts go out (or show as dry run). Reply **1** to
 book the mechanic. Click Loom 1 to see its **Warranty & insurance** papers and whether this repair is
 claimable; the owner screen (`?view=owner&f=A&lang=hi`) has a **Claim help** button with the steps and a
@@ -106,10 +107,9 @@ Other screens on the same server:
 
 | URL | what it shows |
 |---|---|
-| `http://127.0.0.1:8600/` | the Digital Twin: the factory floor, the HUD, the agent's story |
+| `http://127.0.0.1:8600/` | the factory screen: 3D digital twin, Needs attention, machine panel, Demo mode |
 | `http://127.0.0.1:8600/?view=machine&m=A-G1` | one machine close up (the machine twin) |
 | `http://127.0.0.1:8600/?view=phones` | the owner's and the mechanic's WhatsApp, side by side |
-| `http://127.0.0.1:8600/?view=floor` | the classic factory screen (3D floor, needs attention) |
 | `http://127.0.0.1:8600/?view=cc` | command centre: all machines, agents, jobs, parts |
 | `http://127.0.0.1:8600/?view=owner&f=A&lang=hi` | the owner's phone screen in Hindi |
 | `http://127.0.0.1:8600/?view=mechanic&f=A` | the mechanic's phone screen |
@@ -158,14 +158,24 @@ npm run demo      # backend + web app; the NASA IMS bearing run-to-failure plays
 
 ![Digital Twin at the alarm: Loom 4 lit red, the agent's story at the foot: observe, diagnose, plan and ask owner done, act waiting for the owner](docs/screenshots/digital-twin/6-home-story.png)
 
-- **Isometric factory floor** (React Three Fiber, orthographic camera at 45° / 35°): three bays of
-  machines on pallets, overhead rails, robot arms, cabins, workers, lane markings and flow lines. Each
-  machine has a status beacon (teal OK, amber watch, red-orange alert, which pulses and lights the
-  machine). Scroll to zoom, drag to pan. Click a machine for its side panel: health ring, live
-  spectrogram, before/now sound, 14-day trend, diagnosis and the Haan/Nahi approval.
-- **HUD panels, all from the live readings** (`/api/twin`): status chips, anomaly score per shift,
-  machines by risk, live spectrum and spectrogram, focus-machine trend, ₹ at risk in the next 2 days
-  (7-segment readout), overall health gauge, actions and the agent's checklist.
+- **The factory digital twin** (home page, [web/src/scene/](web/src/scene/)): three sheds with their
+  machines running. Pulleys, fans, belts, the loom's shuttle, heddles and reed move at the type's
+  **assumed** nameplate speed and stop when the backend says a machine stopped; each machine shakes with
+  its live 1 s anomaly score; status rings, sensor LEDs and the alarm outline come from `/api/state`.
+  Around them, the **simulated plant** ([data/sim/plant.json](data/sim/plant.json)): transformer,
+  distribution panel, compressor, water tank, grain intake and dispatch, linked by cables, air and water
+  pipes and product lanes whose dashes move only while what feeds them runs; lamps, workers (one walks to
+  a machine in alarm) and a forklift.
+  - **Connections**: what feeds what, and what one stop takes with it. Select a machine: its links light
+    up, the ones its stop would travel turn orange, the machines it would stop are tagged, and a card
+    gives the ₹ (its breakdown + idle wages downstream, from costs.json only;
+    [server/plant.py](server/plant.py), `GET /api/plant`). A standby pump means nothing else stops.
+    The layout is labelled "simulated layout" wherever it shows.
+  - **Look inside** (or double-click a machine): the machine opened up on the same screen, parts coloured
+    by what the diagnosis names, a pull-apart slider, live sound, what its stop would cost, and the repair
+    loop so far (heard → owner told → owner said 1 → mechanic job → verified by sound).
+  - **How it works**: an 8-step guided walk (factory → sensor → model learns normal → something changes →
+    connections → WhatsApp → repair loop → why it helps); it moves the camera and never sends anything.
 - **The owner's agent** ([server/owner_agent.py](server/owner_agent.py)) runs observe → diagnose → plan →
   ask owner → act → verify with twelve tools: get_machine_health, get_spectrogram, diagnose_fault,
   find_local_mechanic, check_part_stock, estimate_cost_inr, check_warranty_insurance,
@@ -198,7 +208,7 @@ npm run demo      # backend + web app; the NASA IMS bearing run-to-failure plays
     one named mechanic under a ₹ limit in the factory profile (off by default, enforced in the gate).
   - The trace (event → reasoning → tool calls → approval → outcome, tokens, ₹) is on the command
     centre's *AI Agents* page and under each agent reply in the twin's dock.
-- **The agent's story** (bottom dock, always on): the six steps the owner agent works in, observe →
+- **The agent's story** (`GET /api/story`; its bottom dock was on the removed HUD screen): the six steps the owner agent works in, observe →
   diagnose → plan → ask owner → act → verify, for the machine that matters most now, the step the agent is
   on lit, the done steps dated on the factory clock, and one line under each from a tool result: the
   ranking ("339× its own alarm level, rising 5 days"), the diagnosis card ("bearing 6205 … fix now
@@ -207,7 +217,7 @@ npm run demo      # backend + web app; the NASA IMS bearing run-to-failure plays
   repair record. No sentence comes from a model ([server/agent_story.py](server/agent_story.py),
   `GET /api/story`). Click the machine's name to focus it. The same row of links (Digital Twin · machine ·
   WhatsApp · Command centre · Floor) sits on every twin-styled screen.
-- **Agent chat** (tap the dock's header): ask by typing or by voice note, in Hindi, Marathi, Gujarati, Tamil,
+- **Agent chat** (`/api/agent/chat`, `/api/agent/voice`; its dock was on the removed HUD screen): ask by typing or by voice note, in Hindi, Marathi, Gujarati, Tamil,
   Kannada, Telugu, English or Hinglish ("Loom 4 ki awaaz kyun badal gayi?"). It replies in the same
   language and shows its tool steps. Amounts are in ₹ lakh/crore and times in IST.
 - **Machine twin** (`?view=machine&m=A-G1`, or "twin ↗" / "open machine twin" on any machine panel): one
@@ -223,9 +233,7 @@ npm run demo      # backend + web app; the NASA IMS bearing run-to-failure plays
   Nahi card (same path as WhatsApp), the planner's trace for the open case, and the signed repair records.
   Data: `/api/machine/{id}/twin` plus the live state; nothing new is measured. Screenshots:
   [docs/screenshots/machine-twin/](docs/screenshots/machine-twin/).
-- Other screens: `?view=phones` (both WhatsApp phones, framed like the twin), `?view=floor` (the classic
-  factory screen: 3D floor, needs attention, Demo mode drawer; still the home page on a phone), `?view=cc`
-  (command centre), `?view=cluster` (earlier 3D estate), `?view=owner`, `?view=mechanic`, `?view=mill`. More screenshots: [docs/screenshots/digital-twin/](docs/screenshots/digital-twin/).
+- Other screens: `?view=phones` (both WhatsApp phones), `?view=cc` (command centre), `?view=owner`, `?view=mechanic`, `?view=mill`. More screenshots: [docs/screenshots/digital-twin/](docs/screenshots/digital-twin/).
 
 The owner receives:
 

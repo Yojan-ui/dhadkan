@@ -49,6 +49,9 @@ export interface Part {
   s: [number, number, number];
   r?: [number, number, number];
   c: Paint;
+  /** a part that moves back and forth while the machine runs (a loom's shuttle, heddles, reed): axis, amplitude
+   * in m and phase; its rate follows the machine's (ASSUMED) speed, like the pulleys */
+  o?: { axis: "x" | "y" | "z"; amp: number; ph?: number; hz?: number };
 }
 /** A pulley, disc or wheel that turns. `ratio` = its speed relative to the motor's. */
 export interface Spinner {
@@ -139,13 +142,29 @@ export const SHAPES: Record<Shape, { parts: Part[]; spin: Spinner[]; belts: Belt
       { g: "box", p: [0, 0.96, -0.36], s: [1.42, 0.08, 0.1], c: "accent" }, // top beam
       { g: "cyl", p: [0, 0.32, -0.3], s: [0.3, 1.24, 0.3], r: [0, 0, H], c: "body" }, // warp beam
       { g: "box", p: [0, 0.6, -0.1], s: [1.16, 0.015, 0.5], r: [0.45, 0, 0], c: "cream" }, // warp sheet
-      { g: "box", p: [0, 0.74, 0.12], s: [1.24, 0.14, 0.05], c: "iron" }, // reed
+      { g: "box", p: [0, 0.74, 0.12], s: [1.24, 0.14, 0.05], c: "iron", o: { axis: "z", amp: 0.045 } }, // reed (beats up)
       { g: "box", p: [0, 0.8, 0.34], s: [1.3, 0.06, 0.1], c: "body" }, // breast beam
       { g: "cyl", p: [0, 0.42, 0.32], s: [0.2, 1.22, 0.2], r: [0, 0, H], c: "body" }, // cloth roller
       { g: "cyl", p: [0, 0.42, 0.32], s: [0.25, 1.0, 0.25], r: [0, 0, H], c: "cream" }, // cloth
       { g: "cyl", p: [0, 0.36, 0.06], s: [0.06, 1.38, 0.06], r: [0, 0, H], c: "steel" }, // crank shaft
       { g: "cyl", p: [-1.0, 0.2, 0.36], s: [0.28, 0.38, 0.28], r: [0, 0, H], c: "body" }, // drive motor
       { g: "box", p: [-1.0, 0.06, 0.36], s: [0.34, 0.1, 0.3], c: "iron" },
+      // moving parts, appended so machine/anatomy.ts indices stay put: shuttle across the shed, two heddle frames
+      {
+        g: "box",
+        p: [0, 0.69, 0.06],
+        s: [0.17, 0.045, 0.06],
+        c: "dark",
+        o: { axis: "x", amp: 0.52, hz: 0.5 },
+      },
+      { g: "box", p: [0, 0.84, -0.06], s: [1.12, 0.22, 0.02], c: "steel", o: { axis: "y", amp: 0.05 } },
+      {
+        g: "box",
+        p: [0, 0.84, -0.12],
+        s: [1.12, 0.22, 0.02],
+        c: "steel",
+        o: { axis: "y", amp: 0.05, ph: Math.PI },
+      },
     ],
     spin: [
       { p: [-0.79, 0.2, 0.36], axis: "x", radius: 0.07, width: 0.06, ratio: 1 },
@@ -163,7 +182,7 @@ export const SHAPES: Record<Shape, { parts: Part[]; spin: Spinner[]; belts: Belt
       { g: "cone", p: [0, 1.06, 0], s: [0.6, 0.42, 0.6], c: "body" }, // hopper
       { g: "cyl", p: [0, 1.28, 0], s: [0.62, 0.03, 0.62], c: "iron" },
       { g: "box", p: [0, 0.5, 0.42], s: [0.16, 0.1, 0.18], r: [-0.3, 0, 0], c: "iron" }, // spout
-      { g: "box", p: [0, 0.2, 0.56], s: [0.28, 0.34, 0.18], c: "cream" }, // flour bag
+      { g: "box", p: [0, 0.2, 0.56], s: [0.28, 0.34, 0.18], c: "cream", o: { axis: "y", amp: 0.012, hz: 3 } }, // flour bag (filling)
       { g: "cyl", p: [0.82, 0.2, -0.05], s: [0.3, 0.42, 0.3], r: [0, 0, H], c: "body" }, // motor
       { g: "box", p: [0.82, 0.06, -0.05], s: [0.4, 0.1, 0.34], c: "iron" },
     ],

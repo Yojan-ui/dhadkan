@@ -1,7 +1,7 @@
 // Live data from dhadkan/live.py. One WebSocket: "state" snapshots when something
 // changes, "frame" at 2 Hz (the 0.5 s slice under the play cursor of each machine's
 // latest 10 s reading). Nothing here invents a value; missing data stays null.
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ASK_CODE, LANGS, type Lang } from "./langs";
 
 export type Shape = "pump" | "motor" | "loom" | "mill";
@@ -538,4 +538,46 @@ export async function post<T = unknown>(path: string, body: unknown = {}): Promi
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.detail ?? r.statusText), { status: r.status });
   return j as T;
+}
+
+// ---------------------------------------------------------------- plant (SIMULATED layout, server/plant.py)
+export type LinkKind = "power" | "air" | "water" | "material" | "standby";
+export interface PlantEdge {
+  from: string;
+  to: string;
+  kind: LinkKind;
+  stops: boolean;
+}
+export interface Cascade {
+  machine: string;
+  stops: string[];
+  via: PlantEdge[];
+  covered_by: string[];
+  stands_in_for: string[];
+  downtime_h: number;
+  own_inr: number;
+  extra_inr: number;
+  total_inr: number;
+  label: string;
+}
+export interface Plant {
+  note: string;
+  kinds: Record<LinkKind, string>;
+  utilities: Record<string, { label: string; label_local: string }>;
+  factories: Record<string, { process: string; utilities: string[]; edges: PlantEdge[] }>;
+  cascade: Record<string, Cascade | null>;
+}
+let plantP: Promise<Plant | null> | null = null;
+/** The simulated plant layout, fetched once (it does not change while the app runs). */
+export function usePlant(): Plant | null {
+  const [p, setP] = useState<Plant | null>(null);
+  useEffect(() => {
+    plantP ??= get<Plant>("/api/plant").catch(() => null);
+    let on = true;
+    plantP.then((x) => on && setP(x));
+    return () => {
+      on = false;
+    };
+  }, []);
+  return p;
 }

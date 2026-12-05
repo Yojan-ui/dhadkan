@@ -1,8 +1,9 @@
-// Estate surroundings, for depth only (no data): a back row of warehouses with a few lit windows,
-// a compound wall in front of the road, and street lamps.
+// Estate surroundings, for depth only (no data): a back row of warehouses with a few lit windows, a paved
+// utility yard behind each shed, a compound wall at the back and in front of the road, a few trees, and
+// street lamps.
 import { useMemo } from "react";
 import * as THREE from "three";
-import { ROAD, SHED, estateExtent } from "./layout";
+import { ROAD, SHED, estateExtent, shedCenter } from "./layout";
 
 interface B {
   p: [number, number, number];
@@ -15,11 +16,11 @@ export function Decor({ n }: { n: number }) {
   const { solid, glow } = useMemo(() => {
     const solid: B[] = [];
     const glow: B[] = [];
-    const backZ = -SHED.d / 2 - 8;
+    const backZ = -SHED.d / 2 - 11; // behind the utility yards, fading into the fog
     const widths = [7.5, 5.5, 8.5, 6, 7, 6.5];
     let x = ext.minX - 6;
     widths.forEach((w, i) => {
-      const h = 1.8 + ((i * 37) % 5) * 0.22;
+      const h = 1.4 + ((i * 37) % 5) * 0.18;
       solid.push({
         p: [x + w / 2, h / 2, backZ - (i % 2) * 1.4],
         s: [w, h, 3.6],
@@ -35,6 +36,27 @@ export function Decor({ n }: { n: number }) {
           });
       x += w + 1.2;
     });
+    // a paved yard behind each shed (the utilities stand on it) with a kerb, and a compound wall behind
+    for (let fi = 0; fi < n; fi++) {
+      const c = shedCenter(fi, n);
+      solid.push({ p: [c.x, 0.015, -SHED.d / 2 - 1.35], s: [SHED.w + 0.4, 0.03, 2.5], c: "#26282B" });
+      solid.push({ p: [c.x, 0.05, -SHED.d / 2 - 2.62], s: [SHED.w + 0.4, 0.1, 0.06], c: "#3A3D41" });
+    }
+    const backWall = -SHED.d / 2 - 3.4;
+    for (let wx = ext.minX - 2; wx < ext.maxX + 2; wx += 3.2)
+      solid.push({ p: [wx + 1.5, 0.42, backWall], s: [3.0, 0.84, 0.16], c: "#2A2D31" });
+    // trees between the sheds and along the back wall: a dark trunk and two stacked crowns
+    const trees: [number, number, number][] = [];
+    for (let fi = 0; fi < n - 1; fi++) {
+      const x = (shedCenter(fi, n).x + shedCenter(fi + 1, n).x) / 2;
+      trees.push([x, -SHED.d / 2 - 2.6, 1], [x, -0.6, 0.8]);
+    }
+    trees.push([ext.minX - 0.4, -SHED.d / 2 - 2.4, 1.1], [ext.maxX + 0.6, -SHED.d / 2 - 2.8, 0.9]);
+    for (const [x, z, k] of trees) {
+      solid.push({ p: [x, 0.35 * k, z], s: [0.12, 0.7 * k, 0.12], c: "#3A3027" });
+      solid.push({ p: [x, 0.95 * k, z], s: [0.75 * k, 0.6 * k, 0.75 * k], c: "#2C3A2B" });
+      solid.push({ p: [x, 1.35 * k, z], s: [0.5 * k, 0.4 * k, 0.5 * k], c: "#334431" });
+    }
     const wallZ = ROAD.z + ROAD.w / 2 + 1.3;
     for (let wx = ext.minX - 4; wx < ext.maxX + 4; wx += 4.2)
       solid.push({ p: [wx + 1.9, 0.32, wallZ], s: [3.8, 0.64, 0.22], c: "#2B2E32" });
@@ -44,7 +66,7 @@ export function Decor({ n }: { n: number }) {
       glow.push({ p: [lx, 3.12, ROAD.z - ROAD.w / 2 + 0.25], s: [0.22, 0.05, 0.3], c: "#FFD9A0" });
     }
     return { solid, glow };
-  }, [ext.minX, ext.maxX]);
+  }, [ext.minX, ext.maxX, n]);
 
   const fill = (list: B[]) => (m: THREE.InstancedMesh | null) => {
     if (!m) return;
