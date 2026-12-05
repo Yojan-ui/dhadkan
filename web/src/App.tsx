@@ -196,8 +196,9 @@ function Main() {
 
   const back = useCallback(() => {
     if (drawer) return setDrawer(null);
+    if (view.kind === "machine" && view.close) return setView({ kind: "machine", id: view.id }); // out of the X-ray
     setView({ kind: "cluster" });
-  }, [drawer]);
+  }, [drawer, view]);
 
   useShortcuts({
     back,
@@ -234,6 +235,7 @@ function Main() {
       meta={meta}
       tickHours={state.tick_hours}
       onClose={back}
+      onInside={phone ? undefined : () => setView({ kind: "machine", id: sel.id, close: true })}
       flat={phone}
       hist={hist}
       ex={ex}

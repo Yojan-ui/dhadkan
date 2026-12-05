@@ -27,6 +27,10 @@ import { Rings } from "./Rings";
 import { RouteLabels, RouteMesh, useRoute } from "./Route";
 import { Sensors } from "./Sensors";
 import { Utilities, useUtilities } from "./Utilities";
+import { XRay } from "./XRay";
+import { XRayCallout, XRayHud, useCard } from "./XRayHud";
+import { isAlerting, machineFault } from "./MachineFx";
+import { faultZone } from "./layout";
 
 interface Props {
   state: State;
@@ -77,8 +81,8 @@ function goalFor(view: View, meta: Meta, pos: Record<string, THREE.Vector3>, asp
   const n = meta.factories.length;
   if (view.kind === "machine" && pos[view.id]) {
     const p = pos[view.id];
-    const target = p.clone().add(new THREE.Vector3(view.close ? 0.2 : 1.1, view.close ? 0.55 : 0.85, 0));
-    return { target, pos: target.clone().addScaledVector(DIR, view.close ? 4.6 : 9.5) }; // double click: closer
+    const target = p.clone().add(new THREE.Vector3(view.close ? -1.1 : 1.1, view.close ? 0.45 : 0.85, 0));
+    return { target, pos: target.clone().addScaledVector(DIR, view.close ? 5.8 : 9.5) }; // double click: inside
   }
   if (view.kind === "shed") {
     const i = meta.factories.findIndex((f) => f.id === view.factory);
@@ -128,10 +132,12 @@ function AlertLights({
   machines,
   pos,
   reduced,
+  dim = null,
 }: {
   machines: Machine[];
   pos: Record<string, THREE.Vector3>;
   reduced: boolean;
+  dim?: string | null;
 }) {
   const lights = useRef<(THREE.PointLight | null)[]>([]);
   const alerting = machines
@@ -147,7 +153,8 @@ function AlertLights({
       }
       const p = pos[m.id];
       l.position.set(p.x, p.y + TOP[m.shape] + 0.3, p.z + 0.2);
-      l.intensity = 9 * (reduced ? 1 : 0.8 + 0.2 * Math.sin(clock.elapsedTime * 2.4 + i));
+      l.intensity =
+        (m.id === dim ? 2 : 9) * (reduced ? 1 : 0.8 + 0.2 * Math.sin(clock.elapsedTime * 2.4 + i));
     });
   });
   return (
@@ -213,6 +220,12 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
   const alerting = machines.filter((m) => (m.status === "alarm" || m.status === "early_match") && pos[m.id]);
 
   const pick = (id: string) => onView({ kind: "machine", id });
+  const xm = view.kind === "machine" && view.close ? machines.find((m) => m.id === view.id) : undefined;
+  const xrayId = xm && pos[xm.id] ? xm.id : null;
+  const card = useCard(xrayId ?? "", xrayId ? state.tick : -1);
+  const flagged = xm && (isAlerting(xm) || xm.status === "watch");
+  const xzone = xm && flagged ? faultZone(card?.fault ?? machineFault(xm)) : null;
+  const xfi = xm ? factories.findIndex((f) => f.id === xm.factory) : -1;
   // lower-end laptops: drop the pixel ratio first, then ambient occlusion, if the frame rate falls
   const [dpr, setDpr] = useState(1.75);
   const [lowFx, setLowFx] = useState(false);
@@ -291,6 +304,7 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
             selected={selected}
             reduced={reduced}
             cuts={cuts}
+            xray={xrayId}
             onHover={onHover}
             onPick={pick}
             onInspect={(id) => onView({ kind: "machine", id, close: true })}
@@ -317,7 +331,7 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
             </EffectComposer>
           )}
         </Selection>
-        <Rings machines={machines} pos={pos} reduced={reduced} />
+        <Rings machines={machines} pos={pos} reduced={reduced} hidden={xrayId} />
         <Conveyors factories={factories} machines={machines} plant={plant} cuts={cuts} reduced={reduced} />
         <Sensors
           machines={machines}
@@ -326,7 +340,19 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
           linkUp={state.link.up}
           reduced={reduced}
         />
-        <AlertLights machines={machines} pos={pos} reduced={reduced} />
+        <AlertLights machines={machines} pos={pos} reduced={reduced} dim={xrayId} />
+        {xm && xrayId && (
+          <XRay
+            key={xm.id}
+            m={xm}
+            base={pos[xm.id]}
+            zone={xzone ?? null}
+            rpm={meta.nominal_rpm?.[xm.type] ?? 0}
+            reduced={reduced}
+            fi={xfi}
+            nf={n}
+          />
+        )}
         <group visible={!inMachine}>
           <Contagion arcs={arcs} machines={machines} pos={pos} reduced={reduced} />
           {plan && <RouteMesh plan={plan} reduced={reduced} />}
@@ -362,6 +388,9 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
               </Label>
             );
           })}
+        {xm && xrayId && (
+          <XRayCallout m={xm} base={pos[xm.id]} zone={xzone ?? null} card={xrayId ? card : null} />
+        )}
         {hoveredUtil && (
           <Label at={hoveredUtil.at}>
             <div className="mtag mtag-util">
@@ -414,9 +443,19 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
         {!inMachine && plan && <RouteLabels plan={plan} reduced={reduced} />}
       </div>
       {view.kind !== "cluster" && (
-        <button className="btn scene-reset" onClick={() => onView({ kind: "cluster" })} title="Esc">
+        <button className="btn scene-reset" onClick={() => onView({ kind: "cluster" })} title="0">
           Whole factory view
         </button>
+      )}
+      {xm && xrayId && (
+        <XRayHud
+          m={xm}
+          card={card}
+          alerts={state.alerts}
+          messages={state.messages}
+          tick={state.tick}
+          onBack={() => onView({ kind: "machine", id: xm.id })}
+        />
       )}
       <div className="twin-legend small" aria-label="ring colours">
         <span className="tl tl-normal">normal</span>

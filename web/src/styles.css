@@ -1546,3 +1546,110 @@ body:has(.lite) {
 .lite-suno:disabled {
   opacity: 0.6;
 }
+
+/* X-ray close-up: callout on the blamed part, the floating live strip and repair loop */
+.callout {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  max-width: 260px;
+  pointer-events: none;
+}
+.callout-dot {
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--accent, #fe5101);
+  box-shadow: 0 0 10px #fe5101;
+  flex: none;
+}
+.callout-text {
+  background: rgba(10, 11, 13, 0.88);
+  border: 1px solid #fe5101;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.xray-hud {
+  position: absolute;
+  left: 12px;
+  top: 56px;
+  width: 300px;
+  max-height: calc(100% - 100px);
+  overflow: auto;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(10, 11, 13, 0.86);
+  border: 1px solid #2a2c30;
+  border-radius: 6px;
+}
+.xray-hud p {
+  margin: 0;
+}
+.live-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.score-strip {
+  width: 100%;
+  background: #141518;
+  border-radius: 3px;
+}
+.loop {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+.loop-step {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  column-gap: 6px;
+  align-items: center;
+  color: var(--muted, #8a8a8a);
+}
+.loop-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #4a4d53;
+}
+.loop-step.done {
+  color: #e8e6e1;
+}
+.loop-step.done .loop-dot {
+  background: #c9c6c0;
+  border-color: #c9c6c0;
+}
+.loop-step.now {
+  color: #fff;
+}
+.loop-step.now .loop-dot {
+  border-color: #fe5101;
+  animation: loop-pulse 1.4s ease-in-out infinite;
+}
+.loop-note {
+  grid-column: 2;
+  font-size: 10px;
+  color: var(--muted, #8a8a8a);
+}
+@keyframes loop-pulse {
+  50% {
+    box-shadow: 0 0 0 4px rgba(254, 81, 1, 0.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loop-step.now .loop-dot {
+    animation: none;
+    background: rgba(254, 81, 1, 0.5);
+  }
+}

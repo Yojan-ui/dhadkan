@@ -27,6 +27,7 @@ export function MachinePanel({
   meta,
   tickHours,
   onClose,
+  onInside,
   flat,
   hist,
   ex,
@@ -41,6 +42,8 @@ export function MachinePanel({
   meta: Meta;
   tickHours: number;
   onClose: () => void;
+  /** fly in close and show the machine in X-ray (desktop 3D only) */
+  onInside?: () => void;
   flat?: boolean;
   hist: Loaded<History>;
   ex: Loaded<Explanation>;
@@ -87,9 +90,16 @@ export function MachinePanel({
             </div>
           </div>
         </div>
-        <button className="btn ghost" onClick={onClose} aria-label="close" title="Esc">
-          ✕
-        </button>
+        <div className="row gap">
+          {onInside && (
+            <button className="btn ghost" onClick={onInside} title="see inside the machine (double click)">
+              Inside
+            </button>
+          )}
+          <button className="btn ghost" onClick={onClose} aria-label="close" title="Esc">
+            ✕
+          </button>
+        </div>
       </header>
 
       {!past && <OperatingBlock m={m} />}

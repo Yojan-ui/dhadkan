@@ -384,7 +384,7 @@ export function Machines({
         <meshBasicMaterial visible={false} />
       </instancedMesh>
       <OutlineProxies machines={machines} pos={pos} />
-      <FaultGlow machines={machines} pos={pos} offs={offs} reduced={reduced} />
+      <FaultGlow machines={machines} pos={pos} offs={offs} reduced={reduced} skip={xray} />
       <Flows machines={machines} pos={pos} offs={offs} cuts={cuts} fIndex={fIndex} reduced={reduced} />
     </group>
   );

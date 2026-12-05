@@ -74,10 +74,13 @@ export function Rings({
   machines,
   pos,
   reduced,
+  hidden = null,
 }: {
   machines: Machine[];
   pos: Record<string, THREE.Vector3>;
   reduced: boolean;
+  /** a machine shown in X-ray: no ring under it (it would swamp the ghost) */
+  hidden?: string | null;
 }) {
   const ring = useRef<THREE.InstancedMesh>(null);
   const rip = useRef<THREE.InstancedMesh>(null);
@@ -136,11 +139,12 @@ export function Rings({
     if (!m) return;
     machines.forEach((mc, i) => {
       const p = pos[mc.id] ?? new THREE.Vector3();
-      m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, 0.125, p.z));
+      const mx = new THREE.Matrix4().makeTranslation(p.x, 0.125, p.z);
+      m.setMatrixAt(i, mc.id === hidden ? mx.scale(new THREE.Vector3(0, 0, 0)) : mx);
     });
     m.instanceMatrix.needsUpdate = true;
     m.computeBoundingSphere();
-  }, [machines, pos]);
+  }, [machines, pos, hidden]);
 
   const tmp = useMemo(() => new THREE.Matrix4(), []);
   useFrame(({ clock }, dt) => {

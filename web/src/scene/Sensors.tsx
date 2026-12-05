@@ -13,13 +13,19 @@ import { isRunning } from "../theme";
 import { SHED, shedCenter } from "./layout";
 
 /** Where the sensor sits on each shape (on the motor's terminal box or housing). */
-const MOUNT: Record<Shape, [number, number, number]> = {
+export const MOUNT: Record<Shape, [number, number, number]> = {
   pump: [-0.3, 0.7, 0.0],
   motor: [-0.38, 0.64, 0.0],
-  loom: [-1.0, 0.42, 0.36],
+  loom: [-1.05, 0.42, 0.36],
   mill: [0.82, 0.39, -0.05],
 };
 const FLASH_S = 0.7;
+
+/** The shed's gateway (its phone link): on the front wall by the gate. */
+export function gatewayAt(fi: number, n: number) {
+  const c = shedCenter(fi, n);
+  return new THREE.Vector3(c.x - 1.5, 0.75, c.z + SHED.d / 2 - 0.14);
+}
 const GREEN = new THREE.Color("#46C17E"),
   DIM = new THREE.Color("#1F5A3A"),
   OFF = new THREE.Color("#2A2C30"),
@@ -128,9 +134,7 @@ export function Sensors({
       gl = gwLed.current;
     if (g && gl) {
       factories.forEach((_, fi) => {
-        const ctr = shedCenter(fi, nf);
-        const x = ctr.x - SHED.w / 2 + 0.25,
-          z = ctr.z + SHED.d / 2 - 0.12;
+        const { x, z } = gatewayAt(fi, nf);
         g.setMatrixAt(fi, tmp.compose(v.set(x, 0.75, z), q.identity(), s.set(0.32, 0.42, 0.12)));
         gl.setMatrixAt(fi, tmp.compose(v.set(x + 0.08, 0.88, z + 0.07), q, s.set(0.045, 0.045, 0.045)));
         const blink = reduced ? 1 : 0.5 + 0.5 * Math.sign(Math.sin(t * 5));

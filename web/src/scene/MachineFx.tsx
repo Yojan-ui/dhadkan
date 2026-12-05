@@ -24,14 +24,21 @@ export function FaultGlow({
   pos,
   offs,
   reduced,
+  skip = null,
 }: {
   machines: Machine[];
   pos: Record<string, THREE.Vector3>;
   offs: React.RefObject<THREE.Vector3[]>;
   reduced: boolean;
+  /** the machine in X-ray glows from the inside instead */
+  skip?: string | null;
 }) {
   const hot = machines
-    .map((m, mi) => ({ m, mi, zone: isAlerting(m) && pos[m.id] ? faultZone(machineFault(m)) : null }))
+    .map((m, mi) => ({
+      m,
+      mi,
+      zone: isAlerting(m) && pos[m.id] && m.id !== skip ? faultZone(machineFault(m)) : null,
+    }))
     .filter((x) => x.zone);
   const key = hot.map((h) => h.m.id + h.zone).join();
   const list = useKeyed(key, () => {

@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isRunning, twinState, twinWords } from "../src/theme.ts";
-import type { Machine, PlantEdge } from "../src/api.ts";
+import type { Alert, Machine, PlantEdge } from "../src/api.ts";
+import { loopSteps } from "../src/ui/loop.ts";
 import { readFileSync } from "node:fs";
 import {
   cascadeEdges,
@@ -107,4 +108,38 @@ test("power cuts follow the factory clock, including windows over midnight", () 
   assert.equal(inPowerCut("2026-11-10T16:00", [["14:00", "16:00"]]), false);
   assert.equal(inPowerCut("2026-11-10T23:30", [["23:00", "01:00"]]), true);
   assert.equal(inPowerCut(null, [["14:00", "16:00"]]), false);
+});
+
+// ---- the repair loop tracker: steps are done only on recorded evidence; simulated steps say so
+
+test("repair loop: nothing is done without evidence, and the MOCK / DEMO steps are labelled", () => {
+  const steps = loopSteps(base, [], [], null);
+  assert.equal(steps.length, 7);
+  assert.ok(steps.every((s) => !s.done));
+  assert.match(steps.find((s) => s.key === "part")?.note ?? "", /MOCK/);
+  assert.match(steps.find((s) => s.key === "verified")?.note ?? "", /DEMO/);
+});
+
+test("repair loop: a dry-run alert counts as sent and says dry run; the owner's 1 and a verified repair count", () => {
+  const alert = {
+    machine: "A-P1",
+    kind: "alert",
+    status: "dry_run",
+    choice: "book",
+    reply: "1",
+  } as unknown as Alert;
+  const fixed = m({
+    maintenance: {
+      job_booked: true,
+      job_status: "sent",
+      last_repair: { at: "2026-11-25", outcome: "fixed" },
+    },
+  });
+  const steps = Object.fromEntries(loopSteps(fixed, [alert], [], null).map((s) => [s.key, s]));
+  assert.equal(steps.alert.done, true);
+  assert.equal(steps.alert.note, "dry run");
+  assert.equal(steps.owner.done, true);
+  assert.equal(steps.booked.done, true);
+  assert.equal(steps.verified.done, true);
+  assert.equal(steps.part.done, false); // no MOCK order recorded
 });
