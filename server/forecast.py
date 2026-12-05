@@ -21,7 +21,7 @@ import numpy as np
 
 from edge.config import RUNS
 
-WINDOW_DAYS = 6.0  # chosen on the demo replay; see README "Days to fault level"
+WINDOW_DAYS = 6.0  # chosen on the demo replay; see README "Time to the maintenance threshold"
 MIN_READINGS = 6
 MIN_T_STAT = 3.0  # slope must be clearly positive (0.4% false trends on pure noise)
 N_BOOT = 400

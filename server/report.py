@@ -119,7 +119,7 @@ def render(d: dict[str, Any]) -> bytes:
             Paragraph("No visit has been approved by the owner in this period, so nothing is counted.", BASE)
         )
     story += [Spacer(1, 4), Paragraph("Watching now", H2)]
-    rows = [["machine", "status", "days to fault level (estimate)", "rupees at risk, next 2 days"]]
+    rows = [["machine", "status", "days to the maintenance threshold (range)", "rupees at risk, next 2 days"]]
     rows += [
         [
             f"{w['name']} ({w['machine']})",
@@ -138,7 +138,7 @@ def render(d: dict[str, Any]) -> bytes:
             "How it is counted: a visit counts when the owner approved it while the machine was at alarm or "
             "matched a fault confirmed elsewhere. Each counted visit assumes the machine would otherwise have "
             "run until it broke down: unplanned downtime minus the planned service time, times lost output "
-            "and idle wages, plus the markup on parts bought in a hurry. Days to fault level is a straight-line "
+            "and idle wages, plus the markup on parts bought in a hurry. The time to the maintenance threshold is a straight-line "
             "trend of the machine's own anomaly score to the level its recorded faulty clips reach; it is an "
             "estimate, not a guarantee.",
             SMALL,

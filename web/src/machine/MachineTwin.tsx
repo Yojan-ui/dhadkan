@@ -216,13 +216,13 @@ export function MachineTwinScreen({ id }: { id: string }) {
             {!fc || fc.status === "too_few"
               ? "forecast: too few readings"
               : fc.status === "estimate"
-                ? `fault level in ${fc.low}–${fc.high} days (mid ${fc.mid})`
+                ? `maintenance threshold in ${fc.low}–${fc.high} days (range; mid ${fc.mid})`
                 : fc.status === "at_fault_level"
-                  ? "already at fault level"
+                  ? "already at the maintenance threshold"
                   : fc.status === "no_trend"
                     ? "no clear trend"
                     : fc.status === "not_separable"
-                      ? "fault level not yet separable from normal"
+                      ? "maintenance threshold not yet separable from normal"
                       : fc.status}
           </p>
         </Panel>

@@ -10,11 +10,11 @@ import time
 import numpy as np
 import pytest
 import soundfile as sf
-from fastapi.testclient import TestClient
 
 from edge.config import MODELS, SR
 from server import app as app_mod
 from server.planner.tools import Env, ToolBox
+from tests.conftest import SignedClient
 from tests.test_live_recorder import clip, learn, reading
 
 pytestmark = pytest.mark.skipif(
@@ -33,7 +33,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr("server.wa_loops.PHOTOS", tmp_path / "photos")
     monkeypatch.setattr("server.owner_alerts.ALERT_DIR", tmp_path / "alerts")
     app = app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
-    c = TestClient(app)
+    c = SignedClient(app)
     c.post("/api/ingest/live/start", json={"machine": MID, "device": "phone-1", "quick": True})
     return app, c
 

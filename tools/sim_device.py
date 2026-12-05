@@ -3,13 +3,16 @@
     python -m tools.sim_device --url http://127.0.0.1:8600 --machine sim-pump --wav some.wav
     python -m tools.sim_device --url http://127.0.0.1:8600 --machine sim-motor --vibration --fault-after 30
 
-Every reading is posted with source="simulated" (never "live"). --vibration makes a synthetic motor
+Every POST is signed (server/devicekeys.py) with this device's key: --key, or the device's entry in
+DHADKAN_DEVICE_KEYS (.env; make device-key NAME=sim-device-1 makes one). Every reading is posted with
+source="simulated" (never "live"). --vibration makes a synthetic motor
 signal (shaft tone + noise at 1 kHz); --fault-after N adds a growing bearing-like tone from reading N.
 It is synthetic, for exercising the pipeline, and is never reported as a result.
 """
 
 import argparse
 import base64
+import json
 import time
 from typing import Any
 
@@ -49,11 +52,25 @@ def main() -> None:
     ap.add_argument("--vibration", action="store_true")
     ap.add_argument("--fault-after", type=int)
     ap.add_argument("--learning-days", type=float, default=0.0)
+    ap.add_argument("--key", help="hex device key (default: this device's entry in DHADKAN_DEVICE_KEYS)")
     args = ap.parse_args()
+    from server import devicekeys
+
+    key = args.key or (devicekeys.configured().get(args.device) or b"").hex()
+    if not key:
+        raise SystemExit(
+            f"no key for {args.device}: add it to DHADKAN_DEVICE_KEYS (make device-key NAME={args.device})"
+        )
     http = httpx.Client(base_url=args.url, timeout=10)
-    http.post(
+
+    def send(path: str, obj: dict[str, Any]) -> Any:
+        body = json.dumps(obj).encode()
+        h = {"Content-Type": "application/json", **devicekeys.headers(args.device, key, body)}
+        return http.post(path, content=body, headers=h)
+
+    send(
         "/api/ingest/register",
-        json={"machine": args.machine, "mtype": "motor", "learning_days": args.learning_days},
+        {"machine": args.machine, "mtype": "motor", "learning_days": args.learning_days},
     )
     for seq in range(args.n):
         if args.wav:
@@ -62,7 +79,7 @@ def main() -> None:
         else:
             sr, kind = 1000, "vibration"
             x = vibration(seq, args.fault_after, sr)
-        r = http.post("/api/ingest/reading", json=payload(args.device, seq, args.machine, x, sr, kind)).json()
+        r = send("/api/ingest/reading", payload(args.device, seq, args.machine, x, sr, kind)).json()
         print(seq, r.get("state"), None if r.get("risk") is None else round(r["risk"], 2), r.get("source"))
         time.sleep(args.every)
 

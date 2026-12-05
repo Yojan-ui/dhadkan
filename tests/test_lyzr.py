@@ -24,7 +24,7 @@ class FakeFlow:
         return {"name": "Loom 4", "shed": "Shed A"}
 
     def health(self, mid):
-        return {"time_left": "2-5 days to fault level", "summary": "alarm"}
+        return {"time_left": "2-5 days to the maintenance threshold (estimate)", "summary": "alarm"}
 
     def diagnosis(self, mid):
         return {"fault": "bearing_wear", "part": "bearing", "fix_now_inr_incl_labour": [315, 680],

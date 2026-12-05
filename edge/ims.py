@@ -1,4 +1,4 @@
-"""NASA IMS bearing run-to-failure data: a health score over days, days-to-failure checked against real
+"""NASA IMS bearing run-to-failure data: a health score over days, time-to-threshold estimates checked against real
 failures, and the CWRU-trained fault classifier tried on bearings it has never seen.
 
     python -m edge.ims          -> docs/runs/ims_<UTC>.json, edge/models/ims_replay.json and the demo pack
@@ -12,7 +12,7 @@ Health score: per bearing, the first 10% of its snapshots (healthy, by the readm
 each snapshot's log band energies are z-scored against them and averaged (mean z^2); dividing by
 the 95th percentile of the healthy part makes 1.0 = alarm level (as on the dashboard).
 
-Days to failure: the dashboard's trend estimator (server/forecast.py), run on log10(score), to the
+Time to the end of the run: the dashboard's trend estimator (server/forecast.py), run on log10(score), to the
 score a bearing reaches when it fails. That level, the trend window and the range are calibrated on the
 OTHER failed bearings (leave one out), then checked on the held-out one. Range calibration: the ratio
 real-remaining / estimated-mid on the other bearings; the range is mid x their 10th-90th percentile.
@@ -97,7 +97,7 @@ def failure_level(r: np.ndarray) -> float:
 def estimates(
     t: np.ndarray, r: np.ndarray, level: float, window: float, start: float
 ) -> list[dict[str, Any]]:
-    """Days-to-failure estimates from `start` to the end, vs the real remaining time."""
+    """Trend estimates of the remaining time from `start` to the end of the run, vs the real remaining time."""
     lr = (
         np.log10(np.maximum(r, 1e-3)) + 1.0
     )  # log score; alarm (score 1.0) sits at 1.0 as the estimator expects

@@ -791,6 +791,9 @@ class Live:
             return {"published": [], "pending": len(self.outbox.pending()), "rejected": []}
 
     def run_agent(self, engine: str = "rules") -> dict[str, Any]:
+        """The fixed-plan alert writer (server/agent.py): drafts one owner message per machine past its alarm
+        and sends each on WhatsApp once. On an alarm the planner calls it (Brain._alert_owner) as its executor.
+        """
         with self.lock:
             before = self.c.db.execute("SELECT COALESCE(MAX(id), 0) FROM tool_calls").fetchone()[0]
             run_id, note = agent.run_llm(self.c) if engine == provider.NAME else agent.run_rules(self.c)
@@ -825,10 +828,17 @@ class Live:
             row = self.c.db.execute("SELECT ask FROM messages WHERE id=?", (message_id,)).fetchone()
             if row is None:
                 raise HTTPException(404, "no such message")
-            self.event(
-                "reply", message_id=message_id, machine=row["ask"].split("|")[0], reply=text, approved=ok
-            )
-            return {"approved": ok}
+            mid = row["ask"].split("|")[0]
+            self.event("reply", message_id=message_id, machine=mid, reply=text, approved=ok)
+        brain = getattr(self, "brain", None)
+        if brain is not None:  # the owner's button answer, in the planner's one trace
+            brain.planner.note("owner_reply", machine=mid, factory=self.c.machines.get(mid, {}).get("factory"),
+                               engine="code", source="owner", payload={"text": text, "channel": "screen"},
+                               tools=[{"tool": "record_approval", "input": {"message": message_id, "reply": text},
+                                       "ok": bool(ok), "result": {"summary": "approved" if ok else "not approved"}}],
+                               outcome="owner approved the visit" if ok else "owner answered: not now",
+                               reasoning="only the owner's own answer approves a booking (logged)")  # fmt: skip
+        return {"approved": ok}
 
     def reset(self) -> None:
         with self.lock:
@@ -956,10 +966,9 @@ class Live:
                     self.demo.update(classified=guess)
                     if first_alarm:
                         self.demo.update(phase="alert", alerted=True, first_classified=guess, alarm_at=k)
-                        await asyncio.to_thread(self.run_agent, "rules")
-                        from . import owner_agent  # the owner's agent acts on the alarm by itself
+                        from . import owner_agent  # one alarm event: the planner alerts the owner and decides
 
-                        await asyncio.to_thread(owner_agent.on_alarm, self, mid)
+                        await asyncio.to_thread(owner_agent.on_alarm, self, mid, True)
                 await asyncio.sleep(max(0.0, tick_s - (time.monotonic() - t0)))
             if not self.demo.get("hold"):
                 self.demo["phase"] = "bearing failed (end of IMS test 2)"
@@ -1021,7 +1030,9 @@ class Live:
                 if k > REPLAY_PUBLISH_AT and (b["status"] == "early_match" or k == REPLAY_MAX):
                     await asyncio.sleep(min(2.5, tick_s))  # let the match pulse land before the route
                     self.replay["phase"] = "digest"
-                    await asyncio.to_thread(self.run_agent, "rules")
+                    from . import owner_agent  # one alarm event: the planner alerts the owner and decides
+
+                    await asyncio.to_thread(owner_agent.on_alarm, self, SIMILAR_MACHINE, True)
                     break
                 await asyncio.sleep(max(0.0, tick_s - (time.monotonic() - t0)))
             self.replay["phase"] = "awaiting owner"

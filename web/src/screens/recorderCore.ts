@@ -1,4 +1,4 @@
-// Pure parts of the live recorder (no browser APIs): tested in web/tests/recorder.test.ts.
+// Pure parts of the live recorder (no browser APIs but WebCrypto): tested in web/tests/recorder.test.ts.
 
 export const SR = 16000; // the server's model rate (edge/config.SR)
 export const CLIP_S = 10;
@@ -88,6 +88,44 @@ export function readingBody(p: Pending) {
     source: "live",
     ts: p.ts,
   };
+}
+
+// Every reading is signed (server/devicekeys.py): HMAC-SHA256(key, ts + "\n" + body), hex. The key is the
+// session key /api/ingest/live/start returned for this device and machine; it lives in memory only.
+const hexOf = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+
+export async function importKey(hex: string): Promise<CryptoKey> {
+  const raw = new Uint8Array(hex.match(/../g)?.map((h) => parseInt(h, 16)) ?? []);
+  return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+}
+
+export async function signature(key: CryptoKey, ts: string, body: string): Promise<string> {
+  return hexOf(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${ts}\n${body}`)));
+}
+
+export async function signedHeaders(
+  device: string,
+  key: CryptoKey | null,
+  body: string,
+  now = Date.now(),
+): Promise<Record<string, string>> {
+  const ts = String(Math.floor(now / 1000));
+  return key
+    ? { "X-Dhadkan-Device": device, "X-Dhadkan-Ts": ts, "X-Dhadkan-Sig": await signature(key, ts, body) }
+    : {};
+}
+
+/** POST one reading, signed. Throws like api.post (the message says "Failed to fetch" when offline). */
+export async function postReading<T>(p: Pending, key: CryptoKey | null): Promise<T> {
+  const body = JSON.stringify(readingBody(p));
+  const r = await fetch("/api/ingest/reading", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await signedHeaders(p.device, key, body)) },
+    body,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.detail ?? r.statusText), { status: r.status });
+  return j as T;
 }
 
 /** Oldest first, so the server sees the machine's clips in the order they were recorded. */

@@ -11,18 +11,25 @@
 //   2. sends it with a sequence number; the server ignores a sequence number it has already seen
 //   3. when Wi-Fi or the server is down, keeps up to QUEUE_N readings in RAM and resends them oldest first
 //      (RAM only: a power cut loses the queue; the sequence number survives in RTC memory across deep sleep)
+//   4. signs every POST (server/devicekeys.py): X-Dhadkan-Device, X-Dhadkan-Ts (unix seconds from NTP) and
+//      X-Dhadkan-Sig = hex HMAC-SHA256(DEVICE_KEY, ts + "\n" + body). Make the key with
+//      `make device-key NAME=esp32-chakki-1` and put the same line in the server's DHADKAN_DEVICE_KEYS.
+//      Without a synced clock it does not send (the server refuses a time more than 5 minutes off).
 
 #include <Arduino.h>
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <Wire.h>
+#include <time.h>
 #include "mbedtls/base64.h"
+#include "mbedtls/md.h"
 
 const char* WIFI_SSID = "your-shed-wifi";        // edit
 const char* WIFI_PASS = "your-password";         // edit
 const char* SERVER    = "http://192.168.1.10:8600/api/ingest/reading";  // the shed PC running make serve
 const char* DEVICE    = "esp32-chakki-1";
 const char* MACHINE   = "chakki-1";
+const char* DEVICE_KEY_HEX = "paste-the-64-hex-characters-from-make-device-key";  // edit; keep it secret
 
 const int   MPU_ADDR     = 0x68;
 const int   SR_HZ        = 1000;
@@ -69,13 +76,39 @@ String toBase64() {
   return String((const char*)out).substring(0, outLen);
 }
 
+// hex HMAC-SHA256(key, ts + "\n" + body), the same as server/devicekeys.sign
+String signBody(const String& ts, const String& body) {
+  uint8_t key[32];
+  for (int i = 0; i < 32; i++) key[i] = (uint8_t)strtoul(String(DEVICE_KEY_HEX).substring(2 * i, 2 * i + 2).c_str(), nullptr, 16);
+  uint8_t mac[32];
+  const mbedtls_md_info_t* md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+  mbedtls_md_context_t ctx;
+  mbedtls_md_init(&ctx);
+  mbedtls_md_setup(&ctx, md, 1);
+  mbedtls_md_hmac_starts(&ctx, key, sizeof(key));
+  String head = ts + "\n";
+  mbedtls_md_hmac_update(&ctx, (const unsigned char*)head.c_str(), head.length());
+  mbedtls_md_hmac_update(&ctx, (const unsigned char*)body.c_str(), body.length());
+  mbedtls_md_hmac_finish(&ctx, mac);
+  mbedtls_md_free(&ctx);
+  char hex[65];
+  for (int i = 0; i < 32; i++) sprintf(hex + 2 * i, "%02x", mac[i]);
+  return String(hex);
+}
+
 bool post(uint32_t s, const String& b64) {
   if (WiFi.status() != WL_CONNECTED) return false;
+  time_t now = time(nullptr);
+  if (now < 1700000000) return false;             // clock not synced yet: the server would refuse it
   HTTPClient http;
   http.begin(SERVER);
   http.addHeader("Content-Type", "application/json");
   String body = String("{\"device\":\"") + DEVICE + "\",\"seq\":" + s + ",\"machine\":\"" + MACHINE +
                 "\",\"kind\":\"vibration\",\"sr\":" + SR_HZ + ",\"source\":\"live\",\"samples_b64\":\"" + b64 + "\"}";
+  String ts = String((uint32_t)now);
+  http.addHeader("X-Dhadkan-Device", DEVICE);
+  http.addHeader("X-Dhadkan-Ts", ts);
+  http.addHeader("X-Dhadkan-Sig", signBody(ts, body));
   int code = http.POST(body);
   http.end();
   return code >= 200 && code < 300;   // 4xx means the server refused it; it would refuse a resend too
@@ -92,6 +125,7 @@ void setup() {
   Serial.begin(115200);
   mpuInit();
   WiFi.begin(WIFI_SSID, WIFI_PASS);
+  configTime(0, 0, "pool.ntp.org", "time.google.com");  // UTC; signatures carry unix seconds
 }
 
 void loop() {

@@ -201,7 +201,7 @@ class AgentTools:
         )
         return {"status": r.get("status"), "risk": r.get("risk"), "days_rising": r.get("days_rising"),
                 "days_to_fault_level": est, "learning": r.get("learning"),
-                "summary": f"{r.get('status')} at {round((r.get('risk') or 0) * 100)}% of alarm, fault level in {days}"}  # fmt: skip
+                "summary": f"{r.get('status')} at {round((r.get('risk') or 0) * 100)}% of alarm, maintenance threshold in {days}"}  # fmt: skip
 
     def get_spectrogram(self, mid: str) -> dict[str, Any]:
         try:
@@ -521,21 +521,24 @@ def _ranking_health(live: Any, mid: str) -> dict[str, Any] | None:
             "time_to_threshold": None}  # fmt: skip
 
 
-def on_alarm(live: Any, mid: str) -> dict[str, Any]:
-    """A machine alarmed (no owner message needed): an `alarm` event into the planner, which decides.
+def on_alarm(live: Any, mid: str, alert: bool = False) -> dict[str, Any]:
+    """A machine alarmed (no owner message needed): one `alarm` event into the planner, which decides.
 
-    Without a key the planner answers with the rules pass (observe -> diagnose -> plan -> ask owner), as before.
+    alert=True: the planner's alert executor tells the owner on WhatsApp at once (recorded as the first
+    decision of the trace), then the planner (Granite, or the rules without it) takes the next step.
     """
     f = live.c.machines[mid]["factory"]
     lang = live.alerts.owner_lang(mid)
     lang = lang if lang in T["why"] else "hi_latn"
     brain = getattr(live, "brain", None)
-    if brain is None:
+    if brain is None:  # no planner attached (some tests): the fixed plan alerts and the rules reply
+        if alert:
+            live.run_agent("rules")
         return chat(live, live.c.machines[mid]["name"], f, lang)
     t0 = time.time()
     got = brain.ingest("alarm", machine=mid, factory=f, idem=f"alarm:{mid}:{uuid.uuid4().hex[:8]}", source="owner_agent",
-                       payload={"say_to_owner": True, "text": live.c.machines[mid]["name"], "lang": lang,
-                                "health": _ranking_health(live, mid)})  # fmt: skip
+                       payload={"say_to_owner": True, "alert_owner": alert, "text": live.c.machines[mid]["name"],
+                                "lang": lang, "health": _ranking_health(live, mid)})  # fmt: skip
     if not got or "queued" in got:  # the planner's worker handles it (LLM): the timeline fills in as it acts
         out = {"run_id": f"planner-{(got or {}).get('queued', '-')}", "lang": lang, "reply": "", "steps": [],
                "engine": "planner (queued)", "machine": mid}  # fmt: skip

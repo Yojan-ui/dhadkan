@@ -31,12 +31,13 @@ screens: `?view=owner&f=A&lang=hi` and `?view=mechanic&f=A`. If the internet fai
 | Factory digital twin: machines running, shaking with the live score; simulated plant (power, air, water, product links), workers, forklift | [web/src/scene/](../web/src/scene/), [data/sim/plant.json](../data/sim/plant.json) | [floor](twin/floor.png) |
 | Connections: what one stop takes with it, ₹ from costs.json | [server/plant.py](../server/plant.py), [tests/test_plant.py](../tests/test_plant.py) | [cascade](twin/connections.png) |
 | Look inside a machine; How it works walkthrough | [web/src/scene/Inside.tsx](../web/src/scene/Inside.tsx), [web/src/scene/Tour.tsx](../web/src/scene/Tour.tsx) | [inside](twin/inside.png), [walkthrough](twin/walkthrough.png) |
-| Agent: observe → diagnose → plan → ask owner → act → verify; 12 tools; Claude Fable 5.2 or offline rules; acts on an alarm by itself; money waits for "1 = Haan" | [server/owner_agent.py](../server/owner_agent.py), [tests/test_owner_agent.py](../tests/test_owner_agent.py) | [agent chat](screenshots/digital-twin/4-agent.png) |
+| One planner for every alarm, owner reply, voice note and mechanic reply: local IBM Granite (Ollama), the fixed rules plan when Ollama is not answering; one trace names each step's engine; acts on an alarm by itself; money waits for "1 = Haan" | [server/planner/](../server/planner/), [server/owner_agent.py](../server/owner_agent.py), [tests/test_one_brain.py](../tests/test_one_brain.py), [tests/test_owner_agent.py](../tests/test_owner_agent.py) | [agent chat](screenshots/digital-twin/4-agent.png) |
 | Chat by text or voice in hi, mr, gu, ta, kn, te, en, Hinglish; replies in kind; ₹ lakh/crore, IST | `/api/agent/chat`, `/api/agent/voice` | |
-| Warranty / insurance: owner uploads each machine's papers (or sends a photo on WhatsApp); Claude reads them (offline rules for text); code decides if the fault is claimable; the alert says so in the owner's language with whom to call, the deadline and "don't open it"; reply 4 = claim steps + claim letter | [server/coverage.py](../server/coverage.py), [server/docs_api.py](../server/docs_api.py), [tests/test_coverage.py](../tests/test_coverage.py), [data/sample_docs/](../data/sample_docs/) | [papers panel](screenshots/digital-twin/5-papers.png) |
+| Warranty / insurance: owner uploads each machine's papers (or sends a photo on WhatsApp); Claude reads them when a cloud key is set (optional, off by default; offline rules for text); code decides if the fault is claimable; the alert says so in the owner's language with whom to call, the deadline and "don't open it"; reply 4 = claim steps + claim letter | [server/coverage.py](../server/coverage.py), [server/docs_api.py](../server/docs_api.py), [tests/test_coverage.py](../tests/test_coverage.py), [data/sample_docs/](../data/sample_docs/) | [papers panel](screenshots/digital-twin/5-papers.png) |
 
-The agent has **not** been run against the Claude API (no key here). Every screenshot comes from the
-offline rules path, and the screen says which engine answered.
+The planner runs on local Granite when Ollama is up, and on the rules plan otherwise; the trace says which.
+It has not been evaluated on Granite for the full record (RESULTS.md says so). The planner has no cloud LLM
+path (`tests/test_guardrails.py`).
 
 **The command centre (`?view=cc`):** Settings → Demo scenario → *Start fault* on C-F2, then *DEMO · play
 readings*. Watch the agents board (AI Agents), approve on the recommendation, report the repair on the
@@ -56,12 +57,12 @@ The official statement text is not in this repo. These are the requirements as w
 | Listen: normal-only autoencoder, AUC/pAUC per machine on the official split | [edge/train.py](../edge/train.py), [edge/scoring.py](../edge/scoring.py) | done; weak for fan/valve (below) |
 | RMS-threshold baseline; TFLite size and ms/window; battery | [edge/listen_eval.py](../edge/listen_eval.py) | done; **RMS wins on most units**; battery not measured (no app) |
 | Learning period ("din 4/7"), drift-safe adaptation, noisy-shed flag | [edge/baseline.py](../edge/baseline.py) (per machine, versioned), [edge/adapt.py](../edge/adapt.py) | done, tested |
-| NASA IMS days-to-failure + replay; CWRU fault type | [edge/ims.py](../edge/ims.py), [edge/faulttype.py](../edge/faulttype.py) | done; 4 failures only |
-| Understand: Claude Fable 5.2 (JSON schema, effort, fallbacks, caching, cost log), rules fallback | [server/understand.py](../server/understand.py) | built and tested with a fake client; **not run on the API** (no key) |
-| Fable vs rules on 30+ labelled faults | [scripts/eval_understand.py](../scripts/eval_understand.py) | ready (48 CWRU cases); **needs a key** |
+| NASA IMS time to the maintenance threshold (with range) + replay; CWRU fault type | [edge/ims.py](../edge/ims.py), [edge/faulttype.py](../edge/faulttype.py) | done; 4 failures only |
+| Understand: Granite second look (local Ollama), rules fallback | [server/understand.py](../server/understand.py) | built and tested with a fake client; Granite run not evaluated yet |
+| Granite vs rules on 30+ labelled faults | [scripts/eval_understand.py](../scripts/eval_understand.py) | ready (48 CWRU cases); **not run yet** (slow on CPU) |
 | Voice notes → Whisper → weak label on the alert | [server/owner_alerts.py](../server/owner_alerts.py) `on_voice`, [server/folk.py](../server/folk.py) | done, tested |
 | faults.yaml: 7 faults, severity, repairable, fix + ₹ + labour + technician, misuse, warranty, sources | [server/faults.yaml](../server/faults.yaml), [server/diagnosis.py](../server/diagnosis.py) | done; labour hours and bearing warranty unsourced (null) |
-| Tell: Meta Cloud API + Twilio, per-severity templates, buttons, hi/mr/gu/en + Roman Hindi, clip + spectrogram | [server/notify/](../server/notify/), [WHATSAPP_TEMPLATES.md](WHATSAPP_TEMPLATES.md) | done; **no real send yet**; spoken alerts not built |
+| Tell: built-in WhatsApp Web link for the demo; Meta Cloud API + Twilio coded; per-severity templates, buttons; 12 owner languages (en, hi, mr, gu, Roman Hindi + 7 drafts in native review); clip + spectrogram | [server/notify/](../server/notify/), [tools/wa-web/](../tools/wa-web/), [WHATSAPP_TEMPLATES.md](WHATSAPP_TEMPLATES.md) | real sends through the built-in link only (one Mac); Meta / Twilio not used for a real send |
 | Approval gate, no stop tool, escalation 2 h, quiet hours, power cuts, daily digest, offline queue + SMS | [server/fix.py](../server/fix.py), [server/notify/policy.py](../server/notify/policy.py), [server/notify/service.py](../server/notify/service.py) | done, tested |
 | Fix: mechanic job on "Mechanic bulao", dealer stock, weekly parts forecast (Message Batches) | [server/fix.py](../server/fix.py) | done; stock is mock data |
 | Prove: re-record verification, signed repair record (PDF), mechanic success rate (owner only), passport, labels | [server/prove.py](../server/prove.py) | done, tested (tamper, privacy) |
@@ -101,7 +102,7 @@ The official statement text is not in this repo. These are the requirements as w
   the replay where the score climbs to failure.
 - **Fault naming needs vibration**, and transfer from CWRU to IMS is partial: inner race at the first
   alarm, then outer race.
-- **Days-to-failure** rests on four real failures, and the ranges span a factor of 10–20.
-- **Not done:** an Android app, a real WhatsApp send, a Claude evaluation (needs a key), spoken alerts,
+- **Time to the maintenance threshold** rests on four real failures, and the ranges span a factor of 10–20.
+- **Not done:** an Android app, a Meta / Twilio WhatsApp send, a full Granite evaluation of the planner, spoken alerts,
   field recordings, owner interviews. Prices are listed prices, downtime cost is an assumption, and
   every factory and owner in the demo is invented.

@@ -147,7 +147,7 @@ this is tested):**
    Android recorder around them.
 3. **Low-cost vibration clip:** a magnetic accelerometer so the fault classifier runs on the same
    signal it was trained on (today it needs vibration, not sound).
-4. **Re-calibrate days-to-failure** on pilot data, which gives more than the four IMS failures.
+4. **Re-calibrate the time to the maintenance threshold** on pilot data, which gives more than the four IMS failures.
 5. **Prices from partner dealers** replace the listed-price table, still shown as "confirm with
    dealer".
 

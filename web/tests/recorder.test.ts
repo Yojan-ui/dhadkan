@@ -63,3 +63,29 @@ test("queued clips are sent oldest first with the idempotency key", () => {
     ["d", 7, "live", "audio", 16000],
   );
 });
+
+// ---- signed readings: the page's HMAC matches server/devicekeys.sign byte for byte
+import { importKey, signature, signedHeaders } from "../src/screens/recorderCore.ts";
+
+test("the recorder signs exactly as the server checks (HMAC-SHA256 of ts, newline, body)", async () => {
+  const key = await importKey("11".repeat(32));
+  // python: server.devicekeys.sign(bytes.fromhex("11"*32), "1795000000", b'{"a":1}')
+  assert.equal(
+    await signature(key, "1795000000", '{"a":1}'),
+    "86fce24b7739b94d4cb4eefec7541f7728fe8a22399e3c2ade47bc798466d63e",
+  );
+  const h = await signedHeaders("phone-1", key, '{"a":1}', 1795000000 * 1000);
+  assert.equal(h["X-Dhadkan-Ts"], "1795000000");
+  assert.deepEqual(await signedHeaders("phone-1", null, "{}"), {});
+});
+
+// ---- the trace names every engine honestly
+import { engineWord } from "../src/cc/engine.ts";
+
+test("the trace labels each engine (Granite, rules, code, template, opt-in cloud writer)", () => {
+  assert.equal(engineWord("granite", "ibm/granite4.2:8b-q3_K_M"), "Granite · ibm/granite4.2:8b-q3_K_M");
+  assert.equal(engineWord("rules", null), "rules (fixed plan)");
+  assert.equal(engineWord("code", null), "code (fixed step)");
+  assert.equal(engineWord("template", null), "template (faults.yaml)");
+  assert.equal(engineWord("lyzr (cloud, opt-in)", null), "lyzr (cloud, opt-in)");
+});
