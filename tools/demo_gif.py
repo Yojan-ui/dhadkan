@@ -4,8 +4,9 @@
 
 Starts the server (no MIMII replay, no browser window), drives the installed Google Chrome headless
 with Playwright, clicks Demo mode -> Start (no phone number, so WhatsApp runs as a dry run unless .env
-has keys AND DHADKAN_DEMO_TO is set), opens Loom 1, screenshots twice a second until the IMS bearing
-fails, ends on the Log drawer, and writes an optimised GIF with Pillow. Nothing in the frames is staged.
+has keys AND DHADKAN_DEMO_TO is set), opens Loom 4 (A-G1, the Demo-mode loom), screenshots twice a
+second until the IMS bearing fails, ends on the Log drawer, and writes an optimised GIF with Pillow.
+Nothing in the frames is staged.
 """
 
 import argparse
@@ -86,15 +87,16 @@ def main() -> None:
             page.get_by_role("button", name=re.compile("Start Demo mode")).click()
             page.wait_for_timeout(1200)
             shot()
-            page.get_by_role("button", name="Close").click()  # back to Loom 1's panel (diagnosis card)
+            page.get_by_role("button", name="Close").click()  # back to Loom 4's panel (diagnosis card)
             page.wait_for_timeout(400)
-            row = page.locator('aside[aria-label="needs attention"] button', has_text="Loom 1")
+            row = page.locator('aside[aria-label="needs attention"] button', has_text="Loom 4")
+            # dispatch, not click: the row can sit under the closing drawer
             if not page.locator(".diag").count() and row.count():
                 (
                     row.filter(has_text="Shinde").first
                     if row.filter(has_text="Shinde").count()
                     else row.first
-                ).click()
+                ).dispatch_event("click")
             scrolled = False
             while time.monotonic() - t0 < args.max_s:
                 shot()

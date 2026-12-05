@@ -1,29 +1,56 @@
 # Dhadkan
 
-**Small Indian factories (powerlooms, flour mills, pumps) run old machines until they break. Dhadkan
-uses a phone to hear failures coming, tells the owner on WhatsApp in their language, gets the right
-repair done, and proves it worked.**
+**Small Indian factories (powerlooms, flour mills, pump sets) run old machines until they break. Dhadkan
+listens to each machine, notices when it starts to sound or shake differently from its own normal, tells the
+owner on WhatsApp in their language, runs the repair once the owner replies 1, and checks afterwards that the
+machine is back to normal.**
 
-Monitoring exists for big plants with costly sensors. Nothing serves a small shed with a phone, in
-the owner's language, and nothing checks that the repair actually worked.
+Monitoring exists for big plants with costly sensors. Nothing serves a small shed with a phone, in the
+owner's language, and nothing checks that the repair actually worked.
 
-![Demo mode: a real NASA bearing failure replays as Loom 1's motor, the fault grows, the WhatsApp alert goes out](docs/media/demo.gif)
+Built for Tech4Bharat 2026, problem statement 4.3 (Industrial Manufacturing, Agentic AI). Prototype: the
+models are trained and tested on real public lab recordings; the factories, owners and mechanics are
+simulated and labelled so on screen.
 
-*60 seconds of `make demo` → **Demo mode**. The fault that grows is a real bearing failing on the
-NASA IMS test rig, not a simulation. Regenerate the GIF with `python -m tools.demo_gif`.*
+![The factory screen during Demo mode: Loom 4 past its alarm, the owner's visit request in Hindi with Haan / Nahi, live sound on the right](docs/screenshots/readme/demo-alarm.png)
 
-Built for Tech4Bharat problem statement 4.3 (machine failure prediction for small factories).
-
-![Factory screen: Loom 1 in alert, needs attention list, rupees at risk](docs/screenshots/submission/factory-screen.jpg)
+*Demo mode on the home screen. Loom 4's motor bearing is a real bearing that failed on the NASA IMS test
+rig (test 2, bearing 1), replayed as this loom; the factory around it is simulated. With no WhatsApp keys
+the alert is built and shown as a dry run.*
 
 ## Contents
 
-[Run it from GitHub](#run-it-from-github-step-by-step) · [Architecture](#architecture) · [Features](#features-factory-screen-digital-twin-and-the-owners-agent) · [How it works](#how-it-works) · [Run it](#run-it) · [Results](#results) · [Limits](#what-doesnt-work-yet) · [Submission](SUBMISSION.md)
+[What is real, what is simulated](#what-is-real-what-is-simulated) ·
+[Run it](#run-it-step-by-step) ·
+[WhatsApp](#whatsapp-alerts-from-your-own-number) ·
+[The factory screen](#the-factory-screen) ·
+[The agent](#the-agent-one-case-from-alarm-to-verified-repair) ·
+[How detection works](#how-detection-works) ·
+[Warranty and insurance](#warranty-and-insurance-can-i-claim-this-repair) ·
+[Results](#results) ·
+[Limits](#what-doesnt-work-yet) ·
+[Repo layout](#what-is-in-here)
 
-## Run it from GitHub, step by step
+## What is real, what is simulated
 
-Tested on macOS and Linux (on Windows, use WSL). You need **git**, **Python 3.12**, **Node.js 20 or newer**
-with npm, and **make**. About 2 GB of disk space and an internet connection for the first setup.
+| real | simulated or assumed (labelled on screen) |
+|---|---|
+| Sound and vibration data: DCASE 2020 Task 2 / MIMII, MIMII DUE, NASA IMS, CWRU (about 2.9 GB, all public lab recordings) | The three factories, their owners, phone numbers, mechanics, dealers and order book |
+| Trained models (autoencoder, CWRU fault-type classifier, IMS calibration), with every evaluation record in `docs/runs/` | The plant around the machines (transformer, compressor, water tank, lines) in `data/sim/plant.json` |
+| The WhatsApp alert and reply loop through the built-in link, tested on a real phone | Growing faults on machines other than the Demo-mode loom (mixes of real recordings, labelled SYNTHETIC) |
+| Prices and warranties in `server/faults.yaml`, each with its Indian source | Downtime cost, output per hour and labour rate (`data/sim/costs.json`) |
+
+**How early does it warn?** Only four bearings in the public data run all the way to failure (NASA IMS). On
+those, the alarm came 3 to 35 days before the end, and the time to the maintenance threshold is a range that
+was often a week or more off. That is four cases, all vibration, so treat "early warning" as promising, not
+proven. On sound alone the detector is much weaker (see [Results](#results)). There are no field recordings
+from a real shed yet.
+
+## Run it, step by step
+
+Tested on macOS and Linux. On Windows use PowerShell with `.\dev.ps1 <task>` in place of `make <task>`
+(`.\dev.ps1 help` lists them). You need **git**, **Python 3.12**, **Node.js 20+** with npm, and **make**;
+about 2 GB of disk and an internet connection for the first setup.
 
 **1. Get the code**
 
@@ -32,438 +59,275 @@ git clone https://github.com/Yojan-ui/dhadkan.git
 cd dhadkan
 ```
 
-**2. Install everything (once, several minutes)**
+**2. Install (once, several minutes)**
 
 ```bash
-make setup             # creates .venv with Python 3.12, installs Python packages, then the web app (npm ci)
+make setup             # .venv with Python 3.12, the Python packages, then the web app (npm ci)
 ```
 
-If your default `python3` is not 3.12, point at it: `make setup PYTHON=/path/to/python3.12`. With conda:
+If your default `python3` is not 3.12: `make setup PYTHON=/path/to/python3.12`. With conda:
 `conda create -y -n py312 python=3.12 && conda activate py312 && make setup PYTHON="$(which python)"`.
 
-**3. Download the demo sound clips (once, about 200 MB)**
+**3. Start it**
 
 ```bash
-make demo-data         # the real machine recordings the factory screen replays (DCASE 2020 / MIMII, from zenodo.org)
+npm run demo           # builds the web app, starts the server on port 8600 with the NASA IMS replay, opens the browser
 ```
 
-The trained models and the NASA IMS bearing replay are already in the repo, but the factory screen also
-replays these clips for the other machines, so `npm run demo` needs them.
+Open **http://127.0.0.1:8600** if the browser does not open by itself. Trained models and the NASA IMS replay
+are in the repo, so Demo mode needs no download.
 
-**4. (Optional) WhatsApp keys**
+**4. Try Demo mode**
 
-Without keys everything still runs: each message is built, logged and shown as **dry run**. The demo sends
-real WhatsApp through the **built-in link** (`tools/wa-web`, your own number linked like WhatsApp Web; see
-"Your own WhatsApp" below). The Meta Cloud API and Twilio providers are coded and tested with fakes but have
-not sent a real message. To use the Twilio sandbox instead:
+1. Press **Demo mode** in the top bar.
+2. Type a WhatsApp number (any +91 number) and pick a language. Press **Start Demo mode**.
+3. Loom 4's health score climbs as the real bearing wears out. When it passes the alarm, the CWRU classifier
+   names the fault from the vibration, the diagnosis card opens and the alert goes to the number you typed
+   (or shows as **dry run** with no WhatsApp set up).
+4. Reply **1** on WhatsApp (or press **Haan** on the card) and the agent runs the repair: it books a demo
+   mechanic, asks before buying the part, checks the repair and writes it in the machine's khata.
+   The full walk-through is in [docs/DEMO_AGENT.md](docs/DEMO_AGENT.md).
+
+**5. (Optional) the other machines' sounds**
 
 ```bash
-cp .env.example .env
+make demo-data         # 198 MB of DCASE 2020 / MIMII clips from zenodo.org, replayed on the other machines
 ```
 
-Then fill in `.env`:
+Without it, the other machines show "no reading yet" and only Demo mode plays.
 
-| key | where to get it |
-|---|---|
-| `TWILIO_SID`, `TWILIO_TOKEN` | Twilio Console home page |
-| `TWILIO_WA_FROM` | the sandbox "From" number on Twilio's *Try WhatsApp* page, e.g. `whatsapp:+14155238886` |
-| `OWNER_PHONE` | your phone as `whatsapp:+91XXXXXXXXXX`; first send the sandbox `join ...` code from it |
-| `NGROK_AUTHTOKEN` | optional, from ngrok.com: opens a public URL so your WhatsApp replies (1 / 2 / 3) reach the demo |
-| `ANTHROPIC_API_KEY` | optional, cloud, off by default: lets Claude read photos and PDFs of papers; the planner never uses it (it runs on local Granite) |
+**6. (Optional) the local LLM**
 
-With `NGROK_AUTHTOKEN` set, the demo prints a URL. Paste `<that URL>/whatsapp/twilio` (method POST) into
-Twilio's sandbox setting *When a message comes in*.
-
-**4b. Optional: let a Lyzr Agent Studio agent write the alerts**
-
-[Lyzr Agent Studio](https://studio.lyzr.ai) can host the agent that writes each stage's WhatsApp messages
-(owner and supervisor, in the owner's language). Dhadkan still fetches every fact itself (health, diagnosis,
-mechanic, part stock), and every message the Lyzr agent writes goes through the same check as before: a ₹
-figure or number no tool returned, an owner text over 700 characters or one without the 1 / 2 / 3 line is
-refused and sent back once to be rewritten; anything still missing goes out as the faults.yaml template.
-The planner stays on local Granite.
-
-1. In Studio, top right, open **API keys** and copy your key into `.env` as `LYZR_API_KEY=`.
-2. Run `make lyzr-setup` (Windows: `.\dev.ps1 lyzr-setup`). It creates the "Dhadkan Alert Writer" agent in
-   your Studio, saves `LYZR_AGENT_ID` to `.env`, and sends one test alert. If creating fails, make the agent
-   in Studio by hand (**Create Agent → Agent**) with the text from `python -m tools.lyzr_agent show`, then
-   copy its id from the agent's API panel into `.env` as `LYZR_AGENT_ID=`.
-3. Restart the demo. The Messages timeline shows `lyzr: asked agent ...` for each stage.
-   `DHADKAN_WA_ENGINE=claude|lyzr|template` forces one engine; `DHADKAN_LYZR=0` turns Lyzr off.
-
-**5. Start the demo**
+The agent's planner runs on **IBM Granite through Ollama**, on your own computer: no API key, no cloud call.
 
 ```bash
-npm run demo           # builds the web app, starts the server on port 8600 and opens the browser
+ollama pull ibm/granite4.2:8b-q3_K_M
+make llm-check         # is Granite answering? provider, model, latency, one real tool call
 ```
 
-Open **http://127.0.0.1:8600** if the browser does not open by itself. You will see the factory screen:
-the 3D digital twin of three small factories in the middle, Needs attention on the left. Press **How it
-works** on the 3D view for a guided walk through it. Press **Demo mode (NASA IMS)**: Loom 1 replays a real bearing that failed on the NASA IMS test rig, its health
-score climbs, the diagnosis card opens, and the WhatsApp alerts go out (or show as dry run). Reply **1** to
-book the mechanic. Click Loom 1 to see its **Warranty & insurance** papers and whether this repair is
-claimable; the owner screen (`?view=owner&f=A&lang=hi`) has a **Claim help** button with the steps and a
-claim letter.
+Without Ollama, the fixed plan (rules) runs every step instead, and the trace says so.
 
-Other screens on the same server:
-
-| URL | what it shows |
-|---|---|
-| `http://127.0.0.1:8600/` | the factory screen: 3D digital twin, Needs attention, machine panel, Demo mode |
-| `http://127.0.0.1:8600/?view=machine&m=A-G1` | one machine close up (the machine twin) |
-| `http://127.0.0.1:8600/?view=phones` | the owner's and the mechanic's WhatsApp, side by side |
-| `http://127.0.0.1:8600/?view=cc` | command centre: all machines, agents, jobs, parts |
-| `http://127.0.0.1:8600/?view=owner&f=A&lang=hi` | the owner's phone screen in Hindi |
-| `http://127.0.0.1:8600/?view=mechanic&f=A` | the mechanic's phone screen |
-| `http://127.0.0.1:8600/?view=mill` | the flour-mill story, step by step |
-| `http://127.0.0.1:8600/?view=modules&f=A&lang=hi` | the owner's permissions and the add-on modules |
-
-Click any machine for its side panel: health, live spectrogram, 14-day trend, diagnosis, and the
-**Warranty & insurance** papers (sample papers are loaded for Loom 1 and Pump 1; you can upload your own).
-
-**6. Run the tests**
+**7. Run the tests**
 
 ```bash
-make test              # Python tests (pytest) and the web app tests
+make test              # pytest and the web app tests
+make lint              # ruff + black, eslint + prettier + tsc, zero warnings
 ```
+
+The tests that use DCASE clips need `make demo-data`; three tests in `tests/test_cc_whatsapp.py` are known to
+fail in some cloud sandboxes.
 
 **If something goes wrong**
 
 | message | fix |
 |---|---|
 | `.venv/bin/python: No such file or directory` | run `make setup` first |
-| `Python 3.12+ needed` | install Python 3.12 and pass it: `make setup PYTHON=/path/to/python3.12` |
-| `KeyError: 'pump/id_00'` | the demo clips are missing: run `make demo-data` |
-| `address already in use` (port 8600) | stop the other copy, or run `make demo-ims PORT=8700` |
-| WhatsApp shows "dry run" | no keys in `.env`; see step 4 |
-| no WhatsApp message arrives | send "hi" to the sandbox number first (it only delivers within 24 h of your last message) and check `OWNER_PHONE` |
+| `Python 3.12+ needed` | `make setup PYTHON=/path/to/python3.12` |
+| `KeyError: 'pump/id_00'` | the clips for the other machines are missing: `make demo-data` |
+| `address already in use` (port 8600) | stop the other copy, or `make demo-ims PORT=8700` |
+| WhatsApp shows "dry run" | no provider set up; see [WhatsApp](#whatsapp-alerts-from-your-own-number) |
+| Demo mode says the WhatsApp link is down | the `make wa-web` Terminal is closed or not linked; start it again |
+| the phone shows "Waiting for this message" | relink: stop `make wa-web`, rename `tools/wa-web/auth` to `auth.old`, start it and scan the QR again |
+| the link keeps dropping ("conflict", "replaced") | a second copy of `make wa-web` is running; close every copy but one |
 
-## Architecture
+## WhatsApp: alerts from your own number
 
-```mermaid
-flowchart LR
-  A[Phone mic / NASA IMS replay] --> B[Edge features<br/>spectrum, envelope, RMS]
-  B --> C[Anomaly score<br/>per machine baseline]
-  C --> D[Diagnosis<br/>faults.yaml: fault, part, cost in rupees]
-  D --> E[Owner's agent<br/>observe, diagnose, plan, ask, act, verify]
-  E --> F[WhatsApp: built-in link for the demo<br/>Meta / Twilio coded<br/>owner's language]
-  F -->|owner replies 1 / 2 / 3| E
-  E --> G[Mechanic booked, repair verified<br/>by comparing sound to baseline]
-  C --> H[Web app: 3D factory, command centre, owner and mechanic screens]
-```
+The demo sends real WhatsApp through a **built-in link** (`tools/wa-web`): Dhadkan links to your number the way
+WhatsApp Web does, so the alert arrives the moment it fires, in the owner's language, with numbered choices
+(1 send mechanic, 2 later, 3 details). The reply comes back the same way and shows on the alert card.
 
-## Features: factory screen, digital twin and the owner's agent
+1. In `.env` (copy `.env.example` first): `WHATSAPP_PROVIDER=web`. Optionally set `WA_WEB_TOKEN` to any
+   long random text, and the owner's number in `DHADKAN_PHONE_A`.
+2. In a second Terminal: `make wa-web`. Scan the QR it prints with WhatsApp (Settings > Linked devices >
+   Link a device). The login is kept in `tools/wa-web/auth` (git-ignored), so you scan only once.
+   **Keep this Terminal open** while you demo.
+3. Start Dhadkan (`npm run demo`). Demo mode shows "linked, ready to send" when the link is up. The number
+   typed in Demo mode gets the owner's alert and the owner's stage messages; alerts queued while the link was
+   down go out as soon as it comes back.
 
-```bash
-npm run demo      # backend + web app; the NASA IMS bearing run-to-failure plays as Loom 1 and the agent acts
-```
+Use a second phone for the owner: a message to your own linked number lands in "Message yourself" and makes
+no sound. This is not Meta's official API, and WhatsApp can ban a number that sends automated messages, so the
+link spaces messages 3 s apart, stops at 30 an hour (`WA_WEB_GAP_MS`, `WA_WEB_CAP`), and only listens to
+numbers in `.env` and numbers Dhadkan has alerted. Keep it to your own factory's alerts.
 
-![Digital Twin at the alarm: Loom 4 lit red, the agent's story at the foot: observe, diagnose, plan and ask owner done, act waiting for the owner](docs/screenshots/digital-twin/6-home-story.png)
+Other providers are coded and tested with fakes, but have not sent a real message:
 
-- **The factory digital twin** (home page, [web/src/scene/](web/src/scene/)): three sheds with their
-  machines running. Pulleys, fans, belts, the loom's shuttle, heddles and reed move at the type's
-  **assumed** nameplate speed and stop when the backend says a machine stopped; each machine shakes with
-  its live 1 s anomaly score; status rings, sensor LEDs and the alarm outline come from `/api/state`.
-  Around them, the **simulated plant** ([data/sim/plant.json](data/sim/plant.json)): transformer,
-  distribution panel, compressor, water tank, grain intake and dispatch, linked by cables, air and water
-  pipes and product lanes whose dashes move only while what feeds them runs; lamps, workers (one walks to
-  a machine in alarm) and a forklift.
-  - **Connections**: what feeds what, and what one stop takes with it. Select a machine: its links light
-    up, the ones its stop would travel turn orange, the machines it would stop are tagged, and a card
-    gives the ₹ (its breakdown + idle wages downstream, from costs.json only;
-    [server/plant.py](server/plant.py), `GET /api/plant`). A standby pump means nothing else stops.
-    The layout is labelled "simulated layout" wherever it shows.
-  - **Look inside** (or double-click a machine): the machine opened up on the same screen, parts coloured
-    by what the diagnosis names, a pull-apart slider, live sound, what its stop would cost, and the repair
-    loop so far (heard → owner told → owner said 1 → mechanic job → verified by sound).
-  - **How it works**: an 8-step guided walk (factory → sensor → model learns normal → something changes →
-    connections → WhatsApp → repair loop → why it helps); it moves the camera and never sends anything.
-- **The owner's agent** ([server/owner_agent.py](server/owner_agent.py)) runs observe → diagnose → plan →
-  ask owner → act → verify with twelve tools: get_machine_health, get_spectrogram, diagnose_fault,
-  find_local_mechanic, check_part_stock, estimate_cost_inr, check_warranty_insurance,
-  read_machine_documents, schedule_repair, send_whatsapp, verify_repair, log_warranty_claim.
-  - Its chat and every alarm are events into the one planner (`server/planner`), which runs on local Granite
-    through Ollama, with the rules plan when Ollama is not answering. Every decision names its engine in the trace.
-  - It acts on an alarm by itself: one `alarm` event; the owner's WhatsApp goes out at once, then the planner decides.
-  - Anything that costs money waits for the owner's "1 = Haan" on WhatsApp. No tool can stop a machine.
-  - The command centre's maintenance agent talks on WhatsApp too (`server/cc_whatsapp.py`, `DHADKAN_CC_WHATSAPP=1`):
-    it sends the owner its booking question with a ref, the owner's "1" / "2" (to `/whatsapp/twilio`) decides it,
-    and only then does the factory's own mechanic get the job. Only numbers in `.env` are messaged; 12/hour cap.
-- **One event-driven planner** ([server/planner/](server/planner/)) is the agent. Alarms, health changes,
-  owner replies (WhatsApp, owner screen, command centre, chat), voice notes, mechanic replies and no-shows,
-  parts out of stock, repair results, the network coming back and a daily tick are typed events, stored
-  once each. On every event Granite (local, through Ollama) gets the case, the machine's memory, the owner's preferences, the
-  factory's order book and the other open cases, and chooses its own tool calls:
-  - `find_mechanics` (distance, free days, rating, past outcomes), `propose_slots` (₹ of production lost,
-    order-book clashes, power cuts, shift fit), `check_parts` (dealers, equivalent part numbers),
-    `compare_options` (₹ of fixing now vs waiting, from the time-to-threshold range), `triage` (cases
-    competing for one mechanic), `request_measurement` (a 10 s recording, a hand check or a photo, in the
-    owner's language), `recall` / `remember`, `ask_owner` (numbered WhatsApp question), `book_job`.
-  - Models by event (`.env`): Haiku 5.5 for routine acks, Sonnet 5.5 for planning, Fable 5.2 for unsure
-    diagnoses and failed repairs. Bounded per event (turns, tokens) and per case (₹ of LLM cost).
-  - **Code decides what is allowed**: every action goes through the maintenance agent's approval gate
-    (checked when created and when sent) and the hash-chained audit; only the owner's own numbered reply
-    approves anything; a reply with a ₹ amount, number or part number that no tool returned is rejected
-    and the rules reply is sent instead. No tool can stop a machine; a stop is only a question.
-  - Without Ollama running, with `DHADKAN_LLM=0`, or over budget, the fixed plan (rules) runs exactly as before.
-  - Re-planning: a no-show or a decline finds another mechanic; out of stock looks for an equivalent; a
-    failed repair logs a warranty claim and opens a second opinion. An owner can allow auto-approval of
-    one named mechanic under a ₹ limit in the factory profile (off by default, enforced in the gate).
-  - The trace (event → reasoning → tool calls → approval → outcome, tokens, ₹) is on the command
-    centre's *AI Agents* page and under each agent reply in the twin's dock.
-- **The agent's story** (`GET /api/story`; its bottom dock was on the removed HUD screen): the six steps the owner agent works in, observe →
-  diagnose → plan → ask owner → act → verify, for the machine that matters most now, the step the agent is
-  on lit, the done steps dated on the factory clock, and one line under each from a tool result: the
-  ranking ("339× its own alarm level, rising 5 days"), the diagnosis card ("bearing 6205 … fix now
-  ₹9,315–9,680 vs ₹1,46,000 if it breaks · warranty claimable"), the alert log (sent / dry run / no
-  number on file, with the first line of the WhatsApp), the owner's reply, the booked job and the signed
-  repair record. No sentence comes from a model ([server/agent_story.py](server/agent_story.py),
-  `GET /api/story`). Click the machine's name to focus it. The same row of links (Digital Twin · machine ·
-  WhatsApp · Command centre · Floor) sits on every twin-styled screen.
-- **Agent chat** (`/api/agent/chat`, `/api/agent/voice`; its dock was on the removed HUD screen): ask by typing or by voice note, in Hindi, Marathi, Gujarati, Tamil,
-  Kannada, Telugu, English or Hinglish ("Loom 4 ki awaaz kyun badal gayi?"). It replies in the same
-  language and shows its tool steps. Amounts are in ₹ lakh/crore and times in IST.
-- **Machine twin** (`?view=machine&m=A-G1`, or "twin ↗" / "open machine twin" on any machine panel): one
-  machine close up. The same pieces the floor draws, one mesh each, so every part has a colour: **red,
-  pulsing** = the part that carries the fault the diagnosis named; **amber** = a wear part on a machine at
-  watch with no fault named yet; **teal** = nothing points at it. Which part carries which fault is fixed
-  knowledge ([server/machine_twin.py](server/machine_twin.py) `PARTS`: bearing wear → the bearing caps,
-  cavitation → impeller / casing / suction pipe, belt slip → the V-belt, looseness → base or frame, …), not
-  a per-part sensor, and the screen says so. Spinners turn at the type's **assumed** nameplate speed, the
-  whole machine shakes with the live 1 s score, a slider pulls it apart, hovering a part names it in
-  English and Hindi. Around it: the live spectrum with before / now clips, the trend against the machine's
-  own alarm level and the forecast, the diagnosis card with the fix-now vs wait rupees, the owner's Haan /
-  Nahi card (same path as WhatsApp), the planner's trace for the open case, and the signed repair records.
-  Data: `/api/machine/{id}/twin` plus the live state; nothing new is measured. Screenshots:
-  [docs/screenshots/machine-twin/](docs/screenshots/machine-twin/).
-- Other screens: `?view=phones` (both WhatsApp phones), `?view=cc` (command centre), `?view=owner`, `?view=mechanic`, `?view=mill`. More screenshots: [docs/screenshots/digital-twin/](docs/screenshots/digital-twin/).
+| provider | keys in `.env` | note |
+|---|---|---|
+| Meta WhatsApp Cloud API | `WA_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | needs business verification and approved templates (docs/WHATSAPP_TEMPLATES.md) |
+| Twilio WhatsApp Sandbox | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WA_FROM`, `OWNER_PHONE` | the phone first sends the sandbox join code |
+| Twilio SMS (fallback) | `TWILIO_SMS_FROM` | used when WhatsApp fails |
 
-The owner receives:
+With no provider, every message is built, logged and shown as **dry run**. Reply webhooks check their
+signature (`/webhooks/whatsapp` for Meta, `/webhooks/twilio`, `/webhooks/waweb` for the built-in link).
+
+**Optional: a Lyzr Agent Studio agent writes the alerts.** It is off unless `LYZR_API_KEY` is set in `.env`.
+Then `make lyzr-setup` creates the "Dhadkan Alert Writer" agent and saves `LYZR_AGENT_ID`. Dhadkan still
+fetches every fact itself, and a message with a ₹ figure or number no tool returned is refused and falls back
+to the `faults.yaml` template. `DHADKAN_WA_ENGINE=claude|lyzr|template` forces one engine.
+
+**Languages.** Owner messages go out in 12: Hindi, Marathi, Gujarati, Tamil, Telugu, Kannada, Malayalam,
+Bengali, Punjabi, Odia, English and Hinglish. The seven added last (Tamil to Odia, in
+`server/regional_langs.yaml`) are draft translations waiting for a native speaker's review.
+
+What the owner receives (Hindi, from `server/faults.yaml`, not from a language model):
 
 > बंद करने का सोचिए · लूम 1 – मोटर का बेयरिंग घिस रहा है। 2 दिन से आवाज़ बढ़ रही है। अभी ठीक हो सकता है:
 > बेयरिंग 6205 (पुराने जैसा नंबर), ~₹315-680, 1-2 घंटा। 1.5 दिन से ज़्यादा चलाया तो मोटर जल सकती है
 > (~₹2,000)। जवाब दें: 1 = मिस्त्री बुलाओ, 2 = बाद में, 3 = पूरी जानकारी। (अनुमानित दाम और वारंटी, डीलर से पक्का करें।)
 
-*(Output of `server/diagnosis.py`. Inputs: bearing wear, 2 HP motor, estimate 1.5–5 days to the
-maintenance threshold (a range, not a failure date), rising for 2 days. The English version reads "Consider stopping it · Loom 1 – The ball bearing in the
-motor is wearing out … Reply 1 = send mechanic, 2 = later, 3 = details. (Typical prices and
-warranty, confirm with dealer.)")*
+*(English: "Consider stopping it · Loom 1 – The ball bearing in the motor is wearing out … Reply 1 = send
+mechanic, 2 = later, 3 = details. (Typical prices and warranty, confirm with dealer.)" "Consider stopping
+it" is advice: **Dhadkan never stops a machine**, and only a reply of **1** books the mechanic.)*
 
-Every word comes from `server/faults.yaml`, not from a language model. The price is the cited part
-range plus labour at an assumed rate. "Consider stopping it" is advice to the owner: **Dhadkan never stops a
-machine**, and only a reply of **1** books the technician.
+## The factory screen
 
----
+The home screen ([web/src/scene/](web/src/scene/)): the top bar (machines OK / watch / alert, ₹ at risk in
+the next 2 days, the next mechanic visit), **Needs attention** on the left, the 3D factory in the middle, and
+the machine panel on the right when you click a machine.
 
-## How it works
+![Three sheds with their machines, power, air and water lines, Loom 4 in alarm](docs/twin/floor.png)
+
+- **The factory.** Three sheds with their machines running. Pulleys, belts and the loom's shuttle move at
+  the type's **assumed** nameplate speed and stop when the backend says a machine stopped; each machine shakes
+  with its live anomaly score. Around them is the **simulated plant**: transformer, distribution panel,
+  compressor, water tank, grain intake and dispatch, linked by power cables, air and water pipes and product
+  lanes that move only while what feeds them runs. The layout is labelled "simulated layout".
+- **Connections.** Select a machine: the lines it depends on light up, the ones its stop would travel turn
+  orange, the machines it would stop are tagged, and a card gives the ₹ of its breakdown plus idle wages
+  downstream (from `costs.json`; [server/plant.py](server/plant.py), `GET /api/plant`).
+- **Look inside** (or double-click a machine): the machine opened up, the part the diagnosis names coloured,
+  a pull-apart slider, live sound, what a stop would cost, and the repair loop so far (heard → owner told →
+  owner said 1 → mechanic job → verified by sound).
+- **How it works.** An 8-step guided walk: factory → sensor → the model learns normal → something changes →
+  connections → WhatsApp → repair loop → why it helps. It moves the camera and never sends anything.
+- **The machine panel.** Health, live spectrogram, trend against the machine's own alarm level, the diagnosis
+  card with fix-now vs wait in ₹, the owner's Haan / Nahi card (the same path as a WhatsApp reply), the
+  warranty and insurance papers, and the planner's trace for the open case.
+
+| Connections | Look inside |
+|---|---|
+| ![Connections view](docs/twin/connections.png) | ![Look inside view](docs/twin/inside.png) |
+
+Other screens on the same server:
+
+| URL | what it shows |
+|---|---|
+| `/?view=machine&m=A-G1` | one machine close up (the machine twin) |
+| `/?view=phones` | the owner's and the mechanic's WhatsApp, side by side |
+| `/?view=cc` | command centre: all machines, agents, jobs, parts, the planner's trace |
+| `/?view=owner&f=A&lang=hi` | the owner's phone screen in Hindi, with **Claim help** |
+| `/?view=mechanic&f=A` | the mechanic's phone screen |
+| `/?view=mill` | the flour-mill story, step by step (`make serve` first) |
+| `/?view=record` | the live recorder: a phone or laptop mic feeds a real machine |
+
+## The agent: one case from alarm to verified repair
+
+The first alarm on a machine opens its **case**. Every message after that carries the case's id: the owner's
+alert, the owner's reply, chat about the machine, the mechanic's job, the repair and the check afterwards.
+
+```
+alarm ─► case opened ─► owner's WhatsApp alert (at once, from faults.yaml)
+owner replies 1 ─► logged as the approval of the visit
+   find mechanic ─► check parts ─► cost ─► book ─► job on the mechanic's WhatsApp (1 / 2 / 3)
+   part needed ─► owner asked separately ("Reply 1 K7Q2"); only that reply orders it (MOCK dealer)
+   mechanic: "raste mein" ─► photo ─► "ho gaya"
+   verify by sound against the machine's first normal ─► signed repair record ─► line in the khata
+mechanic goes quiet or says 2 ─► reminder, then the next mechanic; the owner is told
+```
+
+- **One planner** ([server/planner/](server/planner/)) handles every event: alarms, owner replies (WhatsApp,
+  owner screen, command centre, chat), voice notes, mechanic replies and no-shows, parts out of stock, repair
+  results, the network coming back and a daily tick. On each event, **Granite** (local, through Ollama) gets
+  the case, the machine's history, the owner's preferences and the order book, and picks its tool calls
+  (`find_mechanics`, `propose_slots`, `check_parts`, `compare_options`, `triage`, `request_measurement`,
+  `ask_owner`, `book_job`, …). Without Ollama, or over its budget, the fixed plan runs instead.
+- **Code decides what is allowed.** Every action goes through an approval gate and a hash-chained audit. Only
+  the owner's own numbered reply approves anything that costs money. A reply with a ₹ amount, number or part
+  number that no tool returned is rejected. No tool can stop, slow or switch a machine
+  ([tests/test_guardrails.py](tests/test_guardrails.py)).
+- **The trace** (event → reasoning → tool calls → approval → outcome, with the engine, tokens and ₹ of each
+  step) is on the command centre's AI Agents page and in the machine panel.
+
+![Planner trace for Loom 4's case: alarm, owner replied 1, part out of stock, mechanic replied, repair done, repair verified](docs/screenshots/agentic/a1-one-case.png)
+
+*One case, start to end, with Ollama off: every step names its engine (template, code, rules).*
+
+Code: [server/modules/repair.py](server/modules/repair.py) (the repair loop, khata),
+[server/maint/agent.py](server/maint/agent.py) (the case, the gate), [server/owner_agent.py](server/owner_agent.py)
+(the owner's chat agent). `DHADKAN_REPAIR_LOOP=0` goes back to a plain job message.
+
+Also built: owner onboarding on WhatsApp ("Namaste", [server/onboard.py](server/onboard.py)), quiet hours and
+power-cut aware timing, a daily digest for watch-level alerts, signed (Ed25519) repair records and a machine
+health passport, signed device readings (`make device-key`, per-device HMAC keys), and the ESP32 vibration
+node sketch in `hardware/` (not yet tested on hardware).
+
+## How detection works
 
 ```mermaid
 flowchart LR
   subgraph Factory["Factory (phone / edge, offline-first)"]
-    MIC["Microphone<br/>10 s clip"] --> AE["Autoencoder<br/>trained on NORMAL sound only<br/>(DCASE 2020 / MIMII DUE)"]
+    MIC["Microphone<br/>10 s clip"] --> AE["Per-machine score<br/>vs its own normal<br/>(DCASE 2020 / MIMII)"]
     VIB["Vibration sensor<br/>(optional)"] --> FT["Fault-type classifier<br/>trained on CWRU labels"]
   end
-  AE -->|"score vs this machine's<br/>own alarm level"| TREND["Trend → time to maintenance threshold (range)<br/>calibrated on NASA IMS<br/>run-to-failure"]
+  AE --> TREND["Trend → time to maintenance threshold (a range)<br/>calibrated on NASA IMS run-to-failure"]
   FT -->|"inner race / outer race / ball"| CARD
   OWNER["Owner's word<br/>'khat-khat', voice note"] --> CARD
-  TREND --> SEV["Severity<br/>Watch · Repair soon ·<br/>Stop now · Replace"]
-  SEV --> CARD["Diagnosis card<br/>server/faults.yaml<br/>part, ₹, labour, warranty,<br/>cost of waiting"]
-  CARD --> WA["WhatsApp<br/>Meta Cloud API → Twilio → SMS<br/>queued when offline"]
-  WA -->|"reply 1"| BOOK["Technician booked"]
-  WA -->|"no reply in 2 h<br/>on Stop now"| SUP["Supervisor"]
-  WA -.->|"never"| STOP["✗ stop the machine"]
+  TREND --> SEV["Severity<br/>Watch · Repair soon · Stop now · Replace"]
+  SEV --> CARD["Diagnosis card<br/>server/faults.yaml<br/>part, ₹, labour, warranty, cost of waiting"]
+  CARD --> AGENT["Case + planner<br/>(Granite, local)"]
+  AGENT --> WA["WhatsApp in the owner's language<br/>queued when offline"]
+  WA -->|"reply 1"| AGENT
+  AGENT -.->|"never"| STOP["✗ stop the machine"]
 ```
 
-1. **Listen.** One conv autoencoder per machine type learns what *normal* sounds like. It never sees
-   a fault in training. A clip's score is its reconstruction error relative to that machine's own
-   alarm level (1.0 = alarm).
-2. **Trend.** The score's recent trend is projected to the maintenance threshold, set from the level at
-   which real bearings reached failure on the NASA IMS rig. The output is a severity band and the time to the
-   maintenance threshold as a range (low to high days), or no estimate when the trend is not significant.
-   It is never a failure date.
-3. **Name it.** With a vibration sensor, a random forest trained only on CWRU's labelled bearing
-   faults says inner race, outer race or ball. Without one, the owner's word for the sound
-   ("khat-khat", "seeti") picks the fault. The card says which source named it.
-4. **Diagnose.** `server/faults.yaml` covers seven faults: bearing wear, misalignment, imbalance,
-   belt slip, cavitation, motor winding and looseness. Each entry has:
-   - a plain explanation in Hindi, Marathi and English
-   - whether it is repairable, and why
-   - the part, a typical ₹ range with its source, labour hours and technician type
-   - misuse causes, warranty and what voids it
+1. **Listen.** Each machine learns its own normal. Its score is measured against its own alarm level
+   (1.0 = alarm). The models never see a fault in training. On the test data, the machine's own loudness
+   (RMS) beat our autoencoder on most units, so loudness is the chosen detector for sound; the autoencoder is
+   kept and reported.
+2. **Trend.** The recent trend is projected to the maintenance threshold, set from where real bearings
+   reached failure on NASA IMS. The output is a severity band and a range of days, or no estimate when the
+   trend is not significant. It is never a failure date.
+3. **Name it.** With a vibration sensor, a random forest trained only on CWRU's labelled bearing faults says
+   inner race, outer race or ball. Without one, the owner's word for the sound picks the fault. The card says
+   which source named it.
+4. **Diagnose.** `server/faults.yaml` covers seven faults (bearing wear, misalignment, imbalance, belt slip,
+   cavitation, motor winding, looseness), each with a plain explanation, the part, a cited ₹ range, labour,
+   misuse causes and what voids the warranty.
+5. **Tell the owner and fix it.** The case opens, the owner gets the WhatsApp alert, and the agent takes over
+   from the owner's 1. With no network, alerts queue and go out when it returns.
 
-   Severity (Watch / Repair soon / Stop now / Beyond repair) comes from the score trend and the
-   days range. The cost of waiting vs fixing now comes from the factory's cost profile.
-5. **Tell the owner.** A WhatsApp message goes out in the owner's language, with a 5 s before/now
-   audio clip and a spectrogram.
-   - **1** books the technician, **2** means later, **3** sends the full card.
-   - A Stop-now alert with no reply in 2 h goes to the supervisor.
-   - With no network, alerts queue, fall back to SMS, and send when the network returns.
+## Warranty and insurance: "can I claim this repair?"
 
-### Warranty and insurance: "can I claim this repair?"
+Owners often pay for repairs their warranty or insurance would have covered, because the papers sit in a
+drawer. Dhadkan keeps each machine's papers and checks them on every alert
+([server/coverage.py](server/coverage.py)).
 
-Owners of small factories often pay for repairs that their machine's warranty or insurance would have
-covered, because the papers sit in a drawer and nobody checks them when the machine starts making noise.
-Dhadkan keeps each machine's papers and checks them on every alert ([server/coverage.py](server/coverage.py)).
+- **Upload once** in the machine panel (PDF, photo or text), or send a photo of the paper on WhatsApp.
+- **Read:** offline, a rule reader handles text and text PDFs. With `ANTHROPIC_API_KEY` set and the owner's
+  yes on WhatsApp, Claude reads photos and scanned PDFs into fields, each with an exact quote from the paper.
+- **Decide in code**, not by a model: dates against validity, then the paper's own covers and exclusions
+  (a specific exclusion beats a specific cover, which beats a general exclusion). Defect-only cover is "ask
+  the company", and a repair below the policy's deductible is flagged.
+- **Tell the owner** in one extra line of the alert, and **reply 4** (or **Claim help** on the owner screen)
+  gives the steps and a short claim letter with the sound evidence.
 
-1. **Upload once.** In the machine's side panel (click a machine on the Digital Twin), upload the warranty
-   card, insurance policy, invoice, AMC or manual as a PDF, photo or text file. The owner can also just send
-   a photo or PDF of the paper on WhatsApp; it is filed against the machine of their latest alert.
-2. **Read.** With `ANTHROPIC_API_KEY`, and once the owner has said yes to it on WhatsApp ("1" and a code; "revoke"
-   ends it), Claude Fable 5.2 reads the paper (PDFs and photos too) into fields
-   through a JSON schema, with an exact quote from the paper for each field: who issued it, number, valid
-   from and till, what it covers and excludes, deductible, claim deadline, claim steps, whom to call, and
-   what voids it. Offline, a rule reader handles text and text PDFs.
-3. **Decide in code.** When a fault is named, plain code (not the model) compares the date with the
-   validity and looks the fault up in the paper's own covers and excludes lists. A specific exclusion
-   ("V-belts") beats a specific cover ("motor bearings"), which beats a general exclusion ("wear and
-   tear"), which beats a general cover ("manufacturing defects"). A cover that only applies to defects is
-   "ask the company", not "claimable". A policy pays only above its deductible, and the alert says when the
-   repair costs less than the deductible.
-4. **Tell the owner, in their language.** The WhatsApp alert gets one more line, for example:
+The sample papers in [data/sample_docs/](data/sample_docs/) are made up and say so. "Likely claimable" is
+advice; the line always tells the owner to confirm with the company.
 
-   > ✅ वारंटी (Shree Ganesh Looms Pvt. Ltd., 11-08-2027 तक) में यह कवर है: क्लेम हो सकता है, ~₹315-₹680 बचेंगे।
-   > मरम्मत से पहले 1800-000-4471 (sample) पर बताएं (7 दिन के अंदर)। कंपनी के देखने से पहले मशीन किसी से न
-   > खुलवाएँ, वरना क्लेम रद्द हो सकता है। छोड़ दिया और मोटर जल गई तो वह ब्रेकडाउन बीमा (Suraksha General Insurance
-   > Co. Ltd.) में कवर है (₹5,000 कटौती के बाद)। 4 = क्लेम मदद।
+![Warranty and insurance panel](docs/screenshots/digital-twin/5-papers.png)
 
-   *(Loom 1, bearing wear, with the sample papers. English: "The warranty covers this: likely claimable,
-   saves about ₹315-680. Call the company before any repair, within 7 days. Don't let anyone open the
-   machine before the company sees it, or the claim can be refused. If it is left and the motor burns, the
-   insurance covers that breakdown after the ₹5,000 deductible. Reply 4 = claim help.")*
-5. **Reply 4 = claim help.** The owner gets the claim steps, the contact, what to keep ready (card number,
-   serial number, invoice, photos, the Dhadkan sound report) and a short claim letter in English, with the
-   sound evidence, ready to forward to the company. The owner screen has the same button.
-
-Languages: Hindi, Marathi, Gujarati, Tamil, Telugu, Kannada, Malayalam, Bengali, Punjabi, Odia, English and
-Hinglish on WhatsApp. The agent answers questions about
-the papers in any of its languages ("insurance kab tak hai?") through `read_machine_documents`, and never
-decides coverage itself. The sample papers in [data/sample_docs/](data/sample_docs/) are made up and say
-so; Loom 1 (A-G1) has a warranty card, a machinery breakdown policy and an invoice, Pump 1 (A-P1) has an
-expired warranty, and Loom 1 at Gupta (B-G1) has only a policy. "Likely claimable" is advice, not a
-promise: the line always tells the owner to confirm with the company.
-
-API: `GET/POST /api/docs/{machine}`, `DELETE /api/docs/{machine}/{doc}`, `GET /api/coverage/{machine}?lang=hi`,
-`GET /api/claim/{machine}?lang=hi`. Tests: [tests/test_coverage.py](tests/test_coverage.py).
-
-![Warranty and insurance panel for Loom 1](docs/screenshots/digital-twin/5-papers.png)
-
-### Beyond the alert
-
-- **Understand:** when neither the vibration classifier nor the owner names the fault, Granite (local Ollama)
-  looks at the spectrograms, trend and profile ([server/understand.py](server/understand.py)). It
-  returns a fault, confidence, evidence and a hand check ("motor ka end garam hai?"). Prices still come
-  from faults.yaml. Unsure → "mechanic check needed". No key or offline → rules, "expert check pending".
-- **Fix, end to end:** the owner's "1" to an alert hands the whole repair to the maintenance agent
-  ([server/modules/repair.py](server/modules/repair.py), [docs/DEMO_AGENT.md](docs/DEMO_AGENT.md)). That reply is
-  logged as the approval of the visit; the agent finds a mechanic, books them, sends the job to the mechanic's
-  WhatsApp (1 / 2 / 3, "raste mein", photo + "ho gaya"), reminds a mechanic who goes quiet and re-plans with the
-  next one, asks the owner separately before ordering a part (only "1 <code>" orders it, from a MOCK dealer),
-  verifies the repair, signs the record and writes a line in the machine's **khata** ("khata" on WhatsApp shows it).
-  Every owner message is in the owner's language. `DHADKAN_REPAIR_LOOP=0` goes back to the plain job text
-  ([server/fix.py](server/fix.py)), which is refused in code without the owner's logged approval. A weekly parts
-  forecast counts machines per part and area.
-- **Prove:** after the repair, a 60 s re-record says Theek ho gaya / Aadha theek / Repair kaam nahi
-  aaya ([server/prove.py](server/prove.py)). The repair record is signed (Ed25519) as a PDF for
-  warranty. A machine health passport (grade A–D, numbers only) can be shared for a sale or a loan.
-- **Setup:** an owner sends "Namaste" on WhatsApp and answers a few questions in their language
-  (factory type, machines, shifts, power cuts, contacts). Then 30 s per machine starts its learning
-  period ([server/onboard.py](server/onboard.py), [data/presets.yaml](data/presets.yaml)).
-- **Screens:** `?view=owner&f=A&lang=hi` (owner, phone, white, big Devanagari),
-  `?view=mechanic&f=A` (visits, parts, history), and the 3D cluster screen.
-- Languages: Hindi, Marathi, Gujarati, English and Hindi in Roman script, plus Tamil, Telugu, Kannada,
-  Malayalam, Bengali, Punjabi and Odia (one block each in `server/regional_langs.yaml`, draft translations
-  awaiting a native speaker's review; their voice notes use MMS-TTS, not yet evaluated). Alert timing respects quiet
-  hours and power cuts; watch-level alerts go into one daily digest.
-
-More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/JUDGES.md](docs/JUDGES.md).
-
-## Run it
+## Rebuild the results
 
 ```bash
-make setup     # .venv (Python 3.12) + pip, npm ci
-make data      # real data: DCASE 2020 Task 2 dev, NASA IMS, CWRU, MIMII DUE gearbox (see "Limitations" for the subset)
-make train     # anomaly models, CWRU fault classifier, IMS calibration, docs/RESULTS.md
-make demo      # web app + API on :8600, opens the browser
-make eval-agent  # the planner's scenarios: the mock policy; `--live` (LIVE=1) runs them on Granite
+make data        # real data: DCASE 2020 Task 2, NASA IMS, CWRU, MIMII DUE gearbox
+make train       # anomaly models, CWRU fault classifier, IMS calibration, docs/RESULTS.md
+make results     # regenerate docs/RESULTS.md and the table below from docs/runs/
+make eval-agent  # the planner's 40 scenarios on a scripted policy; LIVE=1 runs them on Granite
+make mill        # the flour-mill story headless
 ```
 
-Trained models and evaluation records are committed, so you only need `make data` and `make train` to
-reproduce the results. The live demo needs `make demo-data` (the replayed clips), as in the steps above.
-On native Windows (PowerShell, no make): `.\dev.ps1 setup`, `.\dev.ps1 demo`, `.\dev.ps1 test`,
-`.\dev.ps1 eval-agent`; `.\dev.ps1 help` lists every task.
-
-Trained models and evaluation records are committed, so `make setup && make demo` runs without
-`make data` and `make train`, except the audio and vibration replay, which reads the raw files.
-
-**The flour-mill story (PS 4.3, start here):** `make serve`, then open
-`http://127.0.0.1:8600/?view=mill`. One chakki learns its own normal for 3 days, runs normally, then
-real recorded fault sounds arrive while the network is cut. Dhadkan detects the change, explains it,
-opens a case, finds a technician, cites typical costs and asks the owner. Nothing is booked until the
-owner says yes. After the visit it checks the machine against its original normal. Readings are real
-MIMII DUE gearbox recordings; the mill, people, stock, clock, network cut and repair are labelled demo
-or simulated. Headless: `make mill`. Device readings (phone, ESP32 vibration node, uploads):
-`/api/ingest`, try `python -m tools.sim_device --vibration --fault-after 30`.
-
-**Command centre (`?view=cc`):** the 3D digital twin of the three demo factories, a
-telemetry table, the agents' recommendations and workflows, and 12 sections (machines, live telemetry,
-predictive maintenance, AI agents, maintenance jobs, technicians, spare parts, analytics, event history,
-settings). The eight named agents work every reading: Settings → *Demo scenario* switches a blower to its
-recorded fault clips, then *DEMO · play readings* advances the clock; approve the visit on the
-recommendation, report the repair on the machine, and the verification agent checks it against the
-machine's first learned normal. See docs/ARCHITECTURE.md "Command centre and agents".
-
-**Demo mode** (button in the top bar of the earlier cluster screen, `?view=cluster`):
-1. It replays NASA IMS test 2, bearing 1 as Loom 1's motor bearing. That bearing failed on the outer
-   race in February 2004 after about 7 days.
-2. When the health score crosses the alarm, the CWRU classifier names the fault from the real
-   vibration.
-3. The alert goes to the WhatsApp number typed into the box.
-
-To send for real, copy `.env.example` to `.env` and fill in one provider:
-
-| provider | keys | note |
-|---|---|---|
-| Meta WhatsApp Cloud API | `WA_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | free test number; it reaches only the numbers registered on it |
-| Twilio WhatsApp Sandbox | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | the judge first sends the sandbox join code; media needs `PUBLIC_BASE_URL` |
-| Twilio SMS (fallback) | `TWILIO_SMS_FROM` | used when WhatsApp fails |
-| Your own WhatsApp (built-in link) | `WHATSAPP_PROVIDER=web`, `WA_WEB_TOKEN` | instant, free, no templates; unofficial (see below) |
-
-With no keys, every message is built, logged and shown as **dry run**: nothing is sent, and the UI
-says so. Reply webhooks:
-- `/webhooks/whatsapp` (Meta): GET verify, POST signed with `X-Hub-Signature-256`
-- `/webhooks/twilio`: signed with `X-Twilio-Signature`
-- `/webhooks/waweb` (built-in link): `Authorization: Bearer $WA_WEB_TOKEN`, or from this computer only
-
-Badly signed replies are rejected.
-
-**Login.** Approving, starting a demo, reading or changing a machine's papers and reporting a repair need a role
-(`server/auth.py`). Set `DHADKAN_OWNER_TOKEN` (and `DHADKAN_TECH_TOKEN`, `DHADKAN_VIEWER_TOKEN`) in `.env` before a
-real factory or a tunnel; the screens then ask for the code once. With none set, a browser on this computer is the
-owner (demo login) and a visitor through a tunnel is read only.
-
-**Your own WhatsApp (built-in link, `tools/wa-web`).** Dhadkan sends from your own number by linking to
-it like WhatsApp Web, so an alert arrives the moment it fires, in the owner's language, with the choices
-numbered (1 send mechanic, 2 later, 3 details). The reply comes back the same way and shows on the alert
-card ("owner replied 1 (book)"); booking still needs that yes. Needs Node.js 20+.
-1. In `.env`: `WHATSAPP_PROVIDER=web`, `WA_WEB_TOKEN=<any long random text>`, and the number to alert in
-   `DHADKAN_PHONE_A` (or type it in Demo mode).
-2. `cd tools/wa-web`, `npm install`, `npm start` (it reads `WA_WEB_TOKEN` from the `.env`). Scan the QR
-   it prints with WhatsApp: Settings > Linked devices > Link a device. The login is kept in `tools/wa-web/auth` (git-ignored), so you scan only once.
-3. Start Dhadkan (`make demo` / `.\dev.ps1 demo`) and click Alert.
-
-Alerting your own number works, but it lands in "Message yourself" and your phone won't ring, so for a
-demo alert a second phone. This is not Meta's official API: WhatsApp can ban a number that sends automated
-messages. The link spaces messages 3 s apart and stops at 30 an hour (`WA_WEB_GAP_MS`, `WA_WEB_CAP`); keep
-it to your own factory's alerts and never use it for bulk messages. Only replies from the numbers in `.env` (`DHADKAN_PHONE_*`, `DHADKAN_SUPERVISOR_*`,
-`DHADKAN_MECHANIC_*`, `OWNER_PHONE`, `DHADKAN_DEMO_TO`, plus `WA_WEB_ALLOW`) and from numbers Dhadkan has
-alerted (such as the one typed in Demo mode) reach Dhadkan; other chats and groups are ignored. If the link is down or not scanned yet,
-alerts wait in the outbox and go out when it is back.
-
-```bash
-make test      # pytest: faults.yaml schema, severity mapping, WhatsApp payloads + webhooks, no-stop guardrail, offline queue, …
-make lint      # ruff + black, eslint + prettier + tsc; zero warnings
-make results   # regenerate docs/RESULTS.md and the summary below from docs/runs/
-```
+Trained models and evaluation records are committed, so you only need these to reproduce the numbers.
 
 ## Results
 
@@ -492,102 +356,67 @@ The summary below is written by `python -m edge.results` from the records in `do
 *Generated by `python -m edge.results`; details and sources in docs/RESULTS.md.*
 <!-- results:end -->
 
+How to read this honestly:
+
+- **Sound alone is weak.** Every machine type is below the DCASE baseline, and fan and valve are near chance.
+  The chosen sound detector (loudness) has a held-out AUC of 0.72 with 4.9% false alarms (RESULTS.md 1c), and
+  loudness also moves with phone placement and shed noise.
+- **The early-warning numbers are four bearings, all vibration.** They are chosen leave-one-out, but four
+  cases are not enough to promise "days before it breaks", and the bearings that did not fail still raised
+  many false alarms.
+- **Fault type works on vibration, not on phone audio**, and fails on a CWRU fault size it never saw.
+
 ## What doesn't work yet
 
-- **The repair loop has only run on the Demo-mode replay and simulated phones.** Mechanics, dealers and orders are
-  DEMO / MOCK (data/demo/technicians.json, data/sim/parts_mock.json): an order is recorded, never sent to a shop. In
-  Demo mode the repair is "verified" on the healthy start of the same NASA IMS run, labelled SIMULATED in the signed
-  record and DEMO in the khata. The khata's rupees are faults.yaml's typical ranges, not the bill; reading the bill
-  into the khata is not built yet. Its Tamil ... Odia text is a draft awaiting a native speaker.
-
-- **Microphone ≠ vibration.** The fault-type classifier works on vibration (CWRU, IMS). It does not
-  apply to phone audio. From sound alone, the owner's word names the fault, which is a weak label.
-- **Classifier transfer is partial.** It was trained on one bearing (SKF 6205, 12 kHz) and applied
-  to another (Rexnord ZA-2115, 20 kHz) through geometry-normalised defect orders. It fails on a CWRU
-  fault size it never saw (see RESULTS.md).
-- **Four failures.** NASA IMS has four run-to-failure bearings. The failure level and trend window
-  are chosen leave-one-out, but that is still only four cases. The time to the maintenance threshold is an
-  extrapolation of the trend with a range, not a physical wear model, and never a failure date.
-- **DCASE training subset.** Bandwidth limited training to the first 100 normal clips per machine ID
-  (about a tenth of the official train split). Evaluation uses the full official test split.
-- **Sound-only detection is weak for fan and valve.** On the official split they are near chance, and
-  every machine type is below the DCASE baseline on most IDs (table above). So in the scripted MIMII
-  replay (the **Demo** switch), the "faulty" blower is never warned about, and the alarms that fire are
-  healthy machines crossing their alarm level, about 1 reading in 10 by design. **Demo mode** (the
-  NASA IMS bearing) is the replay where the score really climbs to failure.
-- **Prices and warranties** in `faults.yaml` are typical listed prices from cited Indian sources,
-  accessed 2026-11-16. They are not quotes. Labour hours have no published source (`source: null`).
-  Downtime cost, output per hour and the technician rate (`data/sim/costs.json`) are **assumptions**
-  that a factory replaces with its own numbers.
-- **Simulation.** Factories, owners, phone numbers and locations in `data/sim/cluster.json` are
-  invented, and those numbers are never messaged. Growing faults on the machines other than the
-  Demo-mode loom are synthetic mixes of real recordings, labelled SYNTHETIC on screen.
-- **A loudness threshold beats our autoencoder** on most units of the official split (RESULTS.md 1b).
-  We haven't switched detectors: that needs fresh field data, not the test split we already looked at.
-- **No Android app.** The `.tflite` is exported and timed on a laptop CPU. Phone speed and battery are
-  not measured.
-- **WhatsApp has been used through the built-in link only** (`tools/wa-web`, unofficial, one Mac, 28 Nov 2026).
-  Templates still need Meta approval (docs/WHATSAPP_TEMPLATES.md). Spoken alerts (`server/voice.py`) exist; only
-  the languages in `docs/runs/tts_*.json` were evaluated, on a laptop.
-- **Granite's diagnosis is not evaluated on CWRU yet:** `scripts/eval_understand.py` runs it (Ollama, slow on CPU).
-- **No field recordings and no owner interviews yet.** Every factory, owner and phone number in the
-  demo is invented. `scripts/score_recording.py` and docs/FIELD_NOTES.md are ready for the first visit.
-- **The detector is the machine's own loudness.** Chosen on selection units and reported on held-out
-  units (RESULTS.md 1c): held-out AUC 0.72, false alarms 4.9%, and two held-out units at or below chance.
-  Loudness also moves with phone placement and shed noise; after a change of speed or load (gearbox
-  target domain) false alarms reach 40% and 60% on two of three sections. A recalibration needs the owner's approval for that reason.
-- **Time to threshold is rough.** On NASA IMS, errors are a week or more and the 80% range holds the
-  truth 57-89% of the time (RESULTS.md 3b). It is a maintenance planning range, never a failure date.
-- **The agent is evaluated on synthetic machines** (200 fault-injection runs, RESULTS.md 6) and one
-  recorded story (RESULTS.md 5). Its technicians are demo data and its stock is mock; a real factory
-  replaces `data/demo/technicians.json`. Post-repair readings in the story are normal recordings of
-  the same unit, not a real repair.
-- **The 3D twin's stopped / no-signal states are demo controls.** Dhadkan's sensors report readings, not
-  power state: in the cluster, "stopped" and "sensor lost" are set with the panel's *Simulate* buttons and
-  labelled simulated. A real install would mark a machine stopped from its own quiet readings
-  (`edge/baseline.py` "not running") or the owner's word. Frame rate was measured on one Mac only.
-- **The command centre's machines are sound-only.** Temperature and vibration columns say "no sensor";
-  RPM is the nameplate figure (an assumption). On the replayed blower recordings the loudness detector is
-  intermittent for fan id_00 (B-F1, A-F1: a fault reading every few cycles, so the case stays at "measure
-  again") and persistent for fan id_02 (C-F1, C-F2), which the scenario uses. Performance counts only
-  "reported running per reading cycle"; there is no production counter, so no OEE.
-- **The planner has not been run on Granite for the full record.** Its evaluation (RESULTS.md 8, 40
-  scenarios, 0 gate violations) uses a scripted mock policy, so it measures the planner's code (gate,
-  grounding, re-planning, bounds, languages), not Granite's judgement; `make eval-agent LIVE=1` is the
-  live run. Without a key the planner hands every case to the fixed plan. The named agents on the
-  command centre's board are deterministic modules: their one-line reasoning is written by code.
-- **The planner's world is demo data.** Orders (`data/demo/orders.json`), technicians, ratings and
-  dealer stock with equivalent parts are invented and labelled; production lost per hour and breakdown
-  costs are assumptions (`data/sim/costs.json`). A photo request is stored, not analysed.
-- **ESP32 node untested on hardware.** `hardware/esp32_vibration` is written; the server side is
-  tested with a simulated device only.
-- **Add-on modules** (`server/modules`, docs/ADDONS_PLAN.md): the registry, the reply codes, payload-bound approvals,
-  permissions and the text check are built; of the 13 planned modules only the registry is. Permissions cover the
-  cloud reading of papers; the WhatsApp alert writer (`server/wa_agent.py`) still sends alert facts to Claude when a
-  key is set, and recordings are still kept without asking. Module questions do not wait for quiet hours yet. Texts
-  in seven languages are drafts.
-- **The agent cannot control a machine.** No tool stops, slows or switches one; paid actions need the
-  owner's approval for that case (`tests/test_maint_agent.py`, `tests/test_guardrails.py`).
+- **No field data.** No recordings from a real shed and no owner or mechanic interviews yet.
+  `scripts/score_recording.py` and docs/FIELD_NOTES.md are ready for the first visit.
+- **The repair loop has only run on the Demo-mode replay and simulated phones.** Mechanics, dealers and orders
+  are DEMO / MOCK: an order is recorded, never sent to a shop. In Demo mode the repair is "verified" against
+  the healthy start of the same NASA IMS run, labelled SIMULATED in the signed record.
+- **The planner has not been evaluated on Granite for the record.** Its 40 scenarios (0 gate violations,
+  RESULTS.md 8) use a scripted policy, so they test the gate, grounding and re-planning code, not Granite's
+  judgement. `make eval-agent LIVE=1` is the live run. Granite's diagnosis (`server/understand.py`) is not
+  evaluated on CWRU yet.
+- **WhatsApp has been used through the built-in link only**, on one Mac. It is unofficial; Meta and Twilio are
+  coded and tested with fakes. Meta templates still need approval.
+- **DCASE training subset.** Bandwidth limited training to the first 100 normal clips per machine ID (about a
+  tenth of the official train split). Evaluation uses the full official test split.
+- **Time to threshold is rough**: errors of a week or more on NASA IMS, and the 80% range holds the truth
+  57-89% of the time (RESULTS.md 3b).
+- **Prices** in `faults.yaml` are typical listed prices from cited Indian sources (accessed 2026-11-16), not
+  quotes. Labour hours have no published source. Downtime cost and output per hour are assumptions a factory
+  replaces with its own.
+- **Seven of the 12 languages are drafts** awaiting a native speaker. Spoken alerts exist; only the languages
+  in `docs/runs/tts_*.json` were evaluated, on a laptop.
+- **No Android app.** The `.tflite` is exported and timed on a laptop CPU; phone speed and battery are not
+  measured. The ESP32 node is written and signs its readings, but is untested on hardware, and its 1 kHz
+  sampling cannot feed the CWRU classifier.
+- **Stopped and no-signal states in the 3D factory are demo controls** (the panel's *Simulate* buttons).
+  Frame rate was measured on one Mac only.
+- **Cloud calls that are opt-in:** with `ANTHROPIC_API_KEY` set, the alert writer (`server/wa_agent.py`) sends
+  alert facts to Claude, and Claude reads photos of papers after the owner agrees. With `LYZR_API_KEY`, Lyzr
+  writes the alerts. Without these keys nothing leaves the computer except WhatsApp messages.
 
 ## What is in here
 
 ```
-data/     real.py (DCASE 2020, NASA IMS, CWRU, demo subset), download.py (MIMII DUE gearbox), presets.yaml, sim/ (assumptions)
-edge/     features, autoencoder + TFLite, train.py, adapt.py (learning, drift, noisy shed), listen_eval.py (RMS baseline,
-          edge cost), faulttype.py (CWRU), ims.py (run-to-failure + demo pack), results.py
-server/   app.py, faults.yaml + diagnosis.py, understand.py (Granite), owner_alerts.py, notify/ (WhatsApp, SMS, policy,
-          queue, media), fix.py, prove.py, onboard.py, forecast.py, imsdemo.py, agent.py, folk.py, registry.py, route.py,
-          maint/ (case store, approval gate, fixed plan, sync), planner/ (events, Granite planner, tools, grounding, Guardian, evaluate), kb.py (RAG), a2a/ (A2A)
-web/      React + Vite + react-three-fiber: 3D cluster screen, owner and mechanic phone screens, Demo mode,
-          the live recorder PWA (?view=record: a phone or the laptop mic feeds a real machine)
-scripts/  eval_understand.py (Granite vs rules), score_recording.py (field recordings), tunnel.py (HTTPS + QR for
-          the phone), live_trial.py (measured live trial)
-tools/    demo_gif.py
-docs/     JUDGES.md, ARCHITECTURE.md, RESULTS.md (generated), PITCH.md, DEMO_SCRIPT.md, DEMO_LIVE.md (a real fan), DEMO_WHATSAPP.md (both sides on WhatsApp),
-          DEMO_GRANITE.md, GRANITE.md, WHATSAPP_TEMPLATES.md,
+data/     real.py (DCASE 2020, NASA IMS, CWRU), download.py (MIMII DUE), presets.yaml, sim/ (plant, costs, cluster: simulated)
+edge/     features, autoencoder + TFLite, train.py, adapt.py, listen_eval.py (RMS baseline), faulttype.py (CWRU),
+          ims.py (run-to-failure + demo pack), results.py
+server/   app.py, faults.yaml + diagnosis.py, owner_alerts.py, notify/ (WhatsApp, SMS, queue), maint/ (cases, approval
+          gate, fixed plan), planner/ (events, Granite planner, tools, grounding, Guardian, evaluate), modules/ (repair
+          loop, khata), coverage.py (papers), plant.py, prove.py, onboard.py, factory/flow.py, wa_agent.py
+web/      React + Vite + react-three-fiber: the factory screen (src/scene), machine panel, command centre, owner and
+          mechanic phones, Demo mode, the live recorder
+tools/    wa-web (the built-in WhatsApp link), demo_gif.py, sim_device.py, lyzr_agent.py
+hardware/ esp32_vibration (untested on hardware)
+docs/     RESULTS.md (generated), ARCHITECTURE.md, DEMO_AGENT.md, DEMO_WHATSAPP.md, DEMO_LIVE.md, JUDGES.md,
           FIELD_NOTES.md, runs/ (every evaluation record cited anywhere)
 tests/    pytest
 ```
+
+More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/JUDGES.md](docs/JUDGES.md) and
+[SUBMISSION.md](SUBMISSION.md).
 
 ## Data credits
 
