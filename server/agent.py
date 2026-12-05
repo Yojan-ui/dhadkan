@@ -17,7 +17,7 @@ from typing import Any
 
 from edge import adapt
 
-from . import alerts, costs, forecast, provider, registry, route
+from . import alerts, costs, forecast, plant, provider, registry, route
 from .config import PARTS
 from .sim import Cluster
 
@@ -160,6 +160,14 @@ class Tools:
             est = forecast.from_history(hist, self.c.cfg["tick_hours"], m["source"])
             cost = costs.breakdown(m["factory"], m["type"], known, self.c.cfg["service_hours"][m["type"]])
             p_soon = forecast.p_before(est, RISK_HORIZON_DAYS)
+            stops = [d["id"] for d in plant.downstream(mid) if d["machine"] and d["id"] in self.c.machines]
+            casc = costs.cascade(
+                m["factory"],
+                m["type"],
+                [self.c.machines[s]["type"] for s in stops],
+                known,
+                self.c.cfg["service_hours"][m["type"]],
+            )
             rows.append(
                 {
                     "machine_id": mid,
@@ -173,6 +181,8 @@ class Tools:
                     "known_fault": known,
                     "days_to_fault_level": {k: est.get(k) for k in ("status", "low", "mid", "high", "level")},
                     "rupees_at_risk": 0 if learning else round(p_soon * cost["breakdown_cost_inr"]),
+                    "stops": stops,  # SIMULATED layout (data/sim/plant.json)
+                    "rupees_at_risk_with_stops": 0 if learning else round(p_soon * casc["with_stops_inr"]),
                     "learning": learning,
                     "registry": (
                         None

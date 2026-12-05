@@ -45,3 +45,29 @@ def breakdown(factory: str, mtype: str, fault: str | None, service_h: float) -> 
         "breakdown_cost_inr": round(down * per_hour + markup),
         "saved_inr": round(hours_saved * per_hour + markup),
     }
+
+
+def cascade(
+    factory: str, mtype: str, stops: list[str], fault: str | None, service_h: float
+) -> dict[str, Any]:
+    """Breakdown cost of one machine, and of it together with the machines it stops downstream.
+
+    `stops` are the machine types (cluster.json 'type') that stop with it (server/plant.py, SIMULATED layout).
+    The factory's lost output per hour is counted once, as in breakdown(): the line already stands still.
+    What the stopped machines add is their own idle workers for the same downtime (the failed machine's).
+    Every number comes from data/sim/costs.json (ASSUMPTIONS); this is an estimate, not a measurement.
+    """
+    c = load()
+    alone = breakdown(factory, mtype, fault, service_h)
+    down = alone["unplanned_downtime_h"]
+    idle = sum(c["workers_idle"][t] for t in stops)
+    extra = round(down * idle * c["wage_per_hour_inr"])
+    return {
+        "downtime_h": down,
+        "machines_stopped": len(stops),
+        "extra_workers_idle": idle,
+        "alone_inr": alone["breakdown_cost_inr"],
+        "extra_idle_inr": extra,
+        "with_stops_inr": alone["breakdown_cost_inr"] + extra,
+        "basis": "estimate · simulated layout · assumptions in costs.json",
+    }

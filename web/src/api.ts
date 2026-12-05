@@ -53,6 +53,8 @@ export interface Machine {
   band_z: number[] | null;
   forecast: Forecast | null;
   rupees_at_risk: number;
+  /** what it stops downstream (SIMULATED layout) and rupees at risk with them (estimate, costs.json) */
+  cascade?: { stops: string[]; rupees_at_risk_with_stops: number };
   /** running: false = confirmed stopped; null = unknown (sensor lost or no reading yet) */
   operating?: {
     running: boolean | null;
@@ -300,6 +302,8 @@ export interface Factory {
   owner: string;
   language: string;
   phone: string;
+  /** scheduled load-shedding on the factory clock (ASSUMPTION, cluster.json) */
+  power_cuts?: [string, string][];
 }
 export interface EvalCond {
   auc: number;
@@ -325,7 +329,52 @@ export interface EvalType {
   }[];
   tflite: { size_bytes: number; max_rel_score_diff_vs_keras: number };
 }
+export type EdgeKind = "power" | "air" | "water" | "material";
+export interface PlantNode {
+  x: number;
+  z: number;
+  rot?: number;
+  role?: string;
+  kind?: string;
+  label?: string;
+}
+export interface PlantEdge {
+  from: string;
+  to: string;
+  kind: EdgeKind;
+}
+export interface WhatIf {
+  stops: string[];
+  stops_all: { id: string; depth: number; machine: boolean }[];
+  shared: Partial<Record<"power" | "air" | "water", string[]>>;
+  downtime_h: number;
+  machines_stopped: number;
+  alone_inr: number;
+  extra_idle_inr: number;
+  with_stops_inr: number;
+  planned_saves_inr: number;
+  planned_saves_h: number;
+  basis: string;
+}
+/** SIMULATED layout (data/sim/plant.json): where things stand and how they are linked. */
+export interface Plant {
+  note: string;
+  label: string;
+  shed: { w: number; d: number; roof: number; gate: [number, number] };
+  kinds: Record<string, string>;
+  factories: Record<
+    string,
+    {
+      process: string;
+      machines: Record<string, PlantNode>;
+      utilities: Record<string, PlantNode>;
+      edges: PlantEdge[];
+    }
+  >;
+  whatif: Record<string, WhatIf>;
+}
 export interface Meta {
+  plant?: Plant;
   factories: Factory[];
   technician: {
     name: string;

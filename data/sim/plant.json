@@ -1,0 +1,119 @@
+{
+  "_note": "SIMULATED layout, for the demo. Where each machine stands, the power wiring, air and water lines and which machine feeds which are made up so the 3D floor and the 'what it stops' estimate have something to show. The machine sounds are real recordings (data/sim/cluster.json 'source'); nothing in this file is. A real factory draws its own.",
+  "_coords": "Metres in the shed's own frame: x along the shed (left to right seen from the road), z towards the road (the gate is at +z). Utility nodes have no sensor and are scenery ('not monitored').",
+  "_edges": "kind: power (feeder -> load), air (compressor -> user), water (tank -> pump -> user), material (upstream -> downstream: when the upstream machine stops, the downstream one runs out of work and stops). Only material edges carry a stop downstream. same_model links come from the registry (Contagion), not from here.",
+  "shed": { "w": 8.4, "d": 6.0, "roof": 3.0, "gate": [-0.9, 0.9] },
+  "kinds": {
+    "transformer": "11 kV / 433 V transformer",
+    "db": "distribution panel",
+    "compressor": "air compressor + receiver",
+    "tank": "water tank",
+    "sump": "test sump",
+    "hopper": "intake hopper",
+    "dispatch": "dispatch bay",
+    "grid": "incoming power line"
+  },
+  "factories": {
+    "A": {
+      "process": "weaving shed: the blower clears lint and feeds the loom's air; two pumps run the humidifier water loop, one on duty, one standby",
+      "machines": {
+        "A-F1": { "x": -2.5, "z": -1.25, "rot": 0, "role": "lint and air blower for the loom" },
+        "A-G1": { "x": 1.0, "z": -1.25, "rot": 0, "role": "loom (gear drive)" },
+        "A-P1": { "x": -1.9, "z": 1.3, "rot": 0, "role": "humidifier pump (duty)" },
+        "A-P2": { "x": 1.3, "z": 1.3, "rot": 0, "role": "humidifier pump (standby)" }
+      },
+      "utilities": {
+        "A-grid": { "kind": "grid", "x": -3.2, "z": -4.4 },
+        "A-tr": { "kind": "transformer", "x": -3.2, "z": -3.65 },
+        "A-db1": { "kind": "db", "x": -4.05, "z": -1.0, "label": "DB-1 loom line" },
+        "A-db2": { "kind": "db", "x": -4.05, "z": 0.6, "label": "DB-2 water and air" },
+        "A-air": { "kind": "compressor", "x": 3.45, "z": -1.3 },
+        "A-tank": { "kind": "tank", "x": 3.5, "z": 1.05 },
+        "A-out": { "kind": "dispatch", "x": 3.0, "z": 2.45, "label": "cloth rolls out" }
+      },
+      "edges": [
+        ["A-grid", "A-tr", "power"],
+        ["A-tr", "A-db1", "power"],
+        ["A-tr", "A-db2", "power"],
+        ["A-db1", "A-F1", "power"],
+        ["A-db1", "A-G1", "power"],
+        ["A-db2", "A-P1", "power"],
+        ["A-db2", "A-P2", "power"],
+        ["A-db2", "A-air", "power"],
+        ["A-air", "A-G1", "air"],
+        ["A-tank", "A-P1", "water"],
+        ["A-tank", "A-P2", "water"],
+        ["A-F1", "A-G1", "material"],
+        ["A-G1", "A-out", "material"]
+      ]
+    },
+    "B": {
+      "process": "pump test bay over a sump; the roller drive feeds the fabrication line; the blower pulls welding fumes and the bay may not run without it",
+      "machines": {
+        "B-P1": { "x": -2.2, "z": 1.3, "rot": 0, "role": "test-bay pump 1" },
+        "B-P2": { "x": 1.0, "z": 1.3, "rot": 0, "role": "test-bay pump 2" },
+        "B-F1": { "x": -2.5, "z": -1.25, "rot": 0, "role": "fume extraction blower" },
+        "B-G1": { "x": 1.0, "z": -1.25, "rot": 0, "role": "roller line drive (gear drive)" }
+      },
+      "utilities": {
+        "B-grid": { "kind": "grid", "x": -3.2, "z": -4.4 },
+        "B-tr": { "kind": "transformer", "x": -3.2, "z": -3.65 },
+        "B-db1": { "kind": "db", "x": -4.05, "z": -1.0, "label": "DB-1 fabrication" },
+        "B-db2": { "kind": "db", "x": -4.05, "z": 0.6, "label": "DB-2 test bay" },
+        "B-air": { "kind": "compressor", "x": 3.45, "z": -1.3 },
+        "B-sump": { "kind": "sump", "x": -0.6, "z": 2.35, "label": "test sump" },
+        "B-tank": { "kind": "tank", "x": 3.5, "z": 1.05 },
+        "B-out": { "kind": "dispatch", "x": 3.0, "z": 2.45, "label": "tested pumps out" }
+      },
+      "edges": [
+        ["B-grid", "B-tr", "power"],
+        ["B-tr", "B-db1", "power"],
+        ["B-tr", "B-db2", "power"],
+        ["B-db1", "B-F1", "power"],
+        ["B-db1", "B-G1", "power"],
+        ["B-db1", "B-air", "power"],
+        ["B-db2", "B-P1", "power"],
+        ["B-db2", "B-P2", "power"],
+        ["B-air", "B-G1", "air"],
+        ["B-sump", "B-P1", "water"],
+        ["B-sump", "B-P2", "water"],
+        ["B-tank", "B-sump", "water"],
+        ["B-F1", "B-G1", "material"],
+        ["B-G1", "B-out", "material"]
+      ]
+    },
+    "C": {
+      "process": "agro processing: grain from the intake hopper is blown to the flour mill (Blower 1), flour is blown to the bagging point (Blower 2), sacks ride the conveyor to dispatch; the pump supplies water for tempering the grain",
+      "machines": {
+        "C-F1": { "x": -2.3, "z": -1.25, "rot": 0, "role": "pneumatic conveying: grain to the mill" },
+        "C-G1": { "x": 0.6, "z": -1.25, "rot": 0, "role": "flour mill (chakki, gear drive)" },
+        "C-F2": { "x": 2.9, "z": 0.35, "rot": 0, "role": "pneumatic conveying: flour to bagging" },
+        "C-P1": { "x": -1.6, "z": 1.35, "rot": 0, "role": "tempering water pump" }
+      },
+      "utilities": {
+        "C-grid": { "kind": "grid", "x": -3.2, "z": -4.4 },
+        "C-tr": { "kind": "transformer", "x": -3.2, "z": -3.65 },
+        "C-db1": { "kind": "db", "x": -4.05, "z": -1.0, "label": "DB-1 mill line" },
+        "C-db2": { "kind": "db", "x": -4.05, "z": 0.6, "label": "DB-2 utilities" },
+        "C-hop": { "kind": "hopper", "x": -3.55, "z": -2.15, "label": "grain intake" },
+        "C-tank": { "kind": "tank", "x": 3.5, "z": 2.2 },
+        "C-out": { "kind": "dispatch", "x": 1.4, "z": 2.45, "label": "flour sacks out" }
+      },
+      "edges": [
+        ["C-grid", "C-tr", "power"],
+        ["C-tr", "C-db1", "power"],
+        ["C-tr", "C-db2", "power"],
+        ["C-db1", "C-F1", "power"],
+        ["C-db1", "C-G1", "power"],
+        ["C-db1", "C-F2", "power"],
+        ["C-db2", "C-P1", "power"],
+        ["C-tank", "C-P1", "water"],
+        ["C-P1", "C-G1", "water"],
+        ["C-hop", "C-F1", "material"],
+        ["C-F1", "C-G1", "material"],
+        ["C-G1", "C-F2", "material"],
+        ["C-F2", "C-out", "material"]
+      ]
+    }
+  }
+}

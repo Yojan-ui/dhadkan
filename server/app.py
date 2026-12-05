@@ -42,7 +42,7 @@ from edge.config import HOP, MODELS, N_MELS, RUNS, SR
 from edge.outbox import Outbox
 from edge.runtime import EdgeModel
 
-from . import agent, auth, costs, diagnosis, folk, forecast, provider, registry, report, route
+from . import agent, auth, costs, diagnosis, folk, forecast, plant, provider, registry, report, route
 from . import explain as sound
 from .config import NODE_DB, VOICE_NOTE, WEB_DIST
 from .notify import env, whatsapp
@@ -288,6 +288,10 @@ class Live:
                         "registry": r.get("registry"),
                         "forecast": self._forecast(mid, hist),
                         "rupees_at_risk": r.get("rupees_at_risk", 0),
+                        "cascade": {  # estimate · simulated layout · assumptions in costs.json
+                            "stops": r.get("stops", []),
+                            "rupees_at_risk_with_stops": r.get("rupees_at_risk_with_stops", 0),
+                        },
                         "latest": last
                         and {
                             k: last[k]
@@ -642,6 +646,7 @@ class Live:
             "llm": {"provider": "ollama", "model": provider.chat_model()},
             "note": cfg.get("_note", ""),
             "eval": latest_eval(),
+            "plant": plant.payload(cfg),  # SIMULATED layout: links between machines and the what-if table
         }
 
     def frame(self) -> dict[str, Any]:
@@ -1165,6 +1170,11 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
     @app.get("/api/meta")
     def meta() -> dict[str, Any]:
         return live.meta()
+
+    @app.get("/api/plant")
+    def plant_layout() -> dict[str, Any]:
+        """SIMULATED layout: power / air / water / material links and what each machine stops (estimate)."""
+        return plant.payload(live.c.cfg)
 
     @app.get("/api/state")
     def state() -> dict[str, Any]:
