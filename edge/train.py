@@ -82,6 +82,20 @@ def _alarm_rates(rows: list[dict[str, Any]], thr_by_unit: dict[str, float]) -> d
     }
 
 
+class LazyAudio(dict):
+    """path -> audio, read from disk on first use and kept for at most `keep` clips."""
+
+    def __init__(self, keep: int = 256) -> None:
+        super().__init__()
+        self.keep = keep
+
+    def __missing__(self, path: Path) -> np.ndarray:
+        if len(self) >= self.keep:
+            self.pop(next(iter(self)))
+        a = self[path] = features.load(path)
+        return a
+
+
 class TypeModel:
     """Keras model + normalisation for one machine type, used during training."""
 
@@ -101,20 +115,31 @@ def train_type(mtype: str, epochs: int) -> dict[str, Any]:
     if not clips:
         raise SystemExit(f"no clips for {mtype}; run python -m data.download first")
     print(f"\n== {mtype}: {len(clips)} clips", flush=True)
-    audio = {c.path: features.load(c.path) for c in clips}
+    # Windows of every clip, training clips as float16 (the full DCASE train split is ~3.7k clips per type;
+    # val and test clips stay float32 so their scores match the phone's exactly). The audio is re-read from
+    # disk when needed, so memory does not grow with the training set.
+    audio = LazyAudio()
+    wins = {
+        c.path: features.windows(audio[c.path]).astype(np.float16 if c.split == "train" else np.float32)
+        for c in clips
+    }
+    audio.clear()
 
-    train = np.concatenate([features.windows(audio[c.path]) for c in clips if c.split == "train"])
-    val = np.concatenate([features.windows(audio[c.path]) for c in clips if c.split == "val"])
+    train = np.concatenate([wins[c.path] for c in clips if c.split == "train"]).astype(np.float32)
+    val = np.concatenate([wins[c.path] for c in clips if c.split == "val"]).astype(np.float32)
     mu = train.mean(axis=(0, 2))[:, None]
     sd = train.std(axis=(0, 2))[:, None] + 1e-6
 
     tf.keras.utils.set_random_seed(0)
     ae = model.build()
     tm = TypeModel(ae, mu, sd)
+    x_train, x_val = tm.norm(train), tm.norm(val)
+    n_train_windows = len(train)
+    del train, val
     hist = ae.fit(
-        tm.norm(train),
-        tm.norm(train),
-        validation_data=(tm.norm(val), tm.norm(val)),
+        x_train,
+        x_train,
+        validation_data=(x_val, x_val),
         epochs=epochs,
         batch_size=64,
         verbose=2,
@@ -123,8 +148,10 @@ def train_type(mtype: str, epochs: int) -> dict[str, Any]:
 
     # Score every clip once.
     rows, prof = [], {}
+    del x_train, x_val
     for c in clips:
-        x, x_hat = tm.run(audio[c.path])
+        x = tm.norm(wins[c.path].astype(np.float32))
+        x_hat = ae.predict(x, verbose=0, batch_size=256)
         errs = scoring.window_errors(x, x_hat)
         prof[c.path] = embed.band_profile(x, x_hat)
         rows.append(
@@ -188,7 +215,8 @@ def train_type(mtype: str, epochs: int) -> dict[str, Any]:
         "epochs_run": len(hist.history["loss"]),
         "final_loss": float(hist.history["loss"][-1]),
         "best_val_loss": float(min(hist.history["val_loss"])),
-        "train_windows": len(train),
+        "train_windows": n_train_windows,
+        "train_clips": sum(c.split == "train" for c in clips),
         "params": int(ae.count_params()),
     }
     report["data_sha256"] = _data_hash(clips)

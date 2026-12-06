@@ -5,7 +5,7 @@ PYTHON  ?= $(shell command -v python3.12 2>/dev/null || command -v python3 2>/de
 PORT    ?= 8600
 WEB_SRC := $(shell find web/src web/index.html web/public -type f 2>/dev/null) web/package.json web/vite.config.ts
 
-.PHONY: setup data demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models tts-eval wa-web lyzr-setup device-key
+.PHONY: setup data data-more more-data bearings before-after demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models tts-eval wa-web lyzr-setup device-key
 
 setup:                       ## venv, Python and web dependencies
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 12) else "Python 3.12+ needed: make setup PYTHON=/path/to/python3.12")'
@@ -54,6 +54,23 @@ dev: web/node_modules        ## backend on $(PORT) + Vite dev server with hot re
 
 compare:                     ## choose the per-machine detector on selection units, report on held-out units
 	$(PY) -m edge.compare
+
+data-more:                   ## full DCASE 2020 train split, its unseen eval IDs, FEMTO + XJTU-SY bearings (docs/DATA_MORE.md)
+	$(PY) -m data.real dcase2020-full dcase2020-eval femto xjtu
+
+bearings:                    ## early warning on every run-to-failure bearing (IMS, FEMTO, XJTU-SY)
+	$(PY) -m edge.bearings
+
+before-after:                ## docs/DATA_MORE_RESULTS.md from the newest records
+	$(PY) -m edge.before_after
+
+more-data:                   ## the whole before/after run: capped compare, retrain, full compare, bearings, report
+	DHADKAN_TRAIN_PER_ID=100 $(PY) -m edge.compare
+	$(PY) -m edge.train
+	$(PY) -m edge.compare
+	$(PY) -m edge.bearings
+	$(PY) -m edge.results
+	$(PY) -m edge.before_after
 
 rul:                         ## time to maintenance threshold, leave one NASA IMS bearing out
 	$(PY) -m edge.rul
