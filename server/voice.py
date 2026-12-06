@@ -47,7 +47,7 @@ VOICE_LANG = {"hi_latn": "hi"}  # the Roman-script owner hears the Hindi renderi
 # not evaluated.
 CHOICE = {"hi": "piper-hi-priyamvada", "mr": "mms-mr", "gu": "mms-gu", "ta": "mms-ta", "en": "mms-en"}
 # Tamil, Telugu, Kannada, Malayalam, Bengali, Punjabi, Odia: MMS-TTS, NOT evaluated yet (server/regional_langs.yaml)
-CHOICE.update(regional.pick("tts"))
+CHOICE.update({c: e for c, e in regional.own("tts").items() if e})  # null = no voice yet: text only
 CHOICE_NOTE = "docs/runs/tts_20261120T053436Z.json"
 _engines: dict[str, Any] = {}
 _lock = threading.Lock()
@@ -82,9 +82,9 @@ SPOKEN = {  # symbols the voices do not read: the same words, spelled out (still
     "en": [("~", "about "), ("₹", " rupees "), ("–", ", "), ("·", ". "), ("=", " ")],
 }
 SPOKEN.update({c: [("~", w["approx"]), ("₹", w["rupee"]), ("–", ", "), ("·", ". "), ("=", " ")]
-               for c, w in regional.pick("spoken").items()})  # fmt: skip
+               for c, w in regional.own("spoken").items()})  # fmt: skip
 TO_WORD = {"hi": " से ", "mr": " ते ", "gu": " થી ", "en": " to "} | {
-    c: w["to"] for c, w in regional.pick("spoken").items()
+    c: w["to"] for c, w in regional.own("spoken").items()
 }
 
 
@@ -114,7 +114,7 @@ DIGITS = {
     "gu": "શૂન્ય એક બે ત્રણ ચાર પાંચ છ સાત આઠ નવ",
     "ta": "பூஜ்ஜியம் ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது",
 }
-DIGITS.update(regional.pick("digits"))  # the same words for Tamil ... Odia
+DIGITS.update(regional.own("digits"))  # the same words, for the regional languages that have a voice
 ONES = [
     "zero",
     "one",

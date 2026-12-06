@@ -2,9 +2,9 @@
 // rupees at risk, and the decision buttons (the same path as a WhatsApp reply). ?view=owner&f=A&lang=hi
 import { useEffect, useState } from "react";
 import { get, post, useLive, useMeta, type DiagnosisCard, type Machine } from "../api";
-import { ASK_CODE, type Lang } from "../langs";
+import { ASK_CODE, inLang, langInfo, type Lang } from "../langs";
 
-const L: Record<Lang, Record<string, string>> = {
+const L: Partial<Record<Lang, Record<string, string>>> = {
   hi: {
     suno: "सुनो",
     novoice: "आवाज़ अभी नहीं बन सकी",
@@ -150,7 +150,7 @@ const L: Record<Lang, Record<string, string>> = {
     noreq: "No open request",
   },
 };
-const BUTTONS: Record<Lang, [string, string, string, string]> = {
+const BUTTONS: Partial<Record<Lang, [string, string, string, string]>> = {
   hi: ["मिस्त्री बुलाओ", "बाद में", "पूरी जानकारी", "क्लेम मदद"],
   hi_latn: ["Mechanic bulao", "Baad mein", "Details", "Claim madad"],
   mr: ["मिस्त्री बोलवा", "उद्या", "माहिती", "क्लेम मदत"],
@@ -162,6 +162,26 @@ const BUTTONS: Record<Lang, [string, string, string, string]> = {
   bn: ["মিস্ত্রি ডাকুন", "পরে", "পুরো তথ্য", "ক্লেমে সাহায্য"],
   pa: ["ਮਿਸਤਰੀ ਬੁਲਾਓ", "ਬਾਅਦ ਵਿੱਚ", "ਪੂਰੀ ਜਾਣਕਾਰੀ", "ਕਲੇਮ ਮਦਦ"],
   or: ["ମିସ୍ତ୍ରୀ ଡାକନ୍ତୁ", "ପରେ", "ପୂରା ତଥ୍ୟ", "କ୍ଲେମ ସାହାଯ୍ୟ"],
+  // the first three as on WhatsApp (server/regional_langs.yaml); drafts, not yet reviewed
+  as: ["মিস্ত্ৰী মাতক", "পিছত", "সম্পূৰ্ণ তথ্য", "ক্লেইম সহায়"],
+  brx: ["मिस्त्रिखौ लिंहो", "उनाव", "आबुं खौरां", "क्लेम हेफाजाब"],
+  doi: ["मिस्त्री सद्दो", "बाद च", "पूरी जानकारी", "क्लेम मदद"],
+  ks: ["مستری اَنِو", "پتہٕ", "پوٗرٕ تفصیل", "کلیم مدد"],
+  kok: ["मेस्त्रीक आपयात", "मागीर", "पुराय म्हायती", "क्लेम आदार"],
+  mai: ["मिस्त्री बजाउ", "बाद मे", "पूरा जानकारी", "क्लेम मदति"],
+  mni: ["ꯃꯤꯁ꯭ꯇ꯭ꯔꯤ ꯀꯧꯔꯣ", "ꯃꯇꯨꯡꯗ", "ꯄꯥꯎ ꯃꯄꯨꯡ", "ꯀ꯭ꯂꯦꯝ ꯃꯇꯦꯡ"],
+  ne: ["मिस्त्री बोलाऊ", "पछि", "पूरा जानकारी", "क्लेम सहयोग"],
+  sa: ["शिल्पिनम् आह्वयतु", "पश्चात्", "पूर्णविवरणम्", "क्लेम साहाय्यम्"],
+  sat: ["ᱢᱤᱥᱛᱨᱤ ᱦᱚᱦᱚ", "ᱛᱟᱭᱚᱢ", "ᱡᱚᱛᱚ ᱠᱷᱚᱵᱚᱨ", "ᱠᱞᱮᱢ ᱜᱚᱲᱚ"],
+  sd: ["مستري گهرايو", "پوءِ", "پوري ڄاڻ", "ڪليم مدد"],
+  ur: ["مستری بلائیں", "بعد میں", "پوری تفصیل", "کلیم میں مدد"],
+  bho: ["मिस्त्री बोलाईं", "बाद में", "पूरा जानकारी", "क्लेम मदद"],
+  raj: ["मिस्त्री बुलावो", "पछै", "पूरी जाणकारी", "क्लेम मदद"],
+  hne: ["मिस्त्री बलाव", "पाछू", "पूरा जानकारी", "क्लेम मदद"],
+  bgc: ["मिस्त्री बुलाओ", "पाच्छै", "पूरी जानकारी", "क्लेम मदद"],
+  tcy: ["ಮೆಸ್ತ್ರಿನ್ ಲೆಪ್ಪುಲೆ", "ಬೊಕ್ಕ", "ಪೂರ ಮಾಹಿತಿ", "ಕ್ಲೇಮ್ ಸಹಾಯ"],
+  kha: ["Khot u mistiri", "Hadien", "Baroh ki jingtip", "Jingiarap claim"],
+  lus: ["Mistiri ko rawh", "Nakinah", "A kimchang", "Claim tanpuina"],
   en: ["Send mechanic", "Later", "Details", "Claim help"],
 };
 const rs = (v: number) => "₹" + Math.round(v).toLocaleString("en-IN");
@@ -170,14 +190,14 @@ export function OwnerScreen({ factory, lang }: { factory: string; lang: Lang }) 
   const state = useLive();
   const meta = useMeta();
   const f = meta?.factories.find((x) => x.id === factory);
-  const t = L[lang];
+  const t = inLang(L, lang);
   if (!state || !meta) return <main className="lite">…</main>;
   const mine = state.machines
     .filter((m) => m.factory === factory)
     .sort((a, b) => b.rupees_at_risk - a.rupees_at_risk || (b.risk3 ?? 0) - (a.risk3 ?? 0));
   const flagged = mine.filter((m) => ["alarm", "early_match", "watch"].includes(m.status));
   return (
-    <main className="lite" lang={lang === "hi_latn" ? "hi-Latn" : lang}>
+    <main className="lite" lang={lang === "hi_latn" ? "hi-Latn" : lang} dir={langInfo(lang).dir}>
       <header className="lite-head">
         <h1>{t.title}</h1>
         <p className="lite-sub">
@@ -208,7 +228,7 @@ const ORDER = ["watch", "repair_soon", "stop_now", "replace"];
 type Alerted = { level: string; label: string };
 
 function OwnerCard({ m, lang, tick }: { m: Machine; lang: Lang; tick: number }) {
-  const t = L[lang];
+  const t = inLang(L, lang);
   const [card, setCard] = useState<DiagnosisCard | null>(null);
   const [alerted, setAlerted] = useState<Alerted | null>(null);
   const [out, setOut] = useState<string | null>(null);
@@ -232,7 +252,7 @@ function OwnerCard({ m, lang, tick }: { m: Machine; lang: Lang; tick: number }) 
     } catch (e) {
       const status = (e as { status?: number }).status;
       if (status !== 401 && status !== 403) throw e;
-      setOut(ASK_CODE[lang]); // not signed in: nothing was decided
+      setOut(inLang(ASK_CODE, lang)); // not signed in: nothing was decided
     }
   };
   const [playing, setPlaying] = useState(false);
@@ -272,7 +292,7 @@ function OwnerCard({ m, lang, tick }: { m: Machine; lang: Lang; tick: number }) 
         </p>
       )}
       <div className="lite-btns">
-        {BUTTONS[lang].map((b, i) => (
+        {inLang(BUTTONS, lang).map((b, i) => (
           <button
             key={b}
             className={i === 0 ? "lite-go" : "lite-btn"}

@@ -63,7 +63,7 @@ regional.extend(ESCALATE_HEAD, "alert", "escalate")
 
 
 # languages a voice note can be heard in (Whisper) and answered in; Odia has no Whisper model
-WHISPER_LANGS = ("hi", "mr", "gu", "en", *(c for c, w in regional.pick("whisper").items() if w))
+WHISPER_LANGS = ("hi", "mr", "gu", "en", *(c for c, w in regional.own("whisper").items() if w))
 VOICE_LANGS = WHISPER_LANGS
 QUESTION = re.compile(
     r"\?|\b(kya|kaisa|kaisi|kaise|kab|kitna|kitne|kyun|kyon|kaun|kahan|batao|bataiye|status|what|when|how|"

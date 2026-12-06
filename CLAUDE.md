@@ -8,8 +8,9 @@
 - Use `pathlib` for paths. No POSIX-only calls: no `fcntl`, `signal.SIGKILL`, `os.symlink`, `os.fork`,
   hard-coded `/tmp`, or shell pipelines in Python.
 - Always open text files with `encoding="utf-8"` (`read_text`, `write_text`, `open`): the repo holds
-  Hindi, Marathi, Gujarati, Tamil, Telugu, Kannada, Malayalam, Bengali, Punjabi and Odia
-  text, and the Windows default codepage corrupts it.
+  text in every Indian script (Devanagari, Gujarati, Tamil, Telugu, Kannada, Malayalam, Bengali-Assamese,
+  Gurmukhi, Odia, Perso-Arabic for Urdu / Kashmiri / Sindhi, Ol Chiki, Meitei Mayek), and the Windows
+  default codepage corrupts it.
 - Secrets live in `.env` (git-ignored; template in `.env.example`) and are never committed.
 - Before a commit: `.\dev.ps1 lint` (zero warnings) and `.\dev.ps1 test` both pass.
 - Guardrails are tested in `tests/test_guardrails.py`: no code path can stop or control a machine; paid

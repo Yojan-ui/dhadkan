@@ -19,6 +19,7 @@ from typing import Any
 
 import yaml
 
+from server import regional
 from server.planner import grounding
 
 TEXT = Path(__file__).with_name("text")
@@ -27,8 +28,13 @@ SCREEN_KEYS = ("screen_modules", "screen_permissions", "screen_none", "screen_en
 
 @cache
 def table(module: str) -> dict[str, Any]:
+    """Every key in every owner language: a regional language without its own text takes its fallback's."""
     p = TEXT / f"{module}.yaml"
-    return yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else {}
+    out = yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else {}
+    for langs in out.values():
+        if isinstance(langs, dict) and "en" in langs:
+            regional.fill(langs)
+    return out
 
 
 def all_tables() -> dict[str, dict[str, Any]]:

@@ -17,7 +17,7 @@ alert ──owner "1"──► case opened, the "1" logged as the approval of th
 
 Code: [server/modules/repair.py](../server/modules/repair.py) (the loop, parts question, khata, reminders),
 [server/maint/agent.py](../server/maint/agent.py) (`adopt`, `PLAN_ALERT`, the gate),
-[server/modules/text/repair.yaml](../server/modules/text/repair.yaml) (every owner message, 12 languages).
+[server/modules/text/repair.yaml](../server/modules/text/repair.yaml) (every owner message; languages without their own text use their fallback's).
 Tests: [tests/test_repair_loop.py](../tests/test_repair_loop.py).
 
 ## On the Mac (built-in WhatsApp link, one phone for the owner)

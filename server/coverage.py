@@ -804,7 +804,8 @@ for _unit in UNITS:
 regional.extend(WHY_WORDS["expired"], "coverage", "expired")
 regional.extend(TILL, "coverage", "till")
 regional.extend(CLAIM_HEAD, "coverage", "claim_head")
-CLAIM_LABELS.update({k: tuple(v) for k, v in regional.pick("coverage", "claim_labels").items()})
+regional.extend(CLAIM_LABELS, "coverage", "claim_labels")
+CLAIM_LABELS.update({k: tuple(v) for k, v in CLAIM_LABELS.items()})
 
 
 def claim_help(cov: dict[str, Any], machine: dict[str, Any], lang: str, fault_name: str | None,

@@ -19,8 +19,9 @@ Anything that costs money waits for the owner: schedule_repair only *asks* (What
 2 = Nahi"); the visit is booked, and the mechanic told, only when the owner replies 1 (server/fix.py
 refuses otherwise). log_warranty_claim needs a signed, verified repair record.
 
-Languages: Hindi, Marathi, Gujarati, Tamil, Kannada, Telugu, English and Hindi in Roman script, detected
-from the owner's message (script, then common words). Offline replies come from templates; the fault
+Languages: detected from the owner's message (script, then common words): Hindi / Marathi (Devanagari),
+Gujarati, Tamil, Kannada, Telugu, Malayalam, Bengali, Assamese, Punjabi, Odia, Urdu (Perso-Arabic), Santali
+(Ol Chiki), Manipuri (Meitei Mayek), English and Hindi in Roman script. Offline replies come from templates; the fault
 description itself exists in faults.yaml for hi/mr/gu/en/hi_latn only, so for ta/kn/te the offline
 reply keeps the fault name in English (Granite replies in the owner's language).
 """
@@ -70,8 +71,9 @@ def ist(dt: datetime) -> str:
 
 
 # ---------------------------------------------------------------- language
-SCRIPTS = [("ta", r"[஀-௿]"), ("kn", r"[ಀ-೿]"), ("te", r"[ఀ-౿]"), ("ml", r"[ഀ-ൿ]"), ("bn", r"[ঀ-৿]"),
-           ("pa", r"[਀-੿]"), ("or", r"[଀-୿]"), ("gu", r"[઀-૿]"), ("dev", r"[ऀ-ॿ]")]  # fmt: skip
+SCRIPTS = [("ta", r"[஀-௿]"), ("kn", r"[ಀ-೿]"), ("te", r"[ఀ-౿]"), ("ml", r"[ഀ-ൿ]"), ("as", r"[ৰৱ]"),
+           ("bn", r"[ঀ-৿]"), ("pa", r"[਀-੿]"), ("or", r"[଀-୿]"), ("gu", r"[઀-૿]"), ("ur", r"[؀-ۿݐ-ݿ]"),
+           ("sat", r"[᱐-᱿]"), ("mni", r"[ꯀ-꯿]"), ("dev", r"[ऀ-ॿ]")]  # Assamese: ৰ / ৱ, which Bengali lacks  # fmt: skip
 MARATHI_WORDS = {"आहे", "का", "नाही", "काय", "झाला", "झाली", "आवाज", "मशीनचा", "कशामुळे", "बदलला"}
 HINGLISH_WORDS = {"kyun", "kyon", "kya", "hai", "nahi", "awaaz", "aawaz", "badal", "gayi", "gaya", "kaisa", "mein",
                   "theek", "kab", "kitna", "bulao", "machine ki", "ki", "ka", "ho"}  # fmt: skip

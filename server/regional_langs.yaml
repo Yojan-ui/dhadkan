@@ -1,15 +1,31 @@
-# More owner languages: Tamil, Telugu, Kannada, Malayalam, Bengali, Punjabi (Gurmukhi), Odia.
-# Read by server/regional.py, which adds each block to the same tables the first five owner languages live
-# in (server/faults.yaml, data/presets.yaml, the alert / reply / onboarding / warranty templates). One block per
-# language so a native speaker can review a whole language in one place.
+# Owner languages beyond the first five (Hindi, Marathi, Gujarati, English, Hindi in Roman script): all 22
+# languages of the Eighth Schedule, and widely spoken regional languages. Read by server/regional.py, which adds
+# each block to the same tables the first five owner languages live in (server/faults.yaml, data/presets.yaml,
+# the alert / reply / onboarding / warranty templates, server/modules/text/). One block per language so a
+# native speaker can review a whole language in one place.
 #
 # DRAFT TRANSLATIONS, NOT YET REVIEWED BY NATIVE SPEAKERS. Keep the {placeholders}, the numbers 1 / 2 / 3 / 4
 # and the reply meaning (1 = send mechanic, 2 = later, 3 = details, 4 = claim help) exactly as they are.
 # Rupee amounts and part numbers never live here: they come from server/faults.yaml and the tools.
+#
+# How complete a block is:
+#   full    ta te kn ml bn pa or: every entry (faults, presets, alert, warranty lines, onboarding)
+#   core    ur: the same; as, ne: fault text and alert, the rest from their fallback
+#   frame   brx doi ks kok mai mni sa sat sd, bho raj hne bgc tcy kha lus: the alert frame (template, buttons,
+#           reply words, severity labels, disclaimer); the fault names come from the fallback language
+# Every entry a block leaves out comes from its `fallback` (another block, or hi / mr / en), ending in English:
+#   as -> bn, kok -> mr, ks / sd -> ur, tcy -> kn, mni / kha / lus -> en, the rest -> hi.
+# Least sure: Bodo, Dogri, Kashmiri, Manipuri (Meitei Mayek) and Santali (Ol Chiki). Manipuri and Santali need
+# a font with those scripts (Noto Sans Meetei Mayek, Noto Sans Ol Chiki) on the owner's phone.
+#
+# group: official (Eighth Schedule) or regional, for the language picker. dir: rtl for Perso-Arabic script.
+# whisper: Whisper's language code, null where it has no model (the voice note is then transcribed with
+# language detection). tts: the voice-note engine (server/voice.py), null = text only for now.
 
 ta:
   name: Tamil
   native: தமிழ்
+  group: official
   meta: ta            # WhatsApp (Meta) template language
   whisper: ta         # speech-to-text language hint for voice notes
   tts: mms-ta         # voice-note engine (server/voice.py)
@@ -88,6 +104,7 @@ ta:
 te:
   name: Telugu
   native: తెలుగు
+  group: official
   meta: te
   whisper: te
   tts: mms-te
@@ -166,6 +183,7 @@ te:
 kn:
   name: Kannada
   native: ಕನ್ನಡ
+  group: official
   meta: kn
   whisper: kn
   tts: mms-kn
@@ -244,6 +262,7 @@ kn:
 ml:
   name: Malayalam
   native: മലയാളം
+  group: official
   meta: ml
   whisper: ml
   tts: mms-ml
@@ -322,6 +341,7 @@ ml:
 bn:
   name: Bengali
   native: বাংলা
+  group: official
   meta: bn
   whisper: bn
   tts: mms-bn
@@ -400,6 +420,7 @@ bn:
 pa:
   name: Punjabi
   native: ਪੰਜਾਬੀ
+  group: official
   meta: pa
   whisper: pa
   tts: mms-pa
@@ -478,6 +499,7 @@ pa:
 or:
   name: Odia
   native: ଓଡ଼ିଆ
+  group: official
   meta: en            # no Odia template language at WhatsApp: the template goes out in the English bucket
   whisper: null       # Whisper has no Odia: the voice note is transcribed with language detection
   tts: mms-or
@@ -552,3 +574,520 @@ or:
     clip: "ଏବେ ଫୋନଟି {machine} ପାଖରେ ରଖି {s} ସେକେଣ୍ଡର ଭଏସ ରେକର୍ଡିଂ ପଠାନ୍ତୁ।"
     done: "ହୋଇଗଲା। ପ୍ରତ୍ୟେକ ମେସିନ ନିଜର ସାଧାରଣ ଶବ୍ଦ ଶିଖୁଛି: ଦିନ 1/{days}। ସେପର୍ଯ୍ୟନ୍ତ କୌଣସି ଆଲର୍ଟ ନାହିଁ।"
     again: "କ୍ଷମା କରନ୍ତୁ, ବୁଝିପାରିଲି ନାହିଁ। {q}"
+
+# ------------------------------------------------------------------ the rest of the Eighth Schedule
+# Assamese, Nepali and Urdu carry the fault text too; the others carry the alert frame (the template, the
+# buttons, the reply words, the severity labels) and take the fault names from their `fallback` language.
+
+as:
+  name: Assamese
+  native: অসমীয়া
+  group: official
+  fallback: bn        # entries left out come from Bengali (same script family)
+  meta: en
+  whisper: as
+  tts: null           # no evaluated Assamese voice yet: text only
+  faults:
+    disclaimer: "আনুমানিক দাম আৰু ৱাৰেণ্টি, ডিলাৰৰ পৰা নিশ্চিত কৰক।"
+    severity: {watch: "নজৰ ৰাখক", repair_soon: "সোনকালে মেৰামতি কৰক", stop_now: "বন্ধ কৰাৰ কথা ভাবক", replace: "মেৰামতি নহয়, সলনি কৰক"}
+    bearing_wear: {name: "মটৰৰ বিয়েৰিং ক্ষয়", what: "মটৰৰ বিয়েৰিং ক্ষয় হৈছে।", part: "বিয়েৰিং 6205 (পুৰণিটোৰ দৰে একে নম্বৰ)", technician: "মটৰ মিস্ত্ৰী", if_ignored: "মটৰ জ্বলি যাব পাৰে"}
+    misalignment: {name: "শ্বেফ্ট সোজা নহয়", what: "মটৰ আৰু মেচিনৰ শ্বেফ্ট এক শাৰীত নাই।", part: "শ্বেফ্টৰ লেজাৰ এলাইনমেণ্ট", technician: "এলাইনমেণ্ট মিস্ত্ৰী", if_ignored: "বিয়েৰিং আৰু কাপলিং সোনকালে ক্ষয় হ'ব"}
+    imbalance: {name: "অসমতা", what: "ঘূৰি থকা অংশ (পাখা, ইম্পেলাৰ বা ৰোলাৰ) এফালে গধুৰ হৈছে।", part: "পাখা / ইম্পেলাৰৰ ডাইনামিক বেলেন্সিং", technician: "বেলেন্সিং ৱৰ্কশ্বপ", if_ignored: "বিয়েৰিং বেয়া হ'ব, পাখা ভাঙিব পাৰে"}
+    belt_slip: {name: "বেল্ট পিছলি যোৱা", what: "বেল্ট ঢিলা বা ক্ষয় হৈ পুলিৰ ওপৰত পিছলি গৈছে।", part: "V-বেল্ট (একে মাপৰ)", technician: "ফিটাৰ", if_ignored: "বেল্ট ছিগিব, মেচিন ৰৈ যাব"}
+    cavitation: {name: "পাম্পত বতাহ / চাকচন বন্ধ", what: "পাম্পৰ ইনলেটত পৰ্যাপ্ত পানী অহা নাই; ভিতৰত বুৰবুৰণি হৈ ফাটিছে।", part: "ষ্ট্ৰেনাৰ / ফুট ভাল্ভ চাফা; লিক হ'লে মেকানিকেল ছীল", technician: "পাম্প মিস্ত্ৰী", if_ignored: "ইম্পেলাৰ নষ্ট হ'ব, ছীল বেয়া হ'ব"}
+    motor_winding: {name: "মটৰ ৱাইণ্ডিং বিকল", what: "মটৰৰ ৱাইণ্ডিং গৰম হৈছে বা ইনচুলেচন বেয়া হৈছে।", part: "মটৰ ৰিৱাইণ্ডিং", technician: "মটৰ ৰিৱাইণ্ডিং দোকান", if_ignored: "মটৰ জ্বলি যাব"}
+    looseness: {name: "ঢিলা হোৱা", what: "বল্টু বা মাউণ্ট ঢিলা হৈছে; মেচিনটো বেছৰ ওপৰত লৰিছে।", part: "বেছ বল্টু টানি দিয়া, নতুন মাউণ্ট", technician: "ফিটাৰ", if_ignored: "বিয়েৰিং ক্ষয় হ'ব, বেছ ভাঙিব পাৰে"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}এতিয়াই ঠিক কৰিব পাৰি: {part}, ~{price}, {hours} ঘণ্টা। {ignore}উত্তৰ দিয়ক: 1 = মিস্ত্ৰী মাতক, 2 = পিছত, 3 = সম্পূৰ্ণ তথ্য। ({disc})"
+    rising: "{n} দিন ধৰি শব্দ বাঢ়িছে। "
+    ignore_days: "{d} দিনতকৈ বেছি চলালে {what} (~{cost})। "
+    ignore: "চলাই থাকিলে {what} (~{cost})। "
+    unknown: "{sev} · {name} – {text} উত্তৰ দিয়ক: 1 = মিস্ত্ৰী মাতক, 2 = পিছত, 3 = সম্পূৰ্ণ তথ্য।"
+    unknown_text: "শব্দ সলনি হৈছে, কিন্তু বিকলৰ নাম এতিয়াও জনা নাই। মিস্ত্ৰীক দেখুৱাওক।"
+    buttons: ["মিস্ত্ৰী মাতক", "পিছত", "সম্পূৰ্ণ তথ্য"]
+    digest_head: "আজিৰ মেচিন প্ৰতিবেদন (নজৰ ৰাখক):"
+    escalate: "মালিকে 2 ঘণ্টাত উত্তৰ দিয়া নাই। "
+    choices: {book: ["মাতক", "হয়", "মিস্ত্ৰী"], later: ["পিছত", "নহয়", "কাইলৈ"], details: ["তথ্য", "বিৱৰণ"], claim: ["ক্লেইম", "ৱাৰেণ্টি", "বীমা"]}
+
+brx:
+  name: Bodo
+  native: बड़ो
+  group: official
+  fallback: hi
+  meta: en
+  whisper: null       # no Whisper model: the voice note is transcribed with language detection
+  tts: null
+  faults:
+    disclaimer: "बेसेन आरो वारेन्टि, डिलारनिफ्राय गोसोखां खालाम।"
+    severity: {watch: "नायनो थाख", repair_soon: "गोख्रै मेरामत खालाम", stop_now: "बन्द खालामनो सान", replace: "मेरामत जायाखै, सोलाय"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}दानो फाहामनो हायो: {part}, ~{price}, {hours} घन्टा। {ignore}फिननाय हो: 1 = मिस्त्रिखौ लिंहो, 2 = उनाव, 3 = आबुं खौरां। ({disc})"
+    rising: "{n} सान निफ्राय सोदोब बांनानै दं। "
+    ignore_days: "{d} सानआव बांसिन दाबाय होब्ला {what} (~{cost})। "
+    ignore: "दाबाय थाब्ला {what} (~{cost})। "
+    unknown: "{sev} · {name} – {text} फिननाय हो: 1 = मिस्त्रिखौ लिंहो, 2 = उनाव, 3 = आबुं खौरां।"
+    unknown_text: "सोदोब सोलायबाय, नाथाय गाज्रि मुंआ दासिम मिथियाखै। मिस्त्रिखौ नुथार।"
+    buttons: ["मिस्त्रिखौ लिंहो", "उनाव", "आबुं खौरां"]
+    digest_head: "दिनैनि मेसिन रिपर्ट (नायनो थाख):"
+    escalate: "गिरिया 2 घन्टायाव फिननाय होआखै। "
+    choices: {book: ["लिंहो", "मिस्त्रिखौ"], later: ["उनाव", "नङा"], details: ["खौरां"], claim: ["क्लेम", "बिमा"]}
+
+doi:
+  name: Dogri
+  native: डोगरी
+  group: official
+  fallback: hi
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "अंदाजन कीमत ते वारंटी, डीलर कोला पक्की करो।"
+    severity: {watch: "ध्यान रक्खो", repair_soon: "जल्दी मरम्मत करवाओ", stop_now: "बंद करने बारै सोचो", replace: "मरम्मत नेईं होनी, बदलो"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}हुनै ठीक होई सकदा ऐ: {part}, ~{price}, {hours} घैंटे। {ignore}जवाब देओ: 1 = मिस्त्री सद्दो, 2 = बाद च, 3 = पूरी जानकारी। ({disc})"
+    rising: "{n} दिनें थमां अवाज बधा करदी ऐ। "
+    ignore_days: "{d} दिनें शा मते चलाया तां {what} (~{cost})। "
+    ignore: "चलांदे रेह् तां {what} (~{cost})। "
+    unknown: "{sev} · {name} – {text} जवाब देओ: 1 = मिस्त्री सद्दो, 2 = बाद च, 3 = पूरी जानकारी।"
+    unknown_text: "अवाज बदली ऐ, पर खराबी दा नां हुनै पता नेईं। मिस्त्री गी दस्सो।"
+    buttons: ["मिस्त्री सद्दो", "बाद च", "पूरी जानकारी"]
+    digest_head: "अज्जै दी मशीन रिपोर्ट (ध्यान रक्खो):"
+    escalate: "मालक ने 2 घैंटें च जवाब नेईं दित्ता। "
+    choices: {book: ["सद्दो"], later: ["बाद", "नेईं"], details: ["जानकारी"], claim: ["क्लेम", "बीमा"]}
+
+ks:
+  name: Kashmiri
+  native: کٲشُر
+  group: official
+  dir: rtl
+  fallback: ur        # Perso-Arabic script, like Urdu
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "اندازٕ قیمت تہٕ وارنٹی، ڈیلرس نِش پکٕ کٔرِو۔"
+    severity: {watch: "دھیان تھٲوِو", repair_soon: "جلد مرمت کٔرِو", stop_now: "بند کرنچ سوچ کٔرِو", replace: "مرمت گژھِ نہٕ، بدلٲوِو"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}وۄنۍ ہیکو ٹھیک کٔرِتھ: {part}، ~{price}، {hours} گھنٹہٕ۔ {ignore}جواب دِیِو: 1 = مستری اَنِو، 2 = پتہٕ، 3 = پوٗرٕ تفصیل۔ ({disc})"
+    rising: "{n} دۄہ پیٹھٕ چھُ آواز بڑان۔ "
+    ignore_days: "{d} دۄہَن کھۄتہٕ زیادٕ چلوٚو تہٕ {what} (~{cost})۔ "
+    ignore: "چلاوان روٗدِو تہٕ {what} (~{cost})۔ "
+    unknown: "{sev} · {name} – {text} جواب دِیِو: 1 = مستری اَنِو، 2 = پتہٕ، 3 = پوٗرٕ تفصیل۔"
+    unknown_text: "آواز چھُ بدلیومُت، مگر خرٲبی ہُند ناو چھُ نہٕ وۄنۍ معلوم۔ مستری ہاوِو۔"
+    buttons: ["مستری اَنِو", "پتہٕ", "پوٗرٕ تفصیل"]
+    digest_head: "اَزٕچ مشین رپورٹ (دھیان تھٲوِو):"
+    escalate: "مالکن دیُت نہٕ 2 گھنٹن منٛز جواب۔ "
+    choices: {book: ["اَنِو", "مستری"], later: ["پتہٕ", "نہٕ"], details: ["تفصیل"], claim: ["کلیم", "بیمہ"]}
+
+kok:
+  name: Konkani
+  native: कोंकणी
+  group: official
+  fallback: mr        # Devanagari; Konkani owners most often also read Marathi
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "अदमासाचें मोल आनी वॉरंटी, डीलराकडल्यान पक्की करात।"
+    severity: {watch: "लक्ष दवरात", repair_soon: "बेगीन दुरुस्त करात", stop_now: "बंद करपाचो विचार करात", replace: "दुरुस्त जावचें ना, बदलात"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}आतांच बरें जावंक शकता: {part}, ~{price}, {hours} वरां। {ignore}जाप दियात: 1 = मेस्त्रीक आपयात, 2 = मागीर, 3 = पुराय म्हायती। ({disc})"
+    rising: "{n} दीस आवाज वाडटा। "
+    ignore_days: "{d} दिसां परस चड चलयल्यार {what} (~{cost})। "
+    ignore: "चलयत रावल्यार {what} (~{cost})। "
+    unknown: "{sev} · {name} – {text} जाप दियात: 1 = मेस्त्रीक आपयात, 2 = मागीर, 3 = पुराय म्हायती।"
+    unknown_text: "आवाज बदल्ला, पूण बिघाडाचें नांव अजून कळूंक ना। मेस्त्रीक दाखयात।"
+    buttons: ["मेस्त्रीक आपयात", "मागीर", "पुराय म्हायती"]
+    digest_head: "आयच्या मशीनांचो अहवाल (लक्ष दवरात):"
+    escalate: "मालकान 2 वरांनी जाप दिवंक ना। "
+    choices: {book: ["आपयात", "हय"], later: ["मागीर", "फाल्यां"], details: ["म्हायती"], claim: ["क्लेम", "विमो"]}
+
+mai:
+  name: Maithili
+  native: मैथिली
+  group: official
+  fallback: hi
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "अनुमानित दाम आ वारंटी, डीलर सँ पक्का करू।"
+    severity: {watch: "ध्यान दिअ", repair_soon: "जल्दी मरम्मत कराउ", stop_now: "बन्द करबाक सोचू", replace: "मरम्मत नहि हएत, बदलू"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}एखन ठीक भ' सकैत अछि: {part}, ~{price}, {hours} घंटा। {ignore}जवाब दिअ: 1 = मिस्त्री बजाउ, 2 = बाद मे, 3 = पूरा जानकारी। ({disc})"
+    rising: "{n} दिन सँ आवाज बढ़ि रहल अछि। "
+    ignore_days: "{d} दिन सँ बेसी चलेलहुँ त' {what} (~{cost})। "
+    ignore: "चलबैत रहलहुँ त' {what} (~{cost})। "
+    unknown: "{sev} · {name} – {text} जवाब दिअ: 1 = मिस्त्री बजाउ, 2 = बाद मे, 3 = पूरा जानकारी।"
+    unknown_text: "आवाज बदलल अछि, मुदा खराबीक नाम एखन धरि पता नहि। मिस्त्री के देखाउ।"
+    buttons: ["मिस्त्री बजाउ", "बाद मे", "पूरा जानकारी"]
+    digest_head: "आजुक मशीन रिपोर्ट (ध्यान दिअ):"
+    escalate: "मालिक 2 घंटा मे जवाब नहि देलनि। "
+    choices: {book: ["बजाउ", "हँ"], later: ["बाद", "नहि", "काल्हि"], details: ["जानकारी"], claim: ["क्लेम", "बीमा"]}
+
+mni:
+  name: Manipuri
+  native: ꯃꯩꯇꯩꯂꯣꯟ
+  group: official
+  fallback: en        # Meitei Mayek script; the fault names stay English until a reviewer adds them
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "ꯃꯃꯜ ꯑꯃꯁꯨꯡ ꯋꯥꯔꯦꯟꯇꯤ ꯑꯁꯤ ꯈꯟꯅꯕ ꯃꯇꯧꯅꯤ, ꯗꯤꯂꯔꯗ ꯆꯦꯛꯁꯤꯟꯅ ꯍꯪꯕꯤꯌꯨ꯫"
+    severity: {watch: "ꯌꯦꯡꯁꯤꯟꯕꯤꯌꯨ", repair_soon: "ꯊꯨꯅ ꯁꯦꯝꯕꯤꯌꯨ", stop_now: "ꯊꯤꯡꯕ ꯈꯟꯕꯤꯌꯨ", replace: "ꯁꯦꯝꯕ ꯌꯥꯔꯣꯏ, ꯍꯣꯡꯗꯣꯛꯄꯤꯌꯨ"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}ꯍꯧꯖꯤꯛ ꯁꯦꯝꯕ ꯌꯥꯏ: {part}, ~{price}, ꯘꯟꯇꯥ {hours}꯫ {ignore}ꯄꯥꯎꯈꯨꯝ ꯄꯤꯌꯨ: 1 = ꯃꯤꯁ꯭ꯇ꯭ꯔꯤ ꯀꯧꯔꯣ, 2 = ꯃꯇꯨꯡꯗ, 3 = ꯄꯥꯎ ꯃꯄꯨꯡ꯫ ({disc})"
+    rising: "ꯅꯨꯃꯤꯠ {n} ꯇꯒꯤ ꯈꯣꯟꯖꯦꯜ ꯍꯦꯟꯅ ꯂꯥꯛꯂꯤ꯫ "
+    ignore_days: "ꯅꯨꯃꯤꯠ {d} ꯍꯦꯟꯅ ꯆꯂꯥꯏꯔꯕꯗꯤ {what} (~{cost})꯫ "
+    ignore: "ꯆꯂꯥꯏꯔꯛꯂꯕꯗꯤ {what} (~{cost})꯫ "
+    unknown: "{sev} · {name} – {text} ꯄꯥꯎꯈꯨꯝ ꯄꯤꯌꯨ: 1 = ꯃꯤꯁ꯭ꯇ꯭ꯔꯤ ꯀꯧꯔꯣ, 2 = ꯃꯇꯨꯡꯗ, 3 = ꯄꯥꯎ ꯃꯄꯨꯡ꯫"
+    unknown_text: "ꯈꯣꯟꯖꯦꯜ ꯍꯣꯡꯂꯦ, ꯑꯗꯨꯕꯨ ꯑꯁꯣꯏꯕꯒꯤ ꯃꯃꯤꯡ ꯈꯉꯗꯔꯤ꯫ ꯃꯤꯁ꯭ꯇ꯭ꯔꯤꯗ ꯎꯍꯟꯕꯤꯌꯨ꯫"
+    buttons: ["ꯃꯤꯁ꯭ꯇ꯭ꯔꯤ ꯀꯧꯔꯣ", "ꯃꯇꯨꯡꯗ", "ꯄꯥꯎ ꯃꯄꯨꯡ"]
+    digest_head: "ꯉꯁꯤꯒꯤ ꯃꯦꯁꯤꯅꯒꯤ ꯔꯤꯄꯣꯔꯠ (ꯌꯦꯡꯁꯤꯟꯕꯤꯌꯨ):"
+    escalate: "ꯃꯄꯨꯅ ꯘꯟꯇꯥ 2 ꯒꯤ ꯃꯅꯨꯡꯗ ꯄꯥꯎꯈꯨꯝ ꯄꯤꯈꯤꯗꯦ꯫ "
+    choices: {book: ["ꯀꯧꯔꯣ", "ꯍꯣꯏ", "ꯃꯤꯁ꯭ꯇ꯭ꯔꯤ"], later: ["ꯃꯇꯨꯡꯗ", "ꯅꯠꯇꯦ", "ꯍꯌꯦꯡ"], details: ["ꯄꯥꯎ", "ꯃꯄꯨꯡ"], claim: ["ꯀ꯭ꯂꯦꯝ", "ꯕꯤꯃꯥ"]}
+
+ne:
+  name: Nepali
+  native: नेपाली
+  group: official
+  fallback: hi
+  meta: en
+  whisper: ne
+  tts: null
+  faults:
+    disclaimer: "अनुमानित मूल्य र वारेन्टी, डिलरसँग पक्का गर्नुहोस्।"
+    severity: {watch: "ध्यान दिनुहोस्", repair_soon: "छिट्टै मर्मत गर्नुहोस्", stop_now: "बन्द गर्ने विचार गर्नुहोस्", replace: "मर्मत हुँदैन, फेर्नुहोस्"}
+    bearing_wear: {name: "मोटर बेयरिङ खिइनु", what: "मोटरको बेयरिङ खिइँदै छ।", part: "बेयरिङ 6205 (पुरानोकै नम्बर)", technician: "मोटर मिस्त्री", if_ignored: "मोटर जल्न सक्छ"}
+    misalignment: {name: "सफ्ट सिधा नहुनु", what: "मोटर र मेसिनको सफ्ट एउटै सिधामा छैन।", part: "सफ्टको लेजर अलाइनमेन्ट", technician: "अलाइनमेन्ट मिस्त्री", if_ignored: "बेयरिङ र कपलिङ छिट्टै खिइनेछन्"}
+    imbalance: {name: "असन्तुलन", what: "घुम्ने भाग (पङ्खा, इम्पेलर वा रोलर) एकातिर गह्रौँ भएको छ।", part: "पङ्खा / इम्पेलरको डाइनामिक ब्यालेन्सिङ", technician: "ब्यालेन्सिङ वर्कसप", if_ignored: "बेयरिङ बिग्रिनेछ, पङ्खा भाँचिन सक्छ"}
+    belt_slip: {name: "बेल्ट चिप्लिनु", what: "बेल्ट खुकुलो वा खिइएर पुलीमा चिप्लिँदै छ।", part: "V-बेल्ट (उही साइज)", technician: "फिटर", if_ignored: "बेल्ट चुँडिनेछ, मेसिन रोकिनेछ"}
+    cavitation: {name: "पम्पमा हावा / सक्सन जाम", what: "पम्पको इनलेटमा पुरा पानी आइरहेको छैन; भित्र फोका बनेर फुटिरहेका छन्।", part: "स्ट्रेनर / फुट भल्भ सफा; चुहिए मेकानिकल सिल", technician: "पम्प मिस्त्री", if_ignored: "इम्पेलर बिग्रिनेछ, सिल फुट्नेछ"}
+    motor_winding: {name: "मोटर वाइन्डिङ खराबी", what: "मोटरको वाइन्डिङ तातिँदै छ वा यसको इन्सुलेसन बिग्रिँदै छ।", part: "मोटर रिवाइन्डिङ", technician: "मोटर रिवाइन्डिङ पसल", if_ignored: "मोटर जल्नेछ"}
+    looseness: {name: "खुकुलोपन", what: "बोल्ट वा माउन्ट खुकुला छन्; मेसिन आफ्नो बेसमा हल्लिँदै छ।", part: "बेस बोल्ट कस्ने, नयाँ माउन्ट", technician: "फिटर", if_ignored: "बेयरिङ खिइनेछन्, बेस भाँचिन सक्छ"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}अहिले नै ठीक गर्न सकिन्छ: {part}, ~{price}, {hours} घण्टा। {ignore}जवाफ दिनुहोस्: 1 = मिस्त्री बोलाऊ, 2 = पछि, 3 = पूरा जानकारी। ({disc})"
+    rising: "{n} दिनदेखि आवाज बढ्दै छ। "
+    ignore_days: "{d} दिनभन्दा बढी चलाए {what} (~{cost})। "
+    ignore: "चलाइरहे {what} (~{cost})। "
+    unknown: "{sev} · {name} – {text} जवाफ दिनुहोस्: 1 = मिस्त्री बोलाऊ, 2 = पछि, 3 = पूरा जानकारी।"
+    unknown_text: "आवाज फेरिएको छ, तर खराबीको नाम अझै थाहा छैन। मिस्त्रीलाई देखाउनुहोस्।"
+    buttons: ["मिस्त्री बोलाऊ", "पछि", "पूरा जानकारी"]
+    digest_head: "आजको मेसिन रिपोर्ट (ध्यान दिनुहोस्):"
+    escalate: "मालिकले 2 घण्टामा जवाफ दिनुभएन। "
+    choices: {book: ["बोलाऊ", "बोलाउनुहोस्", "हुन्छ"], later: ["पछि", "भोलि", "होइन"], details: ["जानकारी", "विवरण"], claim: ["क्लेम", "वारेन्टी", "बीमा"]}
+
+sa:
+  name: Sanskrit
+  native: संस्कृतम्
+  group: official
+  fallback: hi
+  meta: en
+  whisper: sa
+  tts: null
+  faults:
+    disclaimer: "मूल्यं प्रतिभूतिः च अनुमानिते, विक्रेतृतः निश्चिनोतु।"
+    severity: {watch: "अवधानं ददातु", repair_soon: "शीघ्रं सन्धानं करोतु", stop_now: "स्थगनं विचारयतु", replace: "सन्धानम् असम्भवम्, परिवर्तयतु"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}इदानीं सम्यक् कर्तुं शक्यते: {part}, ~{price}, {hours} होराः। {ignore}उत्तरं ददातु: 1 = शिल्पिनम् आह्वयतु, 2 = पश्चात्, 3 = पूर्णविवरणम्। ({disc})"
+    rising: "{n} दिनेभ्यः ध्वनिः वर्धते। "
+    ignore_days: "{d} दिनेभ्यः अधिकं चालितं चेत् {what} (~{cost})। "
+    ignore: "चालनं न स्थगितं चेत् {what} (~{cost})। "
+    unknown: "{sev} · {name} – {text} उत्तरं ददातु: 1 = शिल्पिनम् आह्वयतु, 2 = पश्चात्, 3 = पूर्णविवरणम्।"
+    unknown_text: "ध्वनिः परिवर्तितः, किन्तु दोषस्य नाम अद्यापि अज्ञातम्। शिल्पिनं दर्शयतु।"
+    buttons: ["शिल्पिनम् आह्वयतु", "पश्चात्", "पूर्णविवरणम्"]
+    digest_head: "अद्यतनं यन्त्रविवरणम् (अवधानं ददातु):"
+    escalate: "स्वामी 2 होरासु उत्तरं न दत्तवान्। "
+    choices: {book: ["आह्वयतु", "आम्"], later: ["पश्चात्", "श्वः"], details: ["पूर्णविवरणम्", "विवरणम्"], claim: ["क्लेम", "बीमा"]}
+
+sat:
+  name: Santali
+  native: ᱥᱟᱱᱛᱟᱲᱤ
+  group: official
+  fallback: hi
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "ᱫᱟᱢ ᱟᱨ ᱣᱟᱨᱮᱱᱴᱤ ᱟᱱᱫᱟᱡ ᱜᱮ, ᱰᱤᱞᱟᱨ ᱴᱷᱮᱱ ᱯᱚᱠᱟ ᱢᱮ᱾"
+    severity: {watch: "ᱧᱮᱞ ᱛᱟᱦᱮᱸ ᱢᱮ", repair_soon: "ᱞᱚᱜᱚᱱ ᱵᱮᱥ ᱢᱮ", stop_now: "ᱵᱚᱸᱫᱚ ᱞᱟᱹᱜᱤᱫ ᱩᱭᱦᱟᱹᱨ ᱢᱮ", replace: "ᱵᱮᱥ ᱵᱟᱝ ᱦᱩᱭᱩᱜᱟ, ᱵᱚᱫᱚᱞ ᱢᱮ"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}ᱱᱤᱛᱚᱜ ᱵᱮᱥ ᱦᱩᱭ ᱫᱟᱲᱮᱭᱟᱜᱟ: {part}, ~{price}, {hours} ᱜᱷᱚᱰᱤ᱾ {ignore}ᱛᱮᱞᱟ ᱮᱢ ᱢᱮ: 1 = ᱢᱤᱥᱛᱨᱤ ᱦᱚᱦᱚ, 2 = ᱛᱟᱭᱚᱢ, 3 = ᱡᱚᱛᱚ ᱠᱷᱚᱵᱚᱨ᱾ ({disc})"
+    rising: "{n} ᱢᱟᱦᱟᱸ ᱠᱷᱚᱱ ᱥᱟᱰᱮ ᱦᱟᱨᱟ ᱠᱟᱱᱟ᱾ "
+    ignore_days: "{d} ᱢᱟᱦᱟᱸ ᱠᱷᱚᱱ ᱵᱟᱹᱲᱛᱤ ᱪᱟᱞᱟᱣ ᱞᱮᱠᱷᱟᱱ {what} (~{cost})᱾ "
+    ignore: "ᱪᱟᱞᱟᱣ ᱛᱮ ᱛᱟᱦᱮᱸ ᱞᱮᱠᱷᱟᱱ {what} (~{cost})᱾ "
+    unknown: "{sev} · {name} – {text} ᱛᱮᱞᱟ ᱮᱢ ᱢᱮ: 1 = ᱢᱤᱥᱛᱨᱤ ᱦᱚᱦᱚ, 2 = ᱛᱟᱭᱚᱢ, 3 = ᱡᱚᱛᱚ ᱠᱷᱚᱵᱚᱨ᱾"
+    unknown_text: "ᱥᱟᱰᱮ ᱵᱚᱫᱚᱞ ᱮᱱᱟ, ᱢᱮᱱᱠᱷᱟᱱ ᱠᱷᱟᱨᱟᱯ ᱨᱮᱭᱟᱜ ᱧᱩᱛᱩᱢ ᱵᱟᱝ ᱵᱟᱰᱟᱭ ᱜᱮᱭᱟ᱾ ᱢᱤᱥᱛᱨᱤ ᱫᱮᱠᱷᱟᱣ ᱢᱮ᱾"
+    buttons: ["ᱢᱤᱥᱛᱨᱤ ᱦᱚᱦᱚ", "ᱛᱟᱭᱚᱢ", "ᱡᱚᱛᱚ ᱠᱷᱚᱵᱚᱨ"]
+    digest_head: "ᱛᱮᱦᱮᱧᱟᱜ ᱢᱮᱥᱤᱱ ᱨᱤᱯᱚᱨᱴ (ᱧᱮᱞ ᱛᱟᱦᱮᱸ ᱢᱮ):"
+    escalate: "ᱢᱟᱞᱤᱠ 2 ᱜᱷᱚᱰᱤ ᱨᱮ ᱛᱮᱞᱟ ᱵᱟᱭ ᱮᱢᱟᱠᱟᱫᱟ᱾ "
+    choices: {book: ["ᱦᱚᱦᱚ", "ᱦᱮᱸ", "ᱢᱤᱥᱛᱨᱤ"], later: ["ᱛᱟᱭᱚᱢ", "ᱵᱟᱝ", "ᱜᱟᱯᱟ"], details: ["ᱠᱷᱚᱵᱚᱨ", "ᱡᱚᱛᱚ"], claim: ["ᱠᱞᱮᱢ", "ᱵᱤᱢᱟ"]}
+
+sd:
+  name: Sindhi
+  native: سنڌي
+  group: official
+  dir: rtl
+  fallback: ur
+  meta: en
+  whisper: sd
+  tts: null
+  faults:
+    disclaimer: "اندازي قيمت ۽ وارنٽي، ڊيلر کان پڪ ڪريو."
+    severity: {watch: "ڌيان ڏيو", repair_soon: "جلد مرمت ڪرايو", stop_now: "بند ڪرڻ تي سوچيو", replace: "مرمت نه ٿيندي، بدلايو"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}هاڻي ٺيڪ ٿي سگهي ٿي: {part}، ~{price}، {hours} ڪلاڪ. {ignore}جواب ڏيو: 1 = مستري گهرايو، 2 = پوءِ، 3 = پوري ڄاڻ. ({disc})"
+    rising: "{n} ڏينهن کان آواز وڌي رهيو آهي. "
+    ignore_days: "{d} ڏينهن کان وڌيڪ هلايو ته {what} (~{cost}). "
+    ignore: "هلائيندا رهيا ته {what} (~{cost}). "
+    unknown: "{sev} · {name} – {text} جواب ڏيو: 1 = مستري گهرايو، 2 = پوءِ، 3 = پوري ڄاڻ."
+    unknown_text: "آواز بدليو آهي، پر خرابي جو نالو اڃا معلوم ناهي. مستري کي ڏيکاريو."
+    buttons: ["مستري گهرايو", "پوءِ", "پوري ڄاڻ"]
+    digest_head: "اڄ جي مشين رپورٽ (ڌيان ڏيو):"
+    escalate: "مالڪ 2 ڪلاڪن ۾ جواب نه ڏنو. "
+    choices: {book: ["گهرايو", "ها", "مستري"], later: ["پوءِ", "نه", "سڀاڻي"], details: ["ڄاڻ", "تفصيل"], claim: ["ڪليم", "بيمو"]}
+
+ur:
+  name: Urdu
+  native: اردو
+  group: official
+  dir: rtl
+  fallback: hi        # spoken Urdu and Hindi are close; the script differs, so Urdu carries most of its own text
+  meta: ur
+  whisper: ur
+  tts: null
+  faults:
+    disclaimer: "اندازاً قیمت اور وارنٹی، ڈیلر سے پکّا کریں۔"
+    severity: {watch: "دھیان دیں", repair_soon: "جلد مرمت کرائیں", stop_now: "بند کرنے پر غور کریں", replace: "مرمت نہیں ہوگی، بدلیں"}
+    bearing_wear: {name: "موٹر بیئرنگ کا گھسنا", what: "موٹر کا بیئرنگ گھس رہا ہے۔", part: "بیئرنگ 6205 (پرانے جیسا نمبر)", technician: "موٹر مستری", if_ignored: "موٹر جل سکتی ہے"}
+    misalignment: {name: "شافٹ کا ٹیڑھاپن", what: "موٹر اور مشین کا شافٹ ایک سیدھ میں نہیں ہے۔", part: "شافٹ کا لیزر الائنمنٹ", technician: "الائنمنٹ مستری", if_ignored: "بیئرنگ اور کپلنگ جلدی گھسیں گے"}
+    imbalance: {name: "عدم توازن", what: "گھومنے والا حصہ (پنکھا، امپیلر یا رولر) ایک طرف بھاری ہو گیا ہے۔", part: "پنکھے / امپیلر کی ڈائنامک بیلنسنگ", technician: "بیلنسنگ ورکشاپ", if_ignored: "بیئرنگ خراب ہوں گے، پنکھا ٹوٹ سکتا ہے"}
+    belt_slip: {name: "بیلٹ کا پھسلنا", what: "بیلٹ ڈھیلا یا گھسا ہوا ہے اور پُلی پر پھسل رہا ہے۔", part: "V-بیلٹ (وہی سائز)", technician: "فٹر", if_ignored: "بیلٹ ٹوٹے گا، مشین رکے گی"}
+    cavitation: {name: "پمپ میں ہوا / سکشن جام", what: "پمپ کے اِن لیٹ پر پورا پانی نہیں آ رہا؛ اندر بلبلے بن کر پھٹ رہے ہیں۔", part: "اسٹرینر / فٹ والو صاف؛ رساؤ ہو تو مکینیکل سیل", technician: "پمپ مستری", if_ignored: "امپیلر خراب ہوگا، سیل ٹوٹے گی"}
+    motor_winding: {name: "موٹر وائنڈنگ کی خرابی", what: "موٹر کی وائنڈنگ گرم ہو رہی ہے یا اس کا انسولیشن خراب ہو رہا ہے۔", part: "موٹر ری وائنڈنگ", technician: "موٹر ری وائنڈنگ کی دکان", if_ignored: "موٹر جل جائے گی"}
+    looseness: {name: "ڈھیلاپن", what: "بولٹ یا ماؤنٹ ڈھیلے ہیں؛ مشین اپنے بیس پر ہل رہی ہے۔", part: "بیس بولٹ کسنا، نئے ماؤنٹ", technician: "فٹر", if_ignored: "بیئرنگ گھسیں گے، بیس ٹوٹ سکتا ہے"}
+  presets:
+    powerloom: {name: "پاورلوم یونٹ", loom: ["لوم", "موٹر بیئرنگ 6205، بیلٹ"]}
+    flour_mill: {name: "آٹا چکی", mill: ["چکی", "بیئرنگ، بیلٹ، کپلنگ ربڑ"], blower: ["بلوئر", "پنکھا بیلنسنگ، بیئرنگ"]}
+    pump_set: {name: "پمپ سیٹ", pump: ["پمپ", "فٹ والو، سیل، بیئرنگ"]}
+    machine_shop: {name: "مشین شاپ", lathe: ["لیتھ", "اسپنڈل بیئرنگ، بیلٹ"], compressor: ["کمپریسر", "بیلٹ، بیئرنگ"]}
+  alert:
+    template: "{sev} · {name} – {what} {rising}ابھی ٹھیک ہو سکتا ہے: {part}، ~{price}، {hours} گھنٹے۔ {ignore}جواب دیں: 1 = مستری بلائیں، 2 = بعد میں، 3 = پوری تفصیل۔ ({disc})"
+    rising: "{n} دن سے آواز بڑھ رہی ہے۔ "
+    ignore_days: "{d} دن سے زیادہ چلایا تو {what} (~{cost})۔ "
+    ignore: "چلاتے رہے تو {what} (~{cost})۔ "
+    unknown: "{sev} · {name} – {text} جواب دیں: 1 = مستری بلائیں، 2 = بعد میں، 3 = پوری تفصیل۔"
+    unknown_text: "آواز بدلی ہے، مگر خرابی کا نام ابھی معلوم نہیں۔ مستری کو دکھائیں۔"
+    buttons: ["مستری بلائیں", "بعد میں", "پوری تفصیل"]
+    digest_head: "آج کی مشین رپورٹ (دھیان دیں):"
+    escalate: "مالک نے 2 گھنٹے میں جواب نہیں دیا۔ "
+    choices: {book: ["بلائیں", "بلاؤ", "ہاں", "جی"], later: ["بعد", "نہیں", "کل"], details: ["تفصیل", "معلومات"], claim: ["کلیم", "وارنٹی", "بیمہ"]}
+    details: {repairable: "مرمت ہو سکتی ہے", "yes": "ہاں", "no": "نہیں", fix: "حل", incl_labour: "مزدوری سمیت", caused_by: "عام وجہ", warranty: "وارنٹی", ask_dealer: "ڈیلر سے پوچھیں",
+              money: "ابھی ٹھیک کرائیں تو ~₹{lo}-{hi} (منصوبہ بند بندش کے ساتھ)۔ {d} دن رکے تو: خرابی کا امکان {p}%، خرچ ~₹{cost}۔"}
+    paper_ack: "{m} کا {kind} کاغذ محفوظ ہو گیا۔"
+    paper_unread: "ابھی پڑھ نہیں سکا: دفتر جانچ کرے گا۔"
+  coverage:
+    kind: {warranty: "وارنٹی", amc: "AMC", insurance: "بیمہ"}
+    claimable: "✅ {kind} ({who}، {end} تک) میں یہ کور ہے: کلیم ہو سکتا ہے{save}۔"
+    check: "❔ {kind} ({who}، {end} تک) چالو ہے، مگر یہ خرابی صاف لکھی نہیں: مرمت سے پہلے پوچھیں۔"
+    not_covered: "❌ اس مشین کے کاغذات میں یہ کور نہیں ({why})۔"
+    no_docs: "📄 اس مشین کے وارنٹی/بیمہ کاغذات نہیں: اپلوڈ کریں، ہر الرٹ پر میں جانچوں گا۔"
+    call: " مرمت سے پہلے {phone} پر بتائیں{within}۔"
+    within: " ({h})"
+    dont_open: " کمپنی کے دیکھنے سے پہلے کسی سے مشین نہ کھلوائیں، ورنہ کلیم رد ہو سکتا ہے۔"
+    save_upto: "، {amt} تک بچت"
+    save: "، ~{amt} بچت"
+    ded: " ({amt} کٹوتی کے بعد)"
+    below_ded: " مرمت کا خرچ {amt} کٹوتی سے کم ہے، کلیم سے پیسے نہیں ملیں گے: ابھی ٹھیک کرائیں۔"
+    later: " چھوڑ دیا اور موٹر جل گئی تو وہ خرابی {kind} ({who}) میں کور ہے{ded}۔"
+    in_force: "📄 چالو کاغذات: {papers}۔"
+    claim_reply: " 4 = کلیم میں مدد۔"
+    expired: "ختم"
+    till: "{d} تک"
+    days: "دن کے اندر"
+    hours: "گھنٹے کے اندر"
+    claim_head: "{m} کے لیے کلیم میں مدد:"
+    claim_labels: ["قدم", "رابطہ", "تیار رکھیں", "بھیجنے کے لیے خط (انگریزی)"]
+  onboard:
+    district: "فیکٹری کس شہر یا ضلع میں ہے؟"
+    preset: "کیسی فیکٹری ہے؟ {menu}"
+    count: "کتنے {machine} ہیں؟"
+    shifts: "دن میں کتنی شفٹیں؟ (1، 2 یا 3)"
+    off_day: "ہفتہ وار چھٹی؟ (جیسے اتوار، 0 = نہیں)"
+    power_cuts: "عام طور پر بجلی کب جاتی ہے؟ (جیسے 14-16، 0 = طے نہیں)"
+    peak_season: "سب سے مصروف مہینے؟ (جیسے Oct-Dec، 0 = چھوڑیں)"
+    delivery: "اگلی بڑی ڈیلیوری کب ہے؟ (DD-MM، 0 = چھوڑیں)"
+    output_inr: "روزانہ کتنے روپے کا مال بنتا ہے؟ (0 = چھوڑیں)"
+    workers: "کتنے مزدور ہیں؟"
+    supervisor: "سپروائزر کا واٹس ایپ نمبر؟ (0 = نہیں)"
+    mechanic: "آپ کے مستری کا واٹس ایپ نمبر؟ (0 = نہیں)"
+    dealer: "پرزوں کے ڈیلر کا واٹس ایپ نمبر؟ (0 = نہیں)"
+    clip: "اب فون کو {machine} کے پاس رکھ کر {s} سیکنڈ کی وائس ریکارڈنگ بھیجیں۔"
+    done: "ہو گیا۔ ہر مشین اپنی عام آواز سیکھ رہی ہے: دن 1/{days}۔ تب تک کوئی الرٹ نہیں۔"
+    again: "معاف کیجیے، سمجھ نہیں آیا۔ {q}"
+
+# ------------------------------------------------------------------ more regional languages
+# Widely spoken, not in the Eighth Schedule. Each carries the alert frame; the fault names come from the
+# language its owners most often also read (Hindi, Kannada for Tulu, English for Khasi and Mizo).
+
+bho:
+  name: Bhojpuri
+  native: भोजपुरी
+  group: regional
+  fallback: hi
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "अंदाजा दाम आ वारंटी, डीलर से पक्का कर लीं।"
+    severity: {watch: "धियान दीं", repair_soon: "जल्दी मरम्मत कराईं", stop_now: "बंद करे के सोचीं", replace: "मरम्मत ना होई, बदलीं"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}अबहीं ठीक हो सकेला: {part}, ~{price}, {hours} घंटा। {ignore}जवाब दीं: 1 = मिस्त्री बोलाईं, 2 = बाद में, 3 = पूरा जानकारी। ({disc})"
+    rising: "{n} दिन से आवाज बढ़त बा। "
+    ignore_days: "{d} दिन से जादा चलवनी त {what} (~{cost})। "
+    ignore: "चलावत रहनी त {what} (~{cost})। "
+    unknown: "{sev} · {name} – {text} जवाब दीं: 1 = मिस्त्री बोलाईं, 2 = बाद में, 3 = पूरा जानकारी।"
+    unknown_text: "आवाज बदल गइल बा, बाकिर खराबी के नाम अबहीं पता नइखे। मिस्त्री के देखाईं।"
+    buttons: ["मिस्त्री बोलाईं", "बाद में", "पूरा जानकारी"]
+    digest_head: "आज के मशीन रिपोर्ट (धियान दीं):"
+    escalate: "मालिक 2 घंटा में जवाब ना दिहलें। "
+    choices: {book: ["बोलाईं", "हँ"], later: ["बाद", "काल्ह"], details: ["जानकारी"], claim: ["क्लेम", "बीमा"]}
+
+raj:
+  name: Rajasthani
+  native: राजस्थानी
+  group: regional
+  fallback: hi
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "अंदाजै दाम अर वारंटी, डीलर सूं पक्को करो।"
+    severity: {watch: "ध्यान राखो", repair_soon: "बेगो सुधार करावो", stop_now: "बंद करण री सोचो", replace: "सुधार कोनी होवै, बदलो"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}अबार ठीक हो सकै: {part}, ~{price}, {hours} घंटा। {ignore}जवाब देवो: 1 = मिस्त्री बुलावो, 2 = पछै, 3 = पूरी जाणकारी। ({disc})"
+    rising: "{n} दिनां सूं आवाज बधै है। "
+    ignore_days: "{d} दिनां सूं बेसी चलायो तो {what} (~{cost})। "
+    ignore: "चलावता रह्या तो {what} (~{cost})। "
+    unknown: "{sev} · {name} – {text} जवाब देवो: 1 = मिस्त्री बुलावो, 2 = पछै, 3 = पूरी जाणकारी।"
+    unknown_text: "आवाज बदळगी है, पण खराबी रो नांव अजै ठा कोनी। मिस्त्री नै दिखावो।"
+    buttons: ["मिस्त्री बुलावो", "पछै", "पूरी जाणकारी"]
+    digest_head: "आज री मशीन रिपोर्ट (ध्यान राखो):"
+    escalate: "मालक 2 घंटा में जवाब कोनी दियो। "
+    choices: {book: ["बुलावो"], later: ["पछै", "कोनी"], details: ["जाणकारी"], claim: ["क्लेम", "बीमो"]}
+
+hne:
+  name: Chhattisgarhi
+  native: छत्तीसगढ़ी
+  group: regional
+  fallback: hi
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "अंदाजन दाम अउ वारंटी, डीलर ले पक्का करव।"
+    severity: {watch: "धियान देव", repair_soon: "जल्दी सुधरवाव", stop_now: "बंद करे के सोचव", replace: "सुधरे नइ, बदलव"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}अभी ठीक हो सकथे: {part}, ~{price}, {hours} घंटा। {ignore}जवाब देव: 1 = मिस्त्री बलाव, 2 = पाछू, 3 = पूरा जानकारी। ({disc})"
+    rising: "{n} दिन ले अवाज बाढ़त हे। "
+    ignore_days: "{d} दिन ले जादा चलाहू त {what} (~{cost})। "
+    ignore: "चलावत रहिहू त {what} (~{cost})। "
+    unknown: "{sev} · {name} – {text} जवाब देव: 1 = मिस्त्री बलाव, 2 = पाछू, 3 = पूरा जानकारी।"
+    unknown_text: "अवाज बदल गे हे, फेर खराबी के नांव अभी पता नइ हे। मिस्त्री ल देखाव।"
+    buttons: ["मिस्त्री बलाव", "पाछू", "पूरा जानकारी"]
+    digest_head: "आज के मशीन रिपोर्ट (धियान देव):"
+    escalate: "मालिक 2 घंटा म जवाब नइ दिस। "
+    choices: {book: ["बलाव", "हव"], later: ["पाछू", "नइ"], details: ["जानकारी"], claim: ["क्लेम", "बीमा"]}
+
+bgc:
+  name: Haryanvi
+  native: हरियाणवी
+  group: regional
+  fallback: hi
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "अंदाजे तै दाम अर वारंटी, डीलर तै पक्का कर ल्यो।"
+    severity: {watch: "ध्यान राक्खो", repair_soon: "जल्दी ठीक करवाओ", stop_now: "बंद करण की सोच्चो", replace: "ठीक कोनी होवैगी, बदलो"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}इब्बे ठीक हो सकै सै: {part}, ~{price}, {hours} घंटे। {ignore}जवाब द्यो: 1 = मिस्त्री बुलाओ, 2 = पाच्छै, 3 = पूरी जानकारी। ({disc})"
+    rising: "{n} दिन तै आवाज बधण लाग री सै। "
+    ignore_days: "{d} दिन तै फालतू चलाई तो {what} (~{cost})। "
+    ignore: "चलान्दे रहे तो {what} (~{cost})। "
+    unknown: "{sev} · {name} – {text} जवाब द्यो: 1 = मिस्त्री बुलाओ, 2 = पाच्छै, 3 = पूरी जानकारी।"
+    unknown_text: "आवाज बदलगी सै, पर खराबी का नाम इब्बे बेरा कोनी। मिस्त्री नै दिखाओ।"
+    buttons: ["मिस्त्री बुलाओ", "पाच्छै", "पूरी जानकारी"]
+    digest_head: "आज की मशीन रिपोर्ट (ध्यान राक्खो):"
+    escalate: "मालिक नै 2 घंटे में जवाब कोनी दिया। "
+    choices: {book: ["बुलाओ"], later: ["पाच्छै", "कोनी"], details: ["जानकारी"], claim: ["क्लेम", "बीमा"]}
+
+tcy:
+  name: Tulu
+  native: ತುಳು
+  group: regional
+  fallback: kn        # written in Kannada script; Tulu owners read Kannada
+  meta: kn
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "ಅಂದಾಜು ಕ್ರಯ ಬುಕ್ಕ ವಾರಂಟಿ, ಡೀಲರೆಡ್ ಖಚಿತ ಮಲ್ಪುಲೆ."
+    severity: {watch: "ಗಮನ ಕೊರ್ಲೆ", repair_soon: "ಬೇಗ ರಿಪೇರಿ ಮಲ್ಪುಲೆ", stop_now: "ನಿಲ್ಪಾವುನ ಬಗ್ಗೆ ಯೋಚನೆ ಮಲ್ಪುಲೆ", replace: "ರಿಪೇರಿ ಆಪುಜಿ, ಬದಲ್ ಮಲ್ಪುಲೆ"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}ಇತ್ತೆ ಸರಿ ಮಲ್ಪೊಲಿ: {part}, ~{price}, {hours} ಗಂಟೆ. {ignore}ಉತ್ತರ ಕೊರ್ಲೆ: 1 = ಮೆಸ್ತ್ರಿನ್ ಲೆಪ್ಪುಲೆ, 2 = ಬೊಕ್ಕ, 3 = ಪೂರ ಮಾಹಿತಿ. ({disc})"
+    rising: "{n} ದಿನೊಡ್ದು ಸದ್ದ್ ಜಾಸ್ತಿ ಆವೊಂದುಂಡು. "
+    ignore_days: "{d} ದಿನೊಡ್ದು ಜಾಸ್ತಿ ನಡಪಾಂಡ {what} (~{cost}). "
+    ignore: "ನಡಪಾವೊಂದೇ ಇತ್ತಂಡ {what} (~{cost}). "
+    unknown: "{sev} · {name} – {text} ಉತ್ತರ ಕೊರ್ಲೆ: 1 = ಮೆಸ್ತ್ರಿನ್ ಲೆಪ್ಪುಲೆ, 2 = ಬೊಕ್ಕ, 3 = ಪೂರ ಮಾಹಿತಿ."
+    unknown_text: "ಸದ್ದ್ ಬದಲಾತ್ಂಡ್, ಆಂಡ ದೋಷದ ಪುದರ್ ಇಂಚಿಪ ಗೊತ್ತಾತ್ಜಿ. ಮೆಸ್ತ್ರಿಗ್ ತೋಜಾಲೆ."
+    buttons: ["ಮೆಸ್ತ್ರಿನ್ ಲೆಪ್ಪುಲೆ", "ಬೊಕ್ಕ", "ಪೂರ ಮಾಹಿತಿ"]
+    digest_head: "ಇನಿತ ಮೆಷಿನ್ ವರದಿ (ಗಮನ ಕೊರ್ಲೆ):"
+    escalate: "ಮಾಲಕೆರ್ 2 ಗಂಟೆಡ್ ಉತ್ತರ ಕೊರ್ತಿಜೆರ್. "
+    choices: {book: ["ಲೆಪ್ಪುಲೆ", "ಅಂದ್"], later: ["ಬೊಕ್ಕ", "ಎಲ್ಲೆ"], details: ["ಮಾಹಿತಿ"], claim: ["ಕ್ಲೇಮ್", "ವಿಮೆ"]}
+
+kha:
+  name: Khasi
+  native: Khasi
+  group: regional
+  fallback: en        # Latin script; the fault names stay English until a reviewer adds them
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "Ka dor bad ka warranty ki dei tang ka jingkhmih lynti, pynshisha noh bad u dealer."
+    severity: {watch: "Peit bha", repair_soon: "Pynbeit kloi", stop_now: "Pyrkhat ban pynsangeh", replace: "Ym lah pynbeit, kylla thymmai"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}Lah pynbeit mynta: {part}, ~{price}, {hours} kynta. {ignore}Jubab: 1 = khot ia u mistiri, 2 = hadien, 3 = baroh ki jingtip. ({disc})"
+    rising: "Ka sur ka la kiew naduh {n} sngi. "
+    ignore_days: "Lada pynlong kham ban {d} sngi, {what} (~{cost}). "
+    ignore: "Lada pynlong shuh, {what} (~{cost}). "
+    unknown: "{sev} · {name} – {text} Jubab: 1 = khot ia u mistiri, 2 = hadien, 3 = baroh ki jingtip."
+    unknown_text: "Ka sur ka la kylla, hynrei ka kyrteng jong ka jingkyput kam pat tip. Pyni ia u mistiri."
+    buttons: ["Khot u mistiri", "Hadien", "Baroh ki jingtip"]
+    digest_head: "Ka report ki mashin mynta ka sngi (peit bha):"
+    escalate: "U trai kam pat jubab hapoh 2 kynta. "
+    choices: {book: ["khot", "hooid", "mistiri"], later: ["hadien", "lashai"], details: ["jingtip"], claim: ["jingdawa"]}
+
+lus:
+  name: Mizo
+  native: Mizo ṭawng
+  group: regional
+  fallback: en
+  meta: en
+  whisper: null
+  tts: null
+  faults:
+    disclaimer: "Man leh warranty hi chhut dan mai a ni, dealer hnenah fiah rawh."
+    severity: {watch: "Ngaihven rawh", repair_soon: "Thuai takin siam rawh", stop_now: "Tihtawp ngaihtuah rawh", replace: "Siam theih a ni tawh lo, thlak rawh"}
+  alert:
+    template: "{sev} · {name} – {what} {rising}Tunah siam theih a ni: {part}, ~{price}, {hours} dar. {ignore}Chhang rawh: 1 = mistiri ko rawh, 2 = nakinah, 3 = a kimchang. ({disc})"
+    rising: "Ni {n} chhung ri a lo sang zel. "
+    ignore_days: "Ni {d} aia rei i hman zel chuan {what} (~{cost}). "
+    ignore: "I hman zel chuan {what} (~{cost}). "
+    unknown: "{sev} · {name} – {text} Chhang rawh: 1 = mistiri ko rawh, 2 = nakinah, 3 = a kimchang."
+    unknown_text: "Ri a danglam, mahse a chhiatna hming hriat a la ni lo. Mistiri hmuhtir rawh."
+    buttons: ["Mistiri ko rawh", "Nakinah", "A kimchang"]
+    digest_head: "Vawiin machine report (ngaihven rawh):"
+    escalate: "Neitu chuan dar 2 chhungin a chhang lo. "
+    choices: {book: ["ko", "aw"], later: ["nakinah", "naktukah"], details: ["kimchang"], claim: ["chhuahna"]}

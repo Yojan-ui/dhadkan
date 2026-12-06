@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { AnimatePresence, m as anim } from "framer-motion";
 import { post, type Factory, type Machine, type Message, type Route } from "../api";
+import { LANG_LIST } from "../langs";
 import { fmtClock } from "../theme";
 
 const WORDS: Record<string, [string, string, string, string]> = {
@@ -11,20 +12,7 @@ const WORDS: Record<string, [string, string, string, string]> = {
   mr: ["हो", "Ho", "नाही", "Nahi"],
   en: ["Yes", "", "No", ""],
 };
-const LANG = {
-  hi: "Hindi",
-  hi_latn: "Hindi (Roman)",
-  mr: "Marathi",
-  gu: "Gujarati",
-  ta: "Tamil",
-  te: "Telugu",
-  kn: "Kannada",
-  ml: "Malayalam",
-  bn: "Bengali",
-  pa: "Punjabi",
-  or: "Odia",
-  en: "English",
-} as Record<string, string>;
+const LANG = Object.fromEntries(LANG_LIST.map((l) => [l.code, l.label])) as Record<string, string>;
 
 export function ApprovalBar({
   messages,

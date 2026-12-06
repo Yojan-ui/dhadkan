@@ -1,6 +1,7 @@
 // Demo mode: replay the real NASA IMS bearing failure on Loom 1 and send the alert to a judge's WhatsApp.
 import { useEffect, useState } from "react";
 import { get, post, type State } from "../api";
+import { LANG_GROUPS } from "../langs";
 import { alertWord } from "./Diagnosis";
 
 // server/curveballs.py: [kind, button, what the agent should do]
@@ -161,18 +162,15 @@ export function DemoMode({ state }: { state: State }) {
       <label className="small">
         Language{" "}
         <select className="input" value={lang} onChange={(e) => setLang(e.target.value)}>
-          <option value="hi">Hindi</option>
-          <option value="hi_latn">Hindi (Roman script)</option>
-          <option value="gu">Gujarati</option>
-          <option value="mr">Marathi</option>
-          <option value="ta">Tamil (தமிழ்)</option>
-          <option value="te">Telugu (తెలుగు)</option>
-          <option value="kn">Kannada (ಕನ್ನಡ)</option>
-          <option value="ml">Malayalam (മലയാളം)</option>
-          <option value="bn">Bengali (বাংলা)</option>
-          <option value="pa">Punjabi (ਪੰਜਾਬੀ)</option>
-          <option value="or">Odia (ଓଡ଼ିଆ)</option>
-          <option value="en">English</option>
+          {LANG_GROUPS.map(([group, langs]) => (
+            <optgroup key={group} label={group}>
+              {langs.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.label === l.native ? l.label : `${l.label} (${l.native})`}
+                </option>
+              ))}
+            </optgroup>
+          ))}
         </select>
       </label>
       <div className="row gap">
