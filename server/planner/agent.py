@@ -90,6 +90,12 @@ STEP_OF = {"get_machine_health": "observe", "get_spectrogram": "observe", "diagn
            "propose_slots": "plan", "check_parts": "plan", "compare_options": "plan", "triage": "plan",
            "ask_owner": "ask owner", "tell_owner": "ask owner", "book_job": "act", "order_part": "act",
            "log_warranty_claim": "act"}  # fmt: skip
+REPEAT_FREE = (
+    "get_machine_health",
+    "machine_state",
+    "diagnose_fault",
+    "recall",
+)  # observed reads, not re-read
 NUDGE = (
     "{left} turn(s) left in this event. Do not read again: decide now (ask_owner, tell_owner, request_rerecord "
     "or request_measurement), or end with your note."
@@ -869,7 +875,23 @@ class Planner:
                 "content": json.dumps(ctx, ensure_ascii=False, default=str, separators=(",", ":")),
             }
         ]
-        res = llm.run_loop(self.client, model, effort, SYSTEM, box.specs, messages, dispatch,
+        # The reads code already ran (observed) are not offered again: the first live Granite runs spent every turn
+        # re-reading them and ran out before asking the owner. The same call again (same machine) gets the same result
+        # back with no new read; recall is read afresh once the model has remembered something.
+        mid = (case or {}).get("machine")
+        seen = {k: v for k, v in observed.items() if k in REPEAT_FREE} if mid else {}
+
+        def model_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
+            if name == "remember":
+                seen.pop("recall", None)
+            if name in seen and args == {"machine_id": mid}:
+                got = seen[name]
+                return (got if isinstance(got, dict) else {"result": got}) | {
+                    "note": "already in observed: no second read; decide now"}  # fmt: skip
+            return dispatch(name, args)
+
+        specs = [t for t in box.specs if t["name"] not in seen or t["name"] == "recall"]
+        res = llm.run_loop(self.client, model, effort, SYSTEM, specs, messages, model_dispatch,
                            max_turns=int(llm.setting("DHADKAN_PLANNER_MAX_TURNS", 8 if local else 6)),
                            max_tokens=int(llm.setting("DHADKAN_PLANNER_MAX_TOKENS", 40000)),
                            cost_cap_inr=llm.setting("DHADKAN_PLANNER_CASE_CAP_INR", 50), spent_inr=spent,

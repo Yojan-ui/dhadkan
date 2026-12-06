@@ -53,3 +53,16 @@ def test_a_model_that_decides_is_not_taken_over(tmp_path, monkeypatch):
     w = ev.World(tmp_path, ev.PolicyLLM())
     w.alarm()
     assert not [x for x in w.store.decisions(limit=20) if "took the case over" in (x["outcome"] or "")]
+
+
+def test_an_alarm_turn_is_not_offered_the_reads_code_already_ran(tmp_path, monkeypatch):
+    from tests.test_planner_core import alarm, make_world, text
+
+    w = make_world(tmp_path, monkeypatch)
+    client = Script(turn(tool("get_machine_health", machine_id="C-G1")), turn(text("done")))
+    out = w.make(client).handle(alarm(w))
+    offered = {t["name"] for t in client.calls[0]["tools"]}
+    assert not offered & {"get_machine_health", "machine_state", "diagnose_fault"}
+    assert {"recall", "ask_owner", "request_rerecord"} <= offered
+    repeat = out["calls"][0]["result"]
+    assert "already in observed" in repeat["note"] and "error" not in repeat
