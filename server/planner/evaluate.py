@@ -986,7 +986,10 @@ def run_one(sc: dict[str, Any], live: bool) -> dict[str, Any]:
                "cost_inr": round(sum(d["cost_inr"] for d in decisions), 4),
                "latency_ms": [d["latency_ms"] for d in decisions if d["latency_ms"] is not None],
                "models": sorted({d["model"] for d in llm_d if d["model"]}),
-               "audit_ok": w.store.verify_audit()["ok"], "seconds": round(secs, 2)}  # fmt: skip
+               "audit_ok": w.store.verify_audit()["ok"], "seconds": round(secs, 2),
+               "model_tools": [[c["tool"] for c in (d["tool_calls"] or [])] for d in llm_d],
+               "stops": [d["status"] for d in llm_d],
+               "handed_over": sum("fixed plan took the case over" in (d["outcome"] or "") for d in decisions)}  # fmt: skip
         w.store.db.close()
         w.base.db.close()
     return out

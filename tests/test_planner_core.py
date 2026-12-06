@@ -338,9 +338,15 @@ def test_turn_limit_and_token_budget(world, monkeypatch):
     p = world.make(Script(*loop))
     out = p.handle(alarm(world))
     assert out["stop"] == "turns" and out["turns"] == 3
+    # out of turns without deciding: the fixed plan carries the case on (tests/test_turn_budget.py)
+    assert world.store.case(out["case"])["context"].get("driver") == "rules"
+
+
+def test_token_budget(tmp_path, monkeypatch):
+    w = make_world(tmp_path, monkeypatch)
     monkeypatch.setenv("DHADKAN_PLANNER_MAX_TOKENS", "1500")
-    p.client = Script(*[turn(tool("get_machine_health", machine_id="C-G1"), inp=1000) for _ in range(10)])
-    out = p.handle(world.bus.emit("health_change", machine="C-G1", factory="C", idem="h:2"))
+    p = w.make(Script(*[turn(tool("get_machine_health", machine_id="C-G1"), inp=1000) for _ in range(10)]))
+    out = p.handle(alarm(w))
     assert out["stop"] == "tokens" and out["turns"] == 2
 
 

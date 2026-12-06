@@ -90,6 +90,10 @@ STEP_OF = {"get_machine_health": "observe", "get_spectrogram": "observe", "diagn
            "propose_slots": "plan", "check_parts": "plan", "compare_options": "plan", "triage": "plan",
            "ask_owner": "ask owner", "tell_owner": "ask owner", "book_job": "act", "order_part": "act",
            "log_warranty_claim": "act"}  # fmt: skip
+NUDGE = (
+    "{left} turn(s) left in this event. Do not read again: decide now (ask_owner, tell_owner, request_rerecord "
+    "or request_measurement), or end with your note."
+)
 ROUTINE_ON_LOCAL = "daily_tick,network_restored"  # rules handle these; see _routine_reason
 DAY_WORDS = {"sunday": "Sunday", "ravivar": "Sunday", "रविवार": "Sunday", "રવિવાર": "Sunday", "ஞாயிறு": "Sunday",
              "saturday": "Saturday", "shanivar": "Saturday", "शनिवार": "Saturday", "શનિવાર": "Saturday"}  # fmt: skip
@@ -868,7 +872,8 @@ class Planner:
         res = llm.run_loop(self.client, model, effort, SYSTEM, box.specs, messages, dispatch,
                            max_turns=int(llm.setting("DHADKAN_PLANNER_MAX_TURNS", 8 if local else 6)),
                            max_tokens=int(llm.setting("DHADKAN_PLANNER_MAX_TOKENS", 40000)),
-                           cost_cap_inr=llm.setting("DHADKAN_PLANNER_CASE_CAP_INR", 50), spent_inr=spent)  # fmt: skip
+                           cost_cap_inr=llm.setting("DHADKAN_PLANNER_CASE_CAP_INR", 50), spent_inr=spent,
+                           nudge=NUDGE if local else None)  # fmt: skip
         trusted_ctx = {k: v for k, v in ctx.items() if k != "partner_offers"}
         sources = [*box.trusted_results(), trusted_ctx]  # an external agent's words never ground a figure
         g = grounding.check(res.reply, sources, box.extra_grounding()) if res.reply else {"ok": True}
@@ -911,7 +916,16 @@ class Planner:
                                               "knowledge": [k["id"] for k in ctx["knowledge"]],
                                               "a2a_prefetch": ctx["partner_offers"],
                                               "observed": sorted(ctx.get("observed", {}))})  # fmt: skip
-            if res.stop == "cost" and case is not None:
+            decided = any(c["ok"] and (STEP_OF.get(c["tool"]) in ("ask owner", "act")
+                                       or c["tool"] in ("request_measurement", "request_rerecord")) for c in res.calls)  # fmt: skip
+            if res.stop in ("turns", "tokens") and case is not None and not decided:
+                # out of turns before deciding anything: the fixed plan carries the case on, so the owner is still asked
+                self.agent.handoff(case["id"], f"the model used its {res.turns} turns without deciding")
+                self.agent.run_case(case["id"])
+                self.s.set_decision(
+                    did, outcome=f"{outcome}; out of turns: the fixed plan took the case over"
+                )
+            elif res.stop == "cost" and case is not None:
                 self.agent.handoff(case["id"], "case LLM budget used")
             elif res.stop == "refusal" and case is not None:
                 self.agent.handoff(case["id"], "the model declined this case")
