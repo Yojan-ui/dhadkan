@@ -1,6 +1,6 @@
 // Demo mode: replay the real NASA IMS bearing failure on Loom 1 and send the alert to a judge's WhatsApp.
-import { useState } from "react";
-import { post, type State } from "../api";
+import { useEffect, useState } from "react";
+import { get, post, type State } from "../api";
 import { alertWord } from "./Diagnosis";
 
 // server/curveballs.py: [kind, button, what the agent should do]
@@ -23,6 +23,95 @@ const CURVEBALLS: [string, string, string][] = [
   ],
   ["resume", "Resume readings", "readings from a running machine again"],
 ];
+
+interface Phones {
+  mechanic: string | null;
+  mechanic_mode?: "real" | "demo" | "none";
+  mechanic_thread: { dir: "in" | "out"; text: string | null }[];
+}
+
+// The mechanic's replies when the mechanic is a demo phone (+0 ..., DHADKAN_DEMO_MECHANIC=1 or a dry run): what
+// the repair loop needs after the owner's 1. They go through /api/wa/simulate, the webhook's own path; nothing
+// is sent anywhere. With a real mechanic number this row stays hidden: the mechanic answers on their phone.
+const MECH_REPLIES: [string, string][] = [
+  ["1", "1 · coming"],
+  ["raste mein 20 min", "On the way"],
+  ["photo", "Photo…"], // a picture of the old part: Done is refused without one
+  ["ho gaya: bearing badla", "Done"],
+];
+
+function toB64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",", 2)[1] ?? "");
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+function DemoMechanic({ factory, tick }: { factory: string; tick: number }) {
+  const [p, setP] = useState<Phones | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    get<Phones>(`/api/wa/phones?factory=${encodeURIComponent(factory)}`)
+      .then((r) => on && setP(r))
+      .catch(() => undefined);
+    return () => {
+      on = false;
+    };
+  }, [factory, tick]);
+  if (!p || p.mechanic_mode !== "demo") return null;
+  const job = [...p.mechanic_thread].reverse().find((m) => m.dir === "out" && m.text)?.text;
+  const say = async (body: Record<string, unknown>) => {
+    setErr(null);
+    try {
+      await post("/api/wa/simulate", { role: "mechanic", factory, ...body });
+      setP(await get<Phones>(`/api/wa/phones?factory=${encodeURIComponent(factory)}`));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  return (
+    <div className="demo-curveballs">
+      <p className="small">
+        <b>Mechanic</b> <span className="mono tiny">DEMO PHONE</span>: answer the job as the mechanic. Nothing
+        is sent to anyone.
+      </p>
+      <p className="small muted">
+        {job ? `Last to the mechanic: ${job.slice(0, 140)}` : "No job yet: it comes after the owner's 1."}
+      </p>
+      <div className="row gap wrap">
+        {MECH_REPLIES.map(([text, label]) =>
+          text === "photo" ? (
+            <label
+              key={text}
+              className={`btn ghost small${job ? "" : " disabled"}`}
+              title="the repair needs a photo of the old part before Done"
+            >
+              {label}
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                disabled={!job}
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (f) await say({ image_b64: await toB64(f), mime: f.type });
+                }}
+              />
+            </label>
+          ) : (
+            <button key={text} className="btn ghost small" disabled={!job} onClick={() => void say({ text })}>
+              {label}
+            </button>
+          ),
+        )}
+      </div>
+      {err && <p className="small accent">{err}</p>}
+    </div>
+  );
+}
 
 export function DemoMode({ state }: { state: State }) {
   const [to, setTo] = useState("");
@@ -135,6 +224,12 @@ export function DemoMode({ state }: { state: State }) {
           </div>
           {ball && <p className="small muted">{ball}</p>}
         </div>
+      )}
+      {d.machine && (
+        <DemoMechanic
+          factory={state.machines.find((m) => m.id === d.machine)?.factory ?? "A"}
+          tick={state.tick}
+        />
       )}
       {err && <p className="small accent">{err}</p>}
     </div>

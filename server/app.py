@@ -1614,7 +1614,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         return got
 
     def _media(m: dict[str, Any], provider: Any) -> bytes:
-        """The message's bytes: inline for the demo phones (?view=phones), else fetched from the provider."""
+        """The message's bytes: inline for simulated replies (/api/wa/simulate), else fetched from the provider."""
         if "data" in m:
             return base64.b64decode(m["data"])
         return provider.download(m)
@@ -1766,7 +1766,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
 
     @app.get("/api/wa/phones", dependencies=[Depends(auth.owner)])
     def wa_phones(factory: str = "A") -> dict[str, Any]:
-        """Both sides of the conversation for the demo phones: the owner's and the mechanic's threads."""
+        """The owner's and the mechanic's threads (the Demo mode drawer's mechanic row reads this)."""
         from .wa_loops import thread
 
         if factory not in live.c.factories:

@@ -36,19 +36,20 @@ the job: machine, factory and area, fault, the part to bring (from faults.yaml),
 `kab aayega mistri`. **`band karo`** never calls a tool: the reply explains that only the owner can stop a
 machine (Dhadkan cannot stop or start anything) and the request is logged.
 
-## Without phones: the simulated phones
+## Without phones: demo numbers
 
 ```powershell
 $env:DHADKAN_DRY_RUN = "1"; .\dev.ps1 serve
 ```
 
-Open **http://127.0.0.1:8600/?view=phones**: the owner's and the mechanic's WhatsApp side by side, with quick
-replies, a text box, a photo button and (owner) a recording button. Every message goes through the same code
-path as the Meta or Twilio webhook. In a dry run, numbers that are not in `.env` get demo numbers with
-country code **+0**, which no network routes. With a real provider (the built-in link, Twilio, Meta) a pane on a
-real number mirrors the real chat instead (marked REAL WHATSAPP, read only: replies come from the phone), and a
-demo number (+0, `DHADKAN_DEMO_MECHANIC=1`) is still played on screen. If the mechanic is on the owner's own number,
-the mechanic side says so instead of repeating the owner's chat.
+In a dry run, numbers that are not in `.env` get demo numbers with country code **+0**, which no network routes.
+There is no phones screen any more: the mechanic's replies (**1**, on the way, photo, done) are buttons in the
+**Demo mode** drawer, shown while the mechanic is a demo number (dry run, or `DHADKAN_DEMO_MECHANIC=1` next to a
+real link). The owner's side, or anything else, can be played through the same path as the webhook:
+
+```
+POST /api/wa/simulate  {"role": "owner" | "mechanic", "factory": "A", "text": "1"}
+```
 
 A 3-minute run on a real fan (docs/DEMO_LIVE.md for the recorder):
 

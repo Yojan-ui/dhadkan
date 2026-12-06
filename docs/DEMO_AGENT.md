@@ -23,7 +23,7 @@ Tests: [tests/test_repair_loop.py](../tests/test_repair_loop.py).
 ## On the Mac (built-in WhatsApp link, one phone for the owner)
 
 You need a second WhatsApp number for the owner's side (a WhatsApp message to your own linked number makes no
-notification). The mechanic needs no phone: it is a demo phone on the screen.
+notification). The mechanic needs no phone: it is a demo phone, answered from the Demo mode drawer.
 
 1. In `/Users/yashas/dhadkan/.env` (keep what is there), add:
 
@@ -39,16 +39,16 @@ notification). The mechanic needs no phone: it is a demo phone on the screen.
 2. Terminal 1: `make wa-web` (scan the QR once if asked).
 3. Terminal 2: `make demo-ims` (or `npm run demo`).
 4. Browser tab 1: http://127.0.0.1:8600/?view=cluster → **Demo mode** → the owner's number (+91 …) and a language.
-5. Browser tab 2: http://127.0.0.1:8600/?view=phones → factory **A**. The mechanic's phone is on the right.
+5. Keep the Demo mode drawer open: the **Mechanic · DEMO PHONE** row appears there.
 6. When the alert arrives on the owner's phone, reply **1**. Within a second:
    - the owner's phone gets "booked … today" and the parts question with a 4-letter code;
-   - the mechanic's screen phone gets the job.
+   - the mechanic's job shows in the drawer's Mechanic row.
 7. Owner's phone: **1 CODE** (the code from the message) → "ordered … MOCK".
-8. Mechanic (screen): **1**, then **raste mein 20 min** (the owner's phone gets "on the way"), then the photo button
-   (any picture), then **ho gaya: bearing badla**.
+8. Drawer, Mechanic row: **1 · coming**, then **On the way** (the owner's phone gets "on the way"), then **Photo…**
+   (any picture), then **Done** ("ho gaya: bearing badla").
 9. The owner's phone: "after the repair: back to its original normal … saved in the khata". Send **khata**.
 
-To show the re-plan instead: at step 8 tap **2** on the mechanic's phone: the next mechanic gets the job and the owner
+To show the re-plan instead: at step 8 press the **Mechanic says no** curveball: the next mechanic gets the job and the owner
 is told. To show the reminder: don't answer as the mechanic for 3 minutes.
 
 The trail of every step (who decided what, when): `http://127.0.0.1:8600/api/repair-loop/cases`, then
@@ -60,7 +60,8 @@ The trail of every step (who decided what, when): `http://127.0.0.1:8600/api/rep
 DHADKAN_DRY_RUN=1 make demo-ims
 ```
 
-Both sides are on `?view=phones`; play the owner there too (Demo mode needs no number in a dry run).
+The mechanic is answered from the Demo mode drawer; the owner's replies go through `POST /api/wa/simulate`
+(`{"role": "owner", "factory": "A", "text": "1"}`). Demo mode needs no number in a dry run.
 
 ## What is real and what is not
 

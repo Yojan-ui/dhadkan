@@ -201,7 +201,7 @@ Every module: failing tests first, `server/modules/<name>/` (`__init__.py`, `sto
 ## Verification of this plan, and of each PR
 
 - Unit and guardrail tests first; `make test` must stay at 682 or more Python tests, 0 failures. One known cost: the suite takes 4 minutes.
-- End-to-end per module: start the server on port 8700 with `DHADKAN_DRY_RUN=1`, `DHADKAN_LLM=0` and a temporary data folder, drive it through `?view=phones` and the API, and check the audit chain with `/api/cc/audit`.
+- End-to-end per module: start the server on port 8700 with `DHADKAN_DRY_RUN=1`, `DHADKAN_LLM=0` and a temporary data folder, drive it through `/api/wa/simulate` and the API, and check the audit chain with `/api/cc/audit`.
 - Numbers: regenerate `docs/RESULTS.md` with `make results` after a new run record; nothing typed by hand.
 
 ## Not possible without people or hardware

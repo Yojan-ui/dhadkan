@@ -1,8 +1,8 @@
-// One row of links shared by the Digital Twin screens (home, one machine, WhatsApp): the same words in the
+// One row of links shared by the Digital Twin screens (home, one machine, command centre): the same words in the
 // same order on every screen, so whoever is watching always knows where they are and how to get back.
 import "./nav.css";
 
-export type Where = "machine" | "phones" | "cc" | "floor";
+export type Where = "machine" | "cc" | "floor";
 
 export function TwinNav({
   here,
@@ -26,12 +26,6 @@ export function TwinNav({
           },
         ]
       : []),
-    {
-      key: "phones",
-      label: "WhatsApp",
-      href: "/?view=phones",
-      title: "the owner's and the mechanic's phones",
-    },
     {
       key: "cc",
       label: "Command centre",
