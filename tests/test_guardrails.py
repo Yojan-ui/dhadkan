@@ -76,13 +76,19 @@ def test_approval_books_a_visit_only(cluster):  # noqa: F811
 
 def test_alert_paths_cannot_control_a_machine():
     """WhatsApp alerts may advise "Stop now"; only the owner can act on it. No alert code can."""
+    import server.curveballs as curveballs
     import server.notify.service as service
     import server.notify.whatsapp as provider
     import server.owner_alerts as owner_alerts
 
-    for mod in (owner_alerts, service, provider):
+    for mod in (
+        owner_alerts,
+        service,
+        provider,
+        curveballs,
+    ):  # curveballs: a demo's "machine stopped" is observed
         src = inspect.getsource(mod)
-        for forbidden in ("set_mode", "UPDATE state", "INSERT INTO state"):
+        for forbidden in ("set_mode", "UPDATE state", "INSERT INTO state", ".operating(", "set_operating"):
             assert forbidden not in src, (mod.__name__, forbidden)
     # replies reach the cluster only through the agent's booking path
     assert "self.live.reply(" in inspect.getsource(owner_alerts.OwnerAlerts.on_reply)

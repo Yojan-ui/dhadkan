@@ -81,6 +81,9 @@ PLAN_PLANNER = ["recall", "planner"]  # the LLM planner chooses the rest, throug
 # an alarm the owner was just told about (server/planner act_now): the case is open from the first alarm, and the
 # owner's answer decides the rest ("1" adopts this case with PLAN_ALERT; nothing more is sent meanwhile)
 PLAN_ALARM = ["recall", "await_owner_answer"]
+# the owner chose "later" (2) on an alarm: ask again after this long on the factory clock, sooner if it gets worse
+RECHECK_H = {"urgent_owner_attention": 2.0}
+RECHECK_DEFAULT_H = 12.0
 GATED = {"book_job": "booking", "order_part": "purchase"}
 # the approval must be of this exact payload (and every action of a module: server/modules)
 BOUND = ("order_part",)
@@ -260,6 +263,37 @@ class MaintenanceAgent:
         self.b.set_hold(machine, True)  # nothing recorded during a case is learned as normal
         self.s.log("agent", "case_opened", cid, urgency=urgency, reason="alarm told to the owner", ref=ref)
         return self.s.case(cid)
+
+    def owner_later(self, cid: str, ref: str) -> dict[str, Any] | None:
+        """The owner chose "later" on the alarm's alert: the case stays open and asks again at a re-check time set
+        from its urgency (RECHECK_H), or sooner if the urgency rises. None if the case was not waiting for that.
+        """
+        c = self.s.case(cid)
+        wait = next((st for st in self.s.steps(cid) if st["name"] == "await_owner_answer"
+                     and st["status"] not in ("done", "skipped")), None)  # fmt: skip
+        if wait is None:
+            return None
+        hours = RECHECK_H.get(c["urgency"], RECHECK_DEFAULT_H)
+        at = self.clock() + hours * 3600
+        self.s.set_step(cid, wait["idx"], status="done", result={"answer": "2", "ref": ref})
+        n = int(c["context"].get("rechecks", 0)) + 1
+        self.s.update_case(cid, c["version"], context=c["context"] | {"recheck_at": at, "recheck_urgency": c["urgency"],
+                                                                      "rechecks": n})  # fmt: skip
+        self.s.extend_plan(cid, ["await_recheck"])
+        self.s.log("agent", "owner_chose_later", cid, recheck_at=at, hours=hours, ref=ref)
+        return {"case": cid, "at": at, "in_h": hours, "urgency": c["urgency"]}
+
+    def hold(self, machine: str, why: str, on: bool = True) -> dict[str, Any] | None:
+        """Hold (or release) the machine's open case because of what the readings say about the machine itself (it is
+        off, the sensor went quiet): nothing is decided on readings that are not about a fault. Controls nothing.
+        """
+        c = self.s.open_case(machine)
+        if c is None:
+            return None
+        ctx = c["context"] | ({"held": {"why": why, "since": self.clock()}} if on else {"held": None})
+        self.s.update_case(c["id"], c["version"], context=ctx)
+        self.s.log("agent", "held" if on else "released", c["id"], why=why)
+        return self.s.case(c["id"])
 
     def adopt(self, machine: str, *, fault: str | None, by: str, channel: str, ref: str,
               context: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
@@ -865,6 +899,24 @@ class MaintenanceAgent:
 
     def _step_await_owner_answer(self, c: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
         raise Waiting("waiting for the owner's answer to the alert (1 = send mechanic, 2 = later)")
+
+    def _step_await_recheck(self, c: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
+        ctx = c["context"]
+        worse = RANK.get(c["urgency"], 0) > RANK.get(ctx.get("recheck_urgency") or c["urgency"], 0)
+        if self.clock() < float(ctx.get("recheck_at") or 0) and not worse:
+            raise Waiting("owner chose later: asks again at the re-check time, or sooner if it gets worse")
+        if ctx.get("held"):
+            raise Waiting(f"re-check held: {ctx['held']['why']}")
+        why = (
+            "it got worse since the owner chose later"
+            if worse
+            else "re-check time after the owner chose later"
+        )
+        # the alert writer asks again (a new question the owner can answer with 1); the planner records it
+        self.emit("alarm", case_id=c["id"], machine=c["machine"], idem=f"recheck:{c['id']}:{ctx.get('rechecks', 1)}",
+                  payload={"alert_owner": True, "recheck": True, "why": why})  # fmt: skip
+        self.s.extend_plan(c["id"], ["await_owner_answer"])
+        return {"reasked": True, "why": why}
 
     def _step_await_approval(self, c: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
         aid = f"{c['id']}:booking"

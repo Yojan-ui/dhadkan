@@ -253,6 +253,14 @@ mechanic goes quiet or says 2 ─► reminder, then the next mechanic; the owner
 
 *One case, start to end, with Ollama off: every step names its engine (template, code, rules).*
 
+**Curveballs (Demo mode, SIMULATED).** Buttons in the Demo mode bar throw a surprise at the case: *machine
+stopped*, *sensor muted*, *mechanic says no*, *owner says wait* (and *resume*). Each goes through the same path a
+real input takes (`POST /api/demo/curveball/{kind}`, [server/curveballs.py](server/curveballs.py)). Code applies
+the re-plan first and the trace says why (alarm held, owner asked to check the sensor, next mechanic, re-check
+later); the planner then takes its own turn. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+![Demo mode curveballs and the re-planned trace](docs/screenshots/agentic/a2-curveballs.png)
+
 Code: [server/modules/repair.py](server/modules/repair.py) (the repair loop, khata),
 [server/maint/agent.py](server/maint/agent.py) (the case, the gate), [server/owner_agent.py](server/owner_agent.py)
 (the owner's chat agent). `DHADKAN_REPAIR_LOOP=0` goes back to a plain job message.

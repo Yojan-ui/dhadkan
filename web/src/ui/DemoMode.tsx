@@ -3,6 +3,27 @@ import { useState } from "react";
 import { post, type State } from "../api";
 import { alertWord } from "./Diagnosis";
 
+// server/curveballs.py: [kind, button, what the agent should do]
+const CURVEBALLS: [string, string, string][] = [
+  ["machine_stopped", "Machine stopped", "readings from a stopped machine: the alarm is held, no WhatsApp"],
+  [
+    "sensor_muted",
+    "Sensor muted",
+    "no readings arrive: sensor lost, not machine stopped; the owner is asked to check",
+  ],
+  [
+    "mechanic_no",
+    "Mechanic says no",
+    "the booked mechanic replies 2: the agent finds another (after the owner's 1)",
+  ],
+  [
+    "owner_wait",
+    "Owner says wait",
+    "the owner replies 2: a re-check is scheduled; it asks again then, or sooner if worse",
+  ],
+  ["resume", "Resume readings", "readings from a running machine again"],
+];
+
 export function DemoMode({ state }: { state: State }) {
   const [to, setTo] = useState("");
   const [lang, setLang] = useState("hi");
@@ -10,6 +31,18 @@ export function DemoMode({ state }: { state: State }) {
   const d = state.demo;
   const link = state.whatsapp.link;
   const alert = state.alerts.find((a) => a.machine === (d.machine ?? "A-G1") && a.kind === "alert");
+  const [ball, setBall] = useState<string | null>(null);
+  const curveball = async (kind: string) => {
+    setErr(null);
+    try {
+      await post(`/api/demo/curveball/${kind}`, {});
+      setBall(
+        `${CURVEBALLS.find((c) => c[0] === kind)?.[1] ?? kind}: sent. The planner trace says how the agent re-planned.`,
+      );
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
   const start = async (on: boolean) => {
     setErr(null);
     try {
@@ -84,6 +117,23 @@ export function DemoMode({ state }: { state: State }) {
             </div>
           )}
           {alert && <div>WhatsApp {alertWord(alert)}</div>}
+        </div>
+      )}
+      {d.machine && (
+        <div className="demo-curveballs">
+          <p className="small">
+            <b>Curveballs</b> <span className="mono tiny">SIMULATED</span>: surprises the agent must re-plan
+            around. Nothing here controls a machine; &ldquo;machine stopped&rdquo; only plays readings from a
+            stopped one.
+          </p>
+          <div className="row gap wrap">
+            {CURVEBALLS.map(([kind, label, hint]) => (
+              <button key={kind} className="btn ghost small" title={hint} onClick={() => curveball(kind)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {ball && <p className="small muted">{ball}</p>}
         </div>
       )}
       {err && <p className="small accent">{err}</p>}
