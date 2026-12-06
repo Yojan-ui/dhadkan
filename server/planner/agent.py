@@ -35,7 +35,7 @@ import re
 import threading
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, ClassVar
 
 from server import kb, provider
 from server.a2a import client as a2a_client
@@ -165,9 +165,14 @@ class Planner:
     # ------------------------------------------------------------------ the turn
     def handle(self, ev: Event) -> dict[str, Any]:
         t0 = time.perf_counter()
+        if ev.source == "agent" and ev.payload.get(
+            "alert_owner"
+        ):  # a re-check the case set off: ask the owner again
+            self.act_now(ev)
         with self.lock:
             case = self._case_for(ev)
             effects = self._apply(ev, case)
+            self._explain(ev, case, effects)
             if case is None and effects.get("case_id"):  # a reply or a mechanic message that named its case
                 case = self.s.case(effects["case_id"])
             case = self._case_for(ev) if case is None else self.s.case(case["id"])
@@ -408,6 +413,14 @@ class Planner:
                 for n in prefs:
                     self.s.remember(f"owner:{ev.factory}", n, ev.idem, "rules")
                 out["noted"] = prefs
+            if case is not None and (
+                p.get("choice") == "later" or (is_answer(text, p) and first_number(text) == 2)
+            ):
+                later = self.agent.owner_later(case["id"], ev.idem)
+                if later:
+                    out["recheck"] = later
+        elif ev.type == "health_change" and (p.get("operating_state") or p.get("sensor")):
+            out.update(self._machine_or_sensor(ev, case))
         elif ev.type == "owner_voice_note" and case is not None:
             out["measurement"] = self._audio_reply(case, p)
         elif ev.type == "owner_photo" and case is not None:
@@ -420,6 +433,53 @@ class Planner:
             out["warranty"] = {"claim_logged": True, "follow_up_case": p.get("follow_up_case"),
                                "excluded_technician": p.get("technician")}  # fmt: skip
         return out
+
+    def _machine_or_sensor(self, ev: Event, case: dict[str, Any] | None) -> dict[str, Any]:
+        """What the readings say about the machine itself, not about a fault: it is off (RMS below its off level),
+        the sensor went quiet (readings stopped), or both are back. A fault alarm is never raised on these; the
+        case is held; for a quiet sensor the owner is asked to check the phone or sensor. Nothing controls a machine.
+        """
+        p, mid = ev.payload, ev.machine
+        if not mid:
+            return {}
+        if p.get("operating_state") == "off":
+            why = "machine is off (RMS below its off level), not a fault"
+            self.agent.hold(mid, why)
+            return {"held": {"machine": mid, "why": why}}
+        if p.get("sensor") == "lost":
+            why = f"sensor lost: no reading for {p.get('missed_readings', '?')} intervals (not the machine stopping)"
+            self.agent.hold(mid, why)
+            run = self.executors.get("ask_check_sensor")
+            asked = run(mid) if run else None
+            return {"sensor_lost": {"machine": mid, "why": why, "asked_owner": bool(asked), "message": asked}}
+        if p.get("operating_state") in ("idle", "loaded") or p.get("sensor") == "ok":
+            self.agent.hold(mid, "readings normal again", on=False)
+            return {"released": {"machine": mid, "why": "readings from a running machine again"}}
+        return {}
+
+    # what each code effect is called in the trace, and its one line (the "why" of a re-plan)
+    EXPLAIN: ClassVar[dict[str, tuple[str, Callable[[dict[str, Any]], str]]]] = {
+        "held": ("hold_alarm", lambda e: f"held: {e['why']}; no fault alarm, no WhatsApp"),
+        "sensor_lost": ("ask_check_sensor", lambda e: f"{e['why']} -> "
+                        + ("owner asked to check the phone / sensor" if e["asked_owner"] else "no owner contact")),
+        "released": ("release_hold", lambda e: f"released: {e['why']}"),
+        "replanned": ("replan_technician", lambda e: f"{e['excluded']} {e['why']} -> finding another mechanic"),
+        "rescheduled": ("replan_visit_day", lambda e: f"{e['technician']} cannot come on {e['not_on']} -> another day"),
+        "recheck": ("schedule_recheck", lambda e: f"owner chose later -> asks again in {e['in_h']:g} h on the "
+                    "factory clock, or sooner if it gets worse"),
+    }  # fmt: skip
+
+    def _explain(self, ev: Event, case: dict[str, Any] | None, effects: dict[str, Any]) -> None:
+        """A re-plan the code did on this event is its own line in the trace (engine "code"), before the planner's
+        turn: the trace says why the plan changed."""
+        tools = [{"tool": tool, "input": {"event": ev.type}, "ok": True, "result": {"summary": say(effects[k])}}
+                 for k, (tool, say) in self.EXPLAIN.items() if isinstance(effects.get(k), dict)]  # fmt: skip
+        if not tools:
+            return
+        cid = (case or {}).get("id") or effects.get("case_id")
+        self.record(ev.idem, ev.type, machine=ev.machine or (case or {}).get("machine"), case_id=cid,
+                    engine="code", tools=tools, outcome="; ".join(t["result"]["summary"] for t in tools),
+                    reasoning="applied by code first (server/planner/agent._apply); the planner's turn follows")  # fmt: skip
 
     def _mechanic(self, ev: Event, case: dict[str, Any] | None) -> dict[str, Any]:
         """A no-show, or the mechanic declining: exclude them and re-plan (maint/agent.replan_technician)."""

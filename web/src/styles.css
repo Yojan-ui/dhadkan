@@ -1156,6 +1156,16 @@ kbd {
   padding-left: 8px;
 }
 
+/* Demo mode curveballs (server/curveballs.py): SIMULATED surprises */
+.demo-curveballs {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line, #444);
+}
+.demo-curveballs .row {
+  flex-wrap: wrap;
+}
+
 /* ---- phone screens for the owner and the mechanic: white, local language, big type ---- */
 .lite {
   --l-bg: #ffffff;

@@ -266,6 +266,24 @@ decision.
   the alert writer as executor (`code`), then the planner's turn (Granite when the Granite button is pressed and
   Ollama answers, the rules otherwise). `Live.run_agent` has no LLM path any more.
 
+### Curveballs: re-planning live (A2)
+
+`POST /api/demo/curveball/{kind}` (owner; Demo mode's machine; `server/curveballs.py`) sends a SIMULATED surprise
+through the same path a real one takes. The planner applies it in code first and writes a `code` step that says why
+(`Planner._explain`), then takes its own turn (Granite or the rules):
+
+| kind | input | re-plan, and the trace line |
+|---|---|---|
+| `machine_stopped` | `health_change` with `operating_state: off`; the replay's readings pause | `hold_alarm`: "held: machine is off (RMS below its off level), not a fault; no fault alarm, no WhatsApp" |
+| `sensor_muted` | `health_change` with `sensor: lost` (6 missed readings); readings pause | `ask_check_sensor`: "sensor lost ... (not the machine stopping)"; one WhatsApp asks the owner to check the phone or sensor |
+| `mechanic_no` | the demo mechanic's "2" through the WhatsApp path | `replan_technician`: "<id> declined the visit -> finding another mechanic" |
+| `owner_wait` | the owner's "2" through the alert reply path | `schedule_recheck`: the case waits (`await_recheck`, 12 h on the factory clock, 2 h when urgent, sooner if it gets worse), then the alert writer asks again and the owner's "1" books as usual |
+| `resume` | `health_change` with readings from a running machine | `release_hold` |
+
+The owner's and the mechanic's replies are posed only on the dry-run provider or a demo `+0` number (the rule of
+`/api/wa/simulate`). "Machine stopped" observes a stopped machine; `tests/test_guardrails.py` scans `curveballs.py`
+for any machine-state write.
+
 ### Signed device readings
 
 `/api/ingest/register` and `/api/ingest/reading` refuse a post without a valid HMAC-SHA256 signature (401,
