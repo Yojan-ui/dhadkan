@@ -9,6 +9,9 @@ Protocol (no test-split tuning on the units we report):
     The candidate with the best mean pAUC over these 10 units is chosen (AUC breaks ties).
   * HELD-OUT units: IDs 04 and 06 + gearbox section 02 (9 units). The chosen candidate, and every other
     candidate for transparency, is scored on them once. The choice never looks at them.
+  * UNSEEN machines (when downloaded, `python -m data.real dcase2020-eval`): the DCASE 2020 evaluation IDs
+    01/03/05 of each type, 12 units. Unlike the held-out units, the autoencoders were never trained on them
+    either: each is fitted only on its own normal training clips and scored on the official labelled test.
   * Operating point: alarm at risk >= 1 (95th pct of the machine's own out-of-fold normal scores).
     Precision, recall, F1 and the false-alarm rate are measured on the test clips at that point.
     Precision depends on how many faulty clips a test set has (DCASE has ~1:1 or more), so it is
@@ -17,7 +20,9 @@ Protocol (no test-split tuning on the units we report):
     val clips only (it would look too good on clips it was trained on).
   * Gearbox target domain (changed speed/load) is a stress test with the source-domain model.
 
-Summaries (edge/summary.py) and autoencoder scores per clip are cached in data/cache/ (git-ignored).
+Summaries (edge/summary.py) and autoencoder scores per clip are cached in data/cache/ (git-ignored), keyed
+on the clip list AND the autoencoder file, so a retrained model is never scored from a stale cache.
+DHADKAN_TRAIN_PER_ID=N (edge/data.py) repeats the run on the first N training clips per machine.
 """
 
 import argparse
@@ -32,7 +37,7 @@ from typing import Any
 import numpy as np
 
 from . import data, features, scoring, summary
-from .config import MACHINE_TYPES, ROOT, RUNS
+from .config import MACHINE_TYPES, MODELS, ROOT, RUNS
 from .detectors import AE_COL, WIDTH, MachineModel
 from .train import _code_hash, _git_rev
 
@@ -60,7 +65,7 @@ _MODELS: dict[str, Any] = {}
 
 
 def _row(args: tuple[str, str, str]) -> np.ndarray:
-    path, mtype, unit = args
+    path, mtype, _unit = args
     from .runtime import EdgeModel
 
     if mtype not in _MODELS:
@@ -68,12 +73,17 @@ def _row(args: tuple[str, str, str]) -> np.ndarray:
     audio = features.load(path)
     r = np.full(WIDTH, np.nan)
     r[: summary.DIM] = summary.summarise(audio)
-    r[AE_COL] = _MODELS[mtype].score_audio(audio, unit)["score"]
+    # the raw reconstruction score needs no per-machine calibration, so unseen machines are scored the same way
+    em = _MODELS[mtype]
+    x = em.normalise(features.windows(audio))
+    r[AE_COL] = scoring.clip_score(scoring.window_errors(x, em._run(x)))
     return r
 
 
 def rows_for(mtype: str, clips: list[data.Clip], workers: int) -> np.ndarray:
-    key = hashlib.sha256("\n".join(str(c.path.relative_to(ROOT)) for c in clips).encode()).hexdigest()[:16]
+    h = hashlib.sha256("\n".join(str(c.path.relative_to(ROOT)) for c in clips).encode())
+    h.update((MODELS / mtype / "model.tflite").read_bytes())
+    key = h.hexdigest()[:16]
     CACHE.mkdir(parents=True, exist_ok=True)
     f = CACHE / f"summary_{mtype}_{key}.npy"
     if f.exists():
@@ -143,7 +153,7 @@ def main() -> None:
     per_unit: dict[str, dict[str, Any]] = {}
     stress: dict[str, dict[str, Any]] = {}
     for mtype in args.types:
-        clips = data.clips_for(mtype)
+        clips = data.clips_for(mtype) + data.unseen(mtype)
         print(f"{mtype}: {len(clips)} clips", flush=True)
         x = rows_for(mtype, clips, args.workers)
         for unit in sorted({c.unit for c in clips}):
@@ -151,8 +161,10 @@ def main() -> None:
             if mtype == "gearbox":
                 stress[unit] = evaluate_unit(x, clips, unit, "target")
     sel = [u for u in per_unit if u.split("/")[1] in SELECTION_IDS]
-    held = [u for u in per_unit if u not in sel]
+    unseen = [u for u in per_unit if data.is_unseen(u)]
+    held = [u for u in per_unit if u not in sel and u not in unseen]
     sel_agg, held_agg = summarise_set(per_unit, sel), summarise_set(per_unit, held)
+    unseen_agg = summarise_set(per_unit, unseen) if unseen else None
     chosen = max(CANDIDATES, key=lambda n: (sel_agg[n]["pauc"], sel_agg[n]["auc"]))
     record = {
         "run_id": time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()),
@@ -161,6 +173,8 @@ def main() -> None:
         "protocol": {
             "selection_units": sel,
             "held_out_units": held,
+            "unseen_units": unseen,
+            "train_per_id_cap": data.train_cap(),
             "choose_by": "mean pAUC over selection units, then AUC",
             "alarm": "risk >= 1 = 95th pct of the machine's own out-of-fold normal scores",
             "ae_calibration": "10 val clips per machine (the autoencoder was trained on the train clips)",
@@ -169,6 +183,8 @@ def main() -> None:
         "chosen": chosen,
         "selection": sel_agg,
         "held_out": held_agg,
+        "unseen": unseen_agg,
+        "fit_clips": {u: per_unit[u]["n_fit"] for u in per_unit},
         "per_unit": per_unit,
         "gearbox_target_domain": stress,
         "seconds": round(time.time() - t0, 1),
@@ -179,12 +195,15 @@ def main() -> None:
     print(f"\nwrote {out}\nchosen on selection units: {chosen}")
     print(
         f"{'candidate':26s} {'sel AUC':>8s} {'sel pAUC':>8s} | {'held AUC':>8s} {'held pAUC':>9s} {'held F1':>7s} {'held FAR':>8s}"
+        + (f" | {'new AUC':>8s} {'new rec':>7s} {'new FAR':>7s}" if unseen_agg else "")
     )
     for n in CANDIDATES:
         s, h = sel_agg[n], held_agg[n]
-        print(
-            f"{n:26s} {s['auc']:8.3f} {s['pauc']:8.3f} | {h['auc']:8.3f} {h['pauc']:9.3f} {h['f1']:7.3f} {h['false_alarm_rate']:8.3f}"
-        )
+        line = f"{n:26s} {s['auc']:8.3f} {s['pauc']:8.3f} | {h['auc']:8.3f} {h['pauc']:9.3f} {h['f1']:7.3f} {h['false_alarm_rate']:8.3f}"
+        if unseen_agg:
+            u = unseen_agg[n]
+            line += f" | {u['auc']:8.3f} {u['recall']:7.3f} {u['false_alarm_rate']:7.3f}"
+        print(line)
 
 
 if __name__ == "__main__":

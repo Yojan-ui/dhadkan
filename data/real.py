@@ -1,6 +1,7 @@
 """Download the real datasets Dhadkan is evaluated on. Resumable; skips what is already there.
 
     python -m data.real [dcase2020] [ims] [cwru]        # default: all three
+    python -m data.real dcase2020-full dcase2020-eval femto xjtu   # the larger sets (see docs/DATA_MORE.md)
 
 DCASE 2020 Task 2 development set (pump, fan, valve, slider): official train (normal only) and
   test (normal + anomalous) splits, Zenodo record 3678171, CC BY 4.0.
@@ -9,11 +10,20 @@ NASA IMS bearings (Lee, Qiu, Yu, Lin, Rexnord / U. Cincinnati), run-to-failure, 
   test 2's healthy bearings, for false-alarm checks) are kept, as float16 arrays + timestamps.
 CWRU Bearing Data Center (Case Western Reserve University): 12 kHz drive-end fault files and the
   normal baseline. The fault label of every file is parsed from the link text on CWRU's own pages.
+
+Larger sets (6 Dec 2026, docs/DATA_MORE.md has sizes and licences):
+dcase2020-full  every normal training clip of the development machine IDs (not only the first 100 per ID).
+dcase2020-eval  the DCASE 2020 Task 2 EVALUATION machine IDs (01, 03, 05): additional training set (normal
+  only, Zenodo 3727685), evaluation test set (Zenodo 3841772) and its ground truth (Zenodo 3951620).
+  CC BY-NC-SA 4.0 (non-commercial). The trained models never see these machines: a clean held-out test.
+femto  FEMTO-ST PRONOSTIA run-to-failure bearings (IEEE PHM 2012), NASA PCoE repository, data set 10.
+xjtu   XJTU-SY run-to-failure bearings (Wang, Lei, Li, Li, IEEE Trans. Reliability 2020), author's mirrors.
 """
 
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -31,6 +41,12 @@ UA = {"User-Agent": "dhadkan-data-downloader"}
 DCASE_RECORD = "https://zenodo.org/records/3678171/files/{name}?download=1"
 DCASE_TYPES = ("pump", "fan", "valve", "slider")
 DCASE_TRAIN_PER_ID = 100  # of ~900-1,000 per machine ID; the whole test split is always downloaded
+DCASE_EVAL_TRAIN = "https://zenodo.org/records/3727685/files/eval_data_train_{mtype}.zip?download=1"
+DCASE_EVAL_TEST = "https://zenodo.org/records/3841772/files/eval_data_test_{mtype}.zip?download=1"
+DCASE_EVAL_TRUTH = "https://zenodo.org/records/3951620/files/eval_data_list.csv?download=1"
+FEMTO_URL = "https://phm-datasets.s3.amazonaws.com/NASA/10.+FEMTO+Bearing.zip"
+# XJTU-SY has no single archive; these are the author's own mirrors (github.com/WangBiaoXJTU/xjtu-sy-bearing-datasets).
+XJTU_URLS = ("https://www.dropbox.com/sh/qka3b73wuvn5l7a/AADr6oXKbafhOlrBLCNgonzua?dl=1",)
 IMS_URL = "https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip"
 # Which channel is which bearing, and which bearing failed how, per the IMS readme (checked in RESULTS.md).
 IMS_KEEP = {
@@ -262,10 +278,206 @@ def demo(per_label: int = DEMO_TEST_PER_LABEL) -> None:
         log(f"demo {mtype}: {done.count('ok')} downloaded, {done.count('skip')} already there")
 
 
+def dcase2020_full() -> None:
+    """Every normal training clip of the development machine IDs (~2.8-3.7k per type, ~4 GB in all)."""
+    dcase2020(train_per_id=10**6)
+
+
+def parse_truth(text: str) -> dict[str, dict[str, int]]:
+    """eval_data_list.csv: a line with only a machine type opens its block; then `file,original name,label`."""
+    out: dict[str, dict[str, int]] = {}
+    mtype = None
+    for line in text.splitlines():
+        cols = [c.strip() for c in line.split(",") if c.strip()]
+        if len(cols) == 1 and not cols[0].endswith(".wav"):
+            mtype = cols[0]
+            out.setdefault(mtype, {})
+        elif len(cols) >= 3 and cols[0].endswith(".wav") and mtype:
+            out[mtype][Path(cols[0]).name] = int(cols[-1])
+    return out
+
+
+def dcase2020_eval() -> None:
+    """Evaluation machine IDs: all normal training clips and the labelled test clips.
+
+    Saved as data/raw/dcase2020_eval/<type>/train/normal_id_XX_*.wav and test/{normal|anomaly}_id_XX_<file>,
+    the development set's own naming, so edge/data.py reads both the same way. The label comes from the
+    official ground truth; the file name inside the test zip carries none.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from .download import _zip
+    from .download import fetch as fetch_member
+
+    out = RAW / "dcase2020_eval"
+    truth_file = out / "eval_data_list.csv"
+    if not truth_file.exists():
+        fetch(DCASE_EVAL_TRUTH, truth_file)
+    truth = parse_truth(truth_file.read_text(encoding="utf-8"))
+    for mtype in DCASE_TYPES:
+        url = DCASE_EVAL_TRAIN.format(mtype=mtype)
+        train = sorted(n for n in _zip(url).namelist() if re.search(r"(^|/)train/normal_id_\d\d_.*\.wav$", n))
+        log(f"dcase2020-eval {mtype}: {len(train)} train clips")
+        root = out if all(n.startswith(f"{mtype}/") for n in train) else out / mtype
+        with ThreadPoolExecutor(4) as ex:
+            done = list(ex.map(lambda m, u=url, o=root: fetch_member(u, m, o), train))
+        log(
+            f"dcase2020-eval {mtype} train: {done.count('ok')} downloaded, {done.count('skip')} already there"
+        )
+
+        url = DCASE_EVAL_TEST.format(mtype=mtype)
+        test = sorted(n for n in _zip(url).namelist() if re.search(r"(^|/)test/id_\d\d_.*\.wav$", n))
+        labels = truth.get(mtype, {})
+        missing = [n for n in test if Path(n).name not in labels]
+        if missing:
+            sys.exit(
+                f"dcase2020-eval {mtype}: {len(missing)} test clips have no ground truth, e.g. {missing[0]}"
+            )
+        stage = out / "_unlabelled"
+
+        def dst(n: str, m: str = mtype, lab: dict[str, int] = labels) -> Path:
+            return out / m / "test" / f"{'anomaly' if lab[Path(n).name] else 'normal'}_{Path(n).name}"
+
+        todo = [n for n in test if not dst(n).exists()]
+        with ThreadPoolExecutor(4) as ex:
+            list(ex.map(lambda m, u=url, o=stage: fetch_member(u, m, o), todo))
+        for n in todo:
+            dst(n).parent.mkdir(parents=True, exist_ok=True)
+            (stage / n).replace(dst(n))
+        n_anom = sum(labels[Path(n).name] for n in test)
+        log(f"dcase2020-eval {mtype} test: {len(test)} clips ({len(test) - n_anom} normal, {n_anom} anomaly)")
+        meta = {"train_record": "https://zenodo.org/records/3727685", "test_record": "https://zenodo.org/records/3841772",
+                "truth_record": "https://zenodo.org/records/3951620", "licence": "CC BY-NC-SA 4.0",
+                "train": len(train), "test": len(test), "test_anomalous": n_anom}  # fmt: skip
+        (out / mtype / "subset.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+
+
+def _unpack_all(archive: Path, work: Path) -> None:
+    """Unpack an archive and every archive inside it (zip / rar / 7z / tar), with bsdtar."""
+    work.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["bsdtar", "-xf", str(archive), "-C", str(work)], check=True)
+    seen: set[Path] = set()
+    while True:
+        inner = [
+            a
+            for a in sorted(work.rglob("*"))
+            if a.is_file() and a.suffix.lower() in (".zip", ".rar", ".7z", ".tar", ".gz") and a not in seen
+            # multi-volume rar: only the first part is opened, bsdtar reads the rest
+            and not re.search(r"\.part(?!0*1\.rar$)\d+\.rar$", a.name.lower())
+        ]
+        if not inner:
+            return
+        for a in inner:
+            seen.add(a)
+            dest = a.parent / (a.stem + "_x")
+            dest.mkdir(exist_ok=True)
+            r = subprocess.run(["bsdtar", "-xf", str(a), "-C", str(dest)], check=False)
+            if r.returncode == 0:
+                a.unlink()
+            else:
+                log(f"  could not unpack {a.relative_to(work)} (left in place)")
+
+
+def _femto_csv(path: Path) -> tuple[float, np.ndarray]:
+    """acc_XXXXX.csv: hour, minute, second, microsecond, horizontal g, vertical g (some files use ';')."""
+    text = path.read_text(encoding="utf-8")
+    x = np.loadtxt(io.StringIO(text.replace(";", ",")), delimiter=",", dtype=np.float64)
+    secs = x[0, 0] * 3600 + x[0, 1] * 60 + x[0, 2] + x[0, 3] * 1e-6
+    return float(secs), x[:, 4].astype(np.float32)
+
+
+def femto() -> None:
+    """17 run-to-failure bearings, horizontal accelerometer, 0.1 s at 25.6 kHz every 10 s.
+
+    Learning_set (6 bearings) and Full_Test_Set (11 bearings, the full runs; Test_set is the same runs cut
+    short, so it is skipped when the full run is there). Runs end when vibration passes 20 g (the
+    organisers' failure criterion), so the end of a run is that criterion, not a seized bearing.
+    """
+    dest = RAW / "femto"
+    if (dest / "meta.json").exists():
+        log("femto: already prepared")
+        return
+    z = fetch_parallel(FEMTO_URL, dest / "femto.zip", 8)
+    work = dest / "work"
+    log("femto: unpacking")
+    _unpack_all(z, work)
+    found: dict[str, Path] = {}
+    for d in sorted(p for p in work.rglob("Bearing*_*") if p.is_dir()):
+        if not any(d.glob("acc_*.csv")):
+            continue
+        rank = 2 if "full" in str(d).lower() else 1 if "learn" in str(d).lower() else 0
+        old = found.get(d.name)
+        old_rank = (
+            -1
+            if old is None
+            else 2 if "full" in str(old).lower() else 1 if "learn" in str(old).lower() else 0
+        )
+        if rank > old_rank:
+            found[d.name] = d
+    meta: dict = {"source": FEMTO_URL, "bearings": {}}
+    for name, d in sorted(found.items()):
+        files = sorted(d.glob("acc_*.csv"))
+        secs, snaps = zip(*(_femto_csv(f) for f in files), strict=True)
+        t = np.array(secs)
+        t = t + 86_400 * np.concatenate([[0], np.cumsum(np.diff(t) < -3600)])  # runs that cross midnight
+        np.save(dest / f"{name}_t.npy", t - t[0])
+        np.save(dest / f"{name}.npy", np.stack(snaps).astype(np.float16))
+        split = "learning" if "learn" in str(d).lower() else "test"
+        meta["bearings"][name] = {"snapshots": len(files), "hours": round(float(t[-1] - t[0]) / 3600, 2),
+                                  "set": split, "folder": str(d.relative_to(work))}  # fmt: skip
+        log(f"femto {name}: {len(files)} snapshots, {meta['bearings'][name]['hours']} h ({split})")
+    if not meta["bearings"]:
+        sys.exit("femto: no Bearing*/acc_*.csv folders found; archive layout changed?")
+    (dest / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    shutil.rmtree(work)
+    z.unlink()
+    log("femto: done")
+
+
+def xjtu() -> None:
+    """15 run-to-failure bearings, horizontal accelerometer, 1.28 s at 25.6 kHz every minute.
+
+    Layout after unpacking: <condition, e.g. 35Hz12kN>/Bearing1_1/1.csv ... n.csv, two columns
+    (horizontal, vertical) with a header row. Kept: horizontal channel as float16, one row per minute.
+    If no mirror can be fetched, put the unpacked folders (or the archives) in data/raw/xjtu/work by hand.
+    """
+    dest = RAW / "xjtu"
+    if (dest / "meta.json").exists():
+        log("xjtu: already prepared")
+        return
+    work = dest / "work"
+    if not work.exists() or not any(work.rglob("*.csv")):
+        for url in XJTU_URLS:
+            try:
+                z = fetch(url, dest / "xjtu_download.zip", tries=4)
+                _unpack_all(z, work)
+                z.unlink()
+                break
+            except (SystemExit, subprocess.CalledProcessError) as e:
+                log(f"xjtu: {url} failed: {e}")
+    meta: dict = {"sources": list(XJTU_URLS), "bearings": {}}
+    for d in sorted(p for p in work.rglob("Bearing*_*") if p.is_dir() and any(p.glob("*.csv"))):
+        files = sorted(d.glob("*.csv"), key=lambda f: int(re.sub(r"\D", "", f.stem) or 0))
+        snaps = [np.loadtxt(f, delimiter=",", skiprows=1, usecols=0, dtype=np.float32) for f in files]
+        n = min(len(s) for s in snaps)
+        np.save(dest / f"{d.name}.npy", np.stack([s[:n] for s in snaps]).astype(np.float16))
+        np.save(dest / f"{d.name}_t.npy", 60.0 * np.arange(len(files)))
+        meta["bearings"][d.name] = {"snapshots": len(files), "hours": round(len(files) / 60, 2),
+                                    "condition": d.parent.name}  # fmt: skip
+        log(f"xjtu {d.name}: {len(files)} snapshots ({d.parent.name})")
+    if not meta["bearings"]:
+        sys.exit("xjtu: no Bearing*/<n>.csv folders found; download by hand into data/raw/xjtu/work")
+    (dest / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    shutil.rmtree(work)
+    log("xjtu: done")
+
+
 def main() -> None:
     which = sys.argv[1:] or ["dcase2020", "ims", "cwru"]
+    steps = {"dcase2020": dcase2020, "ims": ims, "cwru": cwru, "demo": demo, "dcase2020-full": dcase2020_full,
+             "dcase2020-eval": dcase2020_eval, "femto": femto, "xjtu": xjtu}  # fmt: skip
     for name in which:
-        {"dcase2020": dcase2020, "ims": ims, "cwru": cwru, "demo": demo}[name]()
+        steps[name]()
 
 
 if __name__ == "__main__":
