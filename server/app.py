@@ -33,7 +33,7 @@ import librosa
 import numpy as np
 import soundfile as sf
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -1077,6 +1077,9 @@ class Hub:
             if time.monotonic() - last_alert_tick > 60:  # escalations and queued alerts, once a minute
                 last_alert_tick = time.monotonic()
                 await asyncio.to_thread(lv.alerts.tick)
+                ph = getattr(getattr(lv, "brain", None), "phone", None)
+                if ph is not None:  # the daily "check these machines with your phone" reminder
+                    await asyncio.to_thread(ph.tick)
             if lv.tick != sent_tick:
                 lv.cursor, sent_tick = 0, lv.tick
             if self.clients:
@@ -1161,13 +1164,14 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
 
     app = FastAPI(title="Dhadkan live", lifespan=lifespan)
     app.state.live = live
-    from . import cc_api, ingest, mill_api
+    from . import cc_api, ingest, mill_api, phone
     from .brain import Brain
 
     brain = Brain(live, Path(node_db or NODE_DB).parent)
     app.state.brain = brain
     app.include_router(mill_api.router())
     app.include_router(ingest.router(brain=brain))
+    app.include_router(phone.router(brain))
     app.include_router(cc_api.router(brain))
 
     from .a2a import router as a2a_router
@@ -1866,6 +1870,14 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             hub.clients.discard(sock)
 
     brain.modules.install_routes(app)
+
+    def phone_page() -> FileResponse:
+        if not (WEB_DIST / "index.html").exists():
+            raise HTTPException(404, "build the web app first (.\\dev.ps1 serve builds it)")
+        return FileResponse(WEB_DIST / "index.html")
+
+    for path in ("/record", "/record/stickers", "/record/trial"):  # the phone pages (server/phone.py)
+        app.get(path, include_in_schema=False)(phone_page)
     if WEB_DIST.exists():
         app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")
     return app

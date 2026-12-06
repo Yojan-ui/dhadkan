@@ -1,8 +1,18 @@
-// Dhadkan recorder service worker: makes the recorder installable and opens it without a network.
+// Dhadkan recorder service worker: makes the recorder (?view=record) and the owner's phone check (/record)
+// installable, and opens them without a network.
 // Network first, cache as the fallback, so a new build is always used when the server answers.
 // Never touches /api or /ws: clips that cannot be sent wait in the page's IndexedDB queue instead.
-const CACHE = "dhadkan-recorder-v1";
-const SHELL = ["/?view=record", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/favicon.svg"];
+const CACHE = "dhadkan-recorder-v2";
+const SHELL = [
+  "/?view=record",
+  "/record",
+  "/record/trial",
+  "/manifest.webmanifest",
+  "/record.webmanifest",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/favicon.svg",
+];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
@@ -39,7 +49,13 @@ self.addEventListener("fetch", (e) => {
       .catch(() =>
         caches
           .match(e.request)
-          .then((hit) => hit || (e.request.mode === "navigate" ? caches.match("/?view=record") : undefined))
+          .then(
+            (hit) =>
+              hit ||
+              (e.request.mode === "navigate"
+                ? caches.match(url.pathname.startsWith("/record") ? "/record" : "/?view=record")
+                : undefined),
+          )
           .then((hit) => hit || new Response("offline", { status: 503 })),
       ),
   );

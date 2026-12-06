@@ -42,6 +42,7 @@ QUICK_CLIPS = max(MIN_ROWS, QUICK_LEARN_S // CLIP_S)  # 12 clips of 10 s
 # store's own time-based end is pushed out of the way.
 BY_FEED_DAYS = 3650.0
 QUICK_LABEL = "short learning period, demo"
+PHONE_LABEL = "normal learned from 3 phone checks"  # server/phone.py: the owner's phone is the sensor
 SLICES = 20  # must match server/app.py SLICES (the stream's slices per reading)
 SHAPE = {"pump": "pump", "fan": "motor", "gearbox": "loom", "valve": "motor", "slider": "motor"}
 MTYPES = ("pump", "fan", "gearbox", "valve", "slider")
@@ -49,7 +50,7 @@ MTYPES = ("pump", "fan", "gearbox", "valve", "slider")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS live_machines (
   machine TEXT PRIMARY KEY, device TEXT, quick INTEGER, learning_days REAL, target INTEGER, started REAL,
-  spec TEXT, marks TEXT DEFAULT '[]');
+  spec TEXT, marks TEXT DEFAULT '[]', source TEXT DEFAULT 'recorder');
 """
 
 
@@ -58,6 +59,10 @@ class LiveFeed:
         self.b = brain
         self.db = brain.store.db
         self.db.executescript(SCHEMA)
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(live_machines)")}
+        if "source" not in cols:  # a database from before phone checks
+            self.db.execute("ALTER TABLE live_machines ADD COLUMN source TEXT DEFAULT 'recorder'")
+            self.db.commit()
         self.rows: dict[str, dict[str, Any]] = {}
         for r in self.db.execute("SELECT * FROM live_machines"):
             row = dict(r)
@@ -106,31 +111,37 @@ class LiveFeed:
         return spec
 
     # ------------------------------------------------------------------ start / stop
-    def start(self, mid: str, device: str, quick: bool = True) -> dict[str, Any]:
-        """The recorder takes over this machine: learn its normal again from live clips only."""
+    def start(
+        self, mid: str, device: str, quick: bool = True, target: int | None = None, source: str = "recorder"
+    ) -> dict[str, Any]:
+        """The recorder takes over this machine: learn its normal again from live clips only. source "phone":
+        the owner's phone checks feed it (server/phone.py), with its own target number of clips."""
         if mid not in self.b.c.machines:
             raise KeyError(mid)
         days = 0.0 if quick else float(self.b.c.cfg.get("learning_days", 7))
-        target = QUICK_CLIPS if quick else max(MIN_ROWS, 30)
+        target = target or (QUICK_CLIPS if quick else max(MIN_ROWS, 30))
         now = time.time()
         with self.b.lock:
             archive = self.b.base.restart(mid, BY_FEED_DAYS, now=now)
-            self.db.execute("INSERT INTO live_machines (machine, device, quick, learning_days, target, started, marks)"
-                            " VALUES (?,?,?,?,?,?,'[]') ON CONFLICT(machine) DO UPDATE SET device=excluded.device,"
+            self.db.execute("INSERT INTO live_machines (machine, device, quick, learning_days, target, started, marks, source)"
+                            " VALUES (?,?,?,?,?,?,'[]',?) ON CONFLICT(machine) DO UPDATE SET device=excluded.device,"
                             " quick=excluded.quick, learning_days=excluded.learning_days, target=excluded.target,"
-                            " started=excluded.started, marks='[]'", (mid, device, int(quick), days, target, now))  # fmt: skip
+                            " started=excluded.started, marks='[]', source=excluded.source",
+                            (mid, device, int(quick), days, target, now, source))  # fmt: skip
             self.db.commit()
             self.rows[mid] = dict(
                 self.db.execute("SELECT * FROM live_machines WHERE machine=?", (mid,)).fetchone()
             )
             self.b.live.cache.pop(mid, None)
             self.b.health[mid] = self.b.assess(mid)
-            label = f" ({QUICK_LABEL})" if quick else ""
-            self.b.activity.record("memory", f"live recorder: learn {self.b.c.machines[mid]['name']}'s normal again{label}",
+            lab = self.label(mid)
+            label = f" ({lab})" if lab else ""
+            who = "phone checks" if source == "phone" else "live recorder"
+            self.b.activity.record("memory", f"{who}: learn {self.b.c.machines[mid]['name']}'s normal again{label}",
                                    "completed", machine=mid, reasoning=f"earlier readings archived as {archive}; "
                                    f"{target} live clips of {CLIP_S} s needed", tools=["baseline.restart"])  # fmt: skip
             self.b.live.event(
-                "live_started", machine=mid, device=device, quick=quick, label=QUICK_LABEL if quick else None
+                "live_started", machine=mid, device=device, quick=quick, label=lab, source=source
             )
             self.b.live.version += 1
         return self.status(mid)
@@ -165,6 +176,13 @@ class LiveFeed:
     def reading(
         self, mid: str, audio: np.ndarray, device: str, seq: int, ts: float | None = None
     ) -> dict[str, Any]:
+        return self.readings(mid, [audio], device, seq, ts=ts)
+
+    def readings(
+        self, mid: str, clips: list[np.ndarray], device: str, seq: int, ts: float | None = None
+    ) -> dict[str, Any]:
+        """One upload: one clip (the recorder), or a phone check cut into windows (each window one reading,
+        id device:seq.k), assessed once after the last."""
         if not self.is_live(mid):
             raise KeyError(mid)
         b = self.b
@@ -172,24 +190,34 @@ class LiveFeed:
         ts = (
             now if ts is None else min(float(ts), now + 5)
         )  # a phone clock ahead of ours: never in the future
+        many = len(clips) > 1
+        audio = np.concatenate(clips) if many else clips[0]
         rid = f"{device}:{seq}"
         with b.lock:
             q = summary.quality(audio)
-            row = np.full(WIDTH, np.nan)
-            row[: summary.DIM] = summary.summarise(audio) if q["seconds"] >= summary.MIN_SECONDS else 0.0
-            obs = b.base.observe(mid, row, q, ts=ts, source="live", reading_id=rid)
-            if obs.get("duplicate"):
-                return {"duplicate": True, "id": obs["id"], **self.status(mid)}
-            if obs["state"] == "learning":
-                obs = self._maybe_learned(mid, obs, now)
-            for ev in obs.get("events") or []:
-                if ev.get("kind") == "baseline_learned":
-                    quick = bool(self.rows[mid]["quick"])
-                    b.activity.record("memory", "store the learned normal" + (f" ({QUICK_LABEL})" if quick else ""),
-                                      "completed", machine=mid, reasoning=f"baseline v{ev['version']} from {ev['n']} live readings",
-                                      tools=["baseline.versions"])  # fmt: skip
-                    b.live.event("live_learned", machine=mid, version=ev["version"], n=ev["n"],
-                                 label=QUICK_LABEL if quick else None)  # fmt: skip
+            obs_all = []
+            for k, x in enumerate(clips):
+                qk = summary.quality(x) if many else q
+                row = np.full(WIDTH, np.nan)
+                row[: summary.DIM] = summary.summarise(x) if qk["seconds"] >= summary.MIN_SECONDS else 0.0
+                t_k = ts + k * len(x) / features.SR if many else ts
+                obs = b.base.observe(
+                    mid, row, qk, ts=t_k, source="live", reading_id=f"{rid}.{k}" if many else rid
+                )
+                if obs.get("duplicate"):
+                    return {"duplicate": True, "id": obs["id"], **self.status(mid)}
+                if obs["state"] == "learning":
+                    obs = self._maybe_learned(mid, obs, now)
+                for ev in obs.get("events") or []:
+                    if ev.get("kind") == "baseline_learned":
+                        lab = self.label(mid)
+                        b.activity.record("memory", "store the learned normal" + (f" ({lab})" if lab else ""),
+                                          "completed", machine=mid, reasoning=f"baseline v{ev['version']} from {ev['n']} live readings",
+                                          tools=["baseline.versions"])  # fmt: skip
+                        b.live.event("live_learned", machine=mid, version=ev["version"], n=ev["n"], label=lab)
+                obs_all.append(obs)
+            risks = [o["risk"] for o in obs_all if o.get("risk") is not None]
+            obs = {**obs_all[-1], "risk": float(np.median(risks)) if risks else None, "window_risks": risks}
             prev = b.health.get(mid, {}).get("urgency")
             h = b.health[mid] = b.assess(mid)
             if h["status"] not in ("learning", "no_signal", "not_running"):
@@ -207,7 +235,7 @@ class LiveFeed:
         if b.planner.llm_on:
             b.bus.wake.set()
         return {"duplicate": False, "id": obs["id"], "observation": obs["state"], "risk": obs.get("risk"),
-                "quality": q, "health": {k: h.get(k) for k in ("status", "urgency", "severity", "confidence")},
+                "window_risks": obs["window_risks"], "quality": q, "health": {k: h.get(k) for k in ("status", "urgency", "severity", "confidence")},
                 **self.status(mid)}  # fmt: skip
 
     def _maybe_learned(self, mid: str, obs: dict[str, Any], now: float) -> dict[str, Any]:
@@ -265,13 +293,20 @@ class LiveFeed:
         quick = bool(row.get("quick"))
         h = self.b.health.get(mid, {})
         return {"machine": mid, "name": self.b.c.machines[mid]["name"], "live": self.is_live(mid),
-                "device": row.get("device"), "quick": quick, "label": QUICK_LABEL if quick else None,
+                "device": row.get("device"), "quick": quick, "label": self.label(mid),
+                "source": row.get("source") or "recorder",
                 "state": "learning" if learning else "monitoring",
                 "progress": {"clips": min(clips, row.get("target") or QUICK_CLIPS) if learning else row.get("target"),
                              "target": row.get("target") or QUICK_CLIPS},
                 "readings": len(hist), "risk": last and last["risk"], "last_ts": last and last["ts"],
                 "status_health": h.get("status"), "urgency": h.get("urgency"),
                 "marks": json.loads(row.get("marks") or "[]")}  # fmt: skip
+
+    def label(self, mid: str) -> str | None:
+        row = self.rows.get(mid) or {}
+        if row.get("source") == "phone":
+            return PHONE_LABEL
+        return QUICK_LABEL if row.get("quick") else None
 
     def twin_entry(self, mid: str) -> dict[str, Any]:
         """Overrides for the twin's machine entry (server/app.Live.state): risk, history and the LIVE badge
@@ -291,7 +326,7 @@ class LiveFeed:
                 "learning": ({"day": st["progress"]["clips"], "of": st["progress"]["target"]} if st["state"] == "learning" else None),
                 "history": [{"tick": i, "ts": iso(x["ts"]), "risk": round(x["risk"], 3), "match": False}
                             for i, x in enumerate(hist) if x["risk"] is not None],
-                "live": {k: st[k] for k in ("device", "quick", "label", "state", "progress", "readings", "risk", "last_ts")}}  # fmt: skip
+                "live": {k: st[k] for k in ("device", "quick", "label", "source", "state", "progress", "readings", "risk", "last_ts")}}  # fmt: skip
 
     # ------------------------------------------------------------------ messages
     def send(self, kind: str, payload: dict[str, Any]) -> dict[str, Any]:

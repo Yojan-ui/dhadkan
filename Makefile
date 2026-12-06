@@ -5,7 +5,7 @@ PYTHON  ?= $(shell command -v python3.12 2>/dev/null || command -v python3 2>/de
 PORT    ?= 8600
 WEB_SRC := $(shell find web/src web/index.html web/public -type f 2>/dev/null) web/package.json web/vite.config.ts
 
-.PHONY: setup data demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial voice-models tts-eval wa-web lyzr-setup device-key
+.PHONY: setup data demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models tts-eval wa-web lyzr-setup device-key
 
 setup:                       ## venv, Python and web dependencies
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 12) else "Python 3.12+ needed: make setup PYTHON=/path/to/python3.12")'
@@ -93,6 +93,9 @@ wa-web:                      ## link your own WhatsApp (scan the QR once) so ale
 
 live-trial:                  ## measure the stage trial: make live-trial M=A-F1 (docs/runs/live_<UTC>.json)
 	$(PY) -m scripts.live_trial $(M)
+
+fan-trial:                   ## the phone fan trial from /record/trial -> docs/FAN_TRIAL.md (make fan-trial T=<trial id>)
+	$(PY) -m tools.fan_trial $(T)
 
 demo-agents:                 ## two DEMO partner agents over A2A on :8701 (INJECT=1: the dealer tries a prompt injection)
 	$(PY) -m server.a2a.demo_agents $(if $(INJECT),--inject,)

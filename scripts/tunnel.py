@@ -84,6 +84,7 @@ def announce(url: str, port: int) -> None:
     print("\n" + "=" * 64)
     print(f"  Recorder on the phone (HTTPS):  {rec}")
     print(f"  On this laptop, no tunnel:      http://localhost:{port}/?view=record")
+    print(f"  Owner's phone check (stickers): {url.rstrip('/')}/record/stickers  (open it, print, stick)")
     print("=" * 64)
     print(qr_text(rec))
     print(

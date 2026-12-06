@@ -2,7 +2,8 @@
 an uploaded recording, or the simulated device (tools/sim_device.py).
 
     POST /api/ingest/register   {machine, mtype, learning_days?}
-    POST /api/ingest/reading    {device, seq, machine, kind, sr, samples_b64, source, ts?}
+    POST /api/ingest/reading    {device, seq, machine, kind, sr, samples_b64, source, ts?, phone?}
+                                phone: {motion, trial?} marks a 10 s check from the owner's phone (server/phone.py)
     GET  /api/ingest/{machine}  latest readings with their source label
 
 Both POSTs are signed (server/devicekeys.py): a device key from .env, or for the browser recorder a session key
@@ -46,6 +47,7 @@ from edge.detectors import WIDTH
 
 from . import auth
 from .devicekeys import KEYS
+from .phone import PhoneIn
 
 MAX_SECONDS = 30.0
 
@@ -94,6 +96,7 @@ class ReadingIn(BaseModel):
     samples_b64: str
     source: str = "live"
     ts: float | None = None
+    phone: PhoneIn | None = None  # a 10 s check from the owner's phone (server/phone.py)
 
 
 def decode(b64: str, sr: int) -> np.ndarray:
@@ -189,6 +192,22 @@ def router(db_path: Path | None = None, brain: Any = None) -> APIRouter:
     def _reading(body: ReadingIn) -> dict[str, Any]:
         if body.source not in SOURCES:
             raise HTTPException(422, f"source must be one of {SOURCES}")
+        if body.phone is not None:  # the owner's phone is the sensor: server/phone.py
+            ph = getattr(brain, "phone", None)
+            if ph is None:
+                raise HTTPException(503, "phone checks need the server's brain")
+            if body.source != "live" or body.kind != "audio":
+                raise HTTPException(422, "a phone check sends audio with source 'live'")
+            audio = decode(body.samples_b64, body.sr)
+            try:
+                out = ph.check(body.machine, audio, SR, body.device, body.seq, body.ts, body.phone)
+            except KeyError as e:
+                raise HTTPException(404, "unknown machine") from e
+            except PermissionError as e:
+                raise HTTPException(409, str(e)) from e
+            except ValueError as e:
+                raise HTTPException(422, str(e)) from e
+            return {**out, "kind": body.kind, "source": body.source}
         if (
             feed is not None and body.machine in brain.c.machines
         ):  # the cluster's machine: the brain's pipeline

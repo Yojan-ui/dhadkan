@@ -111,6 +111,9 @@ class Brain:
         from .live_feed import LiveFeed
 
         self.feed = LiveFeed(self)  # machines a live recorder feeds (server/live_feed.py)
+        from .phone import PhoneChecks
+
+        self.phone = PhoneChecks(self)  # the owner's phone as the sensor (server/phone.py)
         from .wa_loops import MechanicDesk
 
         self.desk = MechanicDesk(self)  # the mechanic's job on WhatsApp (server/wa_loops.py)

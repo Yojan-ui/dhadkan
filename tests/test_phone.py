@@ -1,0 +1,215 @@
+"""The owner's phone as the sensor (server/phone.py): sticker tokens, the 3-check phone baseline, refusals (phone
+moved, too short, a machine the recorder feeds), idempotent checks, the fan trial's counts, the daily reminder,
+and the planner's re-record message carrying the check link.
+
+The clips are synthetic (the same fan-like hum as tests/test_live_recorder.py; the "fault" adds a strong tone
+and broadband noise): they test the plumbing, not detection quality. The real measurement is the fan trial
+(/record/trial, tools/fan_trial.py, docs/FAN_TRIAL.md)."""
+
+import time
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from edge.config import MODELS, SR
+from server import app as app_mod
+from server import auth, phone, regional
+from server.live_feed import PHONE_LABEL
+from server.planner import tools as ptools
+from tests.conftest import SignedClient
+from tests.test_live_recorder import clip
+from tests.test_rerecord import box, opened
+from tests.test_rerecord import world as eval_world
+
+pytestmark = pytest.mark.skipif(
+    not (MODELS / "fan" / "model.tflite").exists(), reason="needs trained models (python -m edge.train)"
+)
+MID = "A-F1"
+STILL = {"available": True, "rate_hz": 60.2, "n": 602, "rms": 0.02, "moved": False}
+
+
+@pytest.fixture()
+def world(tmp_path):
+    app = app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
+    return app, SignedClient(app)
+
+
+def session(c, device="phone-1", mid=MID, token=None):
+    return c.post("/api/phone/session", json={"machine": mid, "device": device, "token": token})
+
+
+def check(c, seq, b64, device="phone-1", mid=MID, motion=None, trial=None):
+    ph = {"motion": motion or STILL, **({"trial": trial} if trial else {})}
+    return c.post("/api/ingest/reading", json={"device": device, "seq": seq, "machine": mid, "kind": "audio", "sr": SR,
+                                                "samples_b64": b64, "source": "live", "ts": time.time(),
+                                                "phone": ph})  # fmt: skip
+
+
+def learn(c, rng, device="phone-1", trial=None):
+    assert session(c, device).status_code == 200
+    return [check(c, i, clip(rng), device, trial=trial and {**trial, "n": i}).json() for i in range(1, 4)]
+
+
+def test_the_sticker_token_opens_a_session_without_a_login(world, monkeypatch):
+    app, c = world
+    ph = app.state.brain.phone
+    monkeypatch.setattr(auth, "demo_mode", lambda: False)  # tokens set: no demo login
+    assert session(c).status_code == 401
+    assert session(c, token="0" * 32).status_code == 401
+    ok = session(c, token=ph.token(MID))
+    assert ok.status_code == 200 and len(ok.json()["device_key"]) == 64
+    assert session(c, mid="A-P1", token=ph.token(MID)).status_code == 401  # one sticker, one machine
+    assert ph.token(MID) == ph.token(MID) and ph.token(MID) != ph.token("A-P1")
+    # the token is in the URL fragment: a phone sends it to the API, never in the page request
+    assert ph.link(MID, "https://x.example").endswith(f"/record?m={MID}#t={ph.token(MID)}")
+
+
+def test_stickers_have_a_qr_per_machine(world):
+    app, c = world
+    out = c.get("/api/phone/stickers").json()
+    assert len(out["stickers"]) == len(app.state.brain.c.machines)
+    s = out["stickers"][0]
+    assert s["qr_svg"].startswith("<svg") and "#t=" in s["url"] and out["public"] is False
+
+
+def test_three_checks_are_the_normal_then_checks_are_scored(world):
+    app, c = world
+    rng = np.random.default_rng(3)
+    outs = learn(c, rng)
+    assert [o["checks"]["done"] for o in outs] == [1, 2, 3]
+    assert [o["state"] for o in outs[:2]] == ["learning", "learning"] and outs[2]["state"] == "monitoring"
+    assert all(o["risk"] is None and o["label"] == "LIVE (phone)" for o in outs)
+    assert "accelerometer" in outs[0]["accel_note"] and "microphone" in outs[0]["accel_note"]
+    st = app.state.brain.feed.status(MID)
+    assert st["source"] == "phone" and st["label"] == PHONE_LABEL
+    assert (
+        app.state.brain.base.versions(MID)[0]["n_rows"] == 3 * phone.WINDOWS
+    )  # learned from phone windows only
+    ok = check(c, 4, clip(rng)).json()
+    bad = check(c, 5, clip(rng, fault=True)).json()
+    assert ok["risk"] is not None and len(ok["check"]["window_risks"]) == phone.WINDOWS
+    assert bad["risk"] > ok["risk"] and bad["flagged"] and not ok["other_phone"]
+    assert ok["check"]["motion"]["rate_hz"] == 60.2  # the measured rate is kept with the check
+    rows = c.get(f"/api/phone/checks/{MID}").json()["checks"]
+    assert [r["seq"] for r in rows] == [1, 2, 3, 4, 5]
+
+
+def test_refusals_and_resends(world):
+    app, c = world
+    rng = np.random.default_rng(4)
+    session(c)
+    moved = check(c, 1, clip(rng), motion={**STILL, "moved": True})
+    assert moved.status_code == 422 and "moved" in moved.json()["detail"]
+    short = check(c, 2, clip(rng, seconds=4.0))
+    assert short.status_code == 422 and "10 seconds" in short.json()["detail"]
+    assert not app.state.brain.phone.is_phone(MID)  # nothing started from a refused check
+    b64 = clip(rng)
+    first = check(c, 3, b64).json()
+    again = check(c, 3, b64).json()  # the phone resends after a lost reply
+    assert not first["duplicate"] and again["duplicate"] and again["check"]["id"] == first["check"]["id"]
+    assert len(c.get(f"/api/phone/checks/{MID}").json()["checks"]) == 1
+    # a machine the live recorder feeds is not taken over by a phone
+    c.post("/api/ingest/live/start", json={"machine": "A-P1", "device": "laptop", "quick": True})
+    session(c, mid="A-P1")
+    assert check(c, 9, clip(rng), mid="A-P1").status_code == 409
+
+
+def test_another_phone_is_scored_but_marked(world):
+    _, c = world
+    rng = np.random.default_rng(5)
+    learn(c, rng, "phone-1")
+    session(c, "phone-2")
+    out = check(c, 1, clip(rng), "phone-2").json()
+    assert out["risk"] is not None and out["other_phone"]
+
+
+def test_fan_trial_counts_only_what_was_recorded(world):
+    _, c = world
+    rng = np.random.default_rng(6)
+    empty = c.get("/api/phone/trial/t1").json()
+    assert empty["catch_rate"] is None and empty["false_alarms"] is None
+    learn(c, rng, trial={"id": "t1", "phase": "learn"})
+    for i in range(2):
+        check(c, 10 + i, clip(rng), trial={"id": "t1", "phase": "healthy", "n": i})
+        check(c, 20 + i, clip(rng, fault=True), trial={"id": "t1", "phase": "coin", "n": i})
+    t = c.get("/api/phone/trial/t1").json()
+    assert t["learn"] == 3 and t["healthy"]["n"] == 2 and t["coin"]["n"] == 2
+    assert (
+        t["catch_rate"] == f"{t['coin']['flagged']}/2" and t["false_alarms"] == f"{t['healthy']['flagged']}/2"
+    )
+    assert t["accel_rate_hz"] == [60]
+
+
+def test_daily_reminder_once_a_day_for_flagged_phone_machines(world, monkeypatch):
+    app, c = world
+    b = app.state.brain
+    rng = np.random.default_rng(7)
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://shed.example")
+    monkeypatch.setenv("DHADKAN_REMINDER_HOUR", "9")
+    assert b.phone.reminder("https://shed.example") == []  # no phone-checked machine yet
+    learn(c, rng)
+    b.health[MID] = {**b.health[MID], "urgency": "inspect"}
+    b.health["A-P1"] = {**b.health.get("A-P1", {}), "urgency": "inspect"}  # simulated: never a real reminder
+    msgs = c.get("/api/phone/reminder").json()["messages"]
+    assert [m["machines"] for m in msgs] == [[MID]]
+    assert f"https://shed.example/record?m={MID}#t=" in msgs[0]["body"]
+    morning = time.mktime((2026, 12, 7, 8, 0, 0, 0, 0, -1))
+    assert b.phone.tick(morning) == []  # before the hour
+    sent = b.phone.tick(morning + 2 * 3600)
+    assert len(sent) == 1 and sent[0]["status"]
+    assert b.phone.tick(morning + 3 * 3600) == []  # once a day
+    assert len(b.phone.tick(morning + 26 * 3600)) == 1  # the next day again
+
+
+def test_reminder_and_link_texts_cover_every_language():
+    for code in regional.codes():
+        assert phone.REMIND[code] and phone.OPEN_LINK[code]
+
+
+def test_rerecord_message_carries_the_check_link(tmp_path, monkeypatch):
+    w = eval_world(tmp_path)
+    cid = opened(w)
+    stub = SimpleNamespace(b=SimpleNamespace(c=SimpleNamespace(machines={"C-G1": {}})),
+                           link=lambda mid, base: f"{base}/record?m={mid}#t=abc")  # fmt: skip
+    monkeypatch.setattr(phone, "ACTIVE", stub)
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://shed.example")
+    out = box(w).dispatch("request_rerecord", {"case_id": cid, "reason": "low confidence", "when": "now"})
+    assert out["phone_link"] and "https://shed.example/record?m=C-G1#t=abc" in out["text"]
+    assert phone.OPEN_LINK["hi_latn"] in out["text"]
+    assert ptools.MEASURE["audio"]["hi_latn"].split("{m}")[0] in out["text"]
+
+
+def test_no_link_without_a_public_url(monkeypatch):
+    monkeypatch.delenv("PUBLIC_BASE_URL", raising=False)
+    assert phone.link_for("A-F1") is None  # a phone cannot open 127.0.0.1
+
+
+def test_a_phone_check_reaches_the_planner_on_an_open_case(world):
+    app, c = world
+    b = app.state.brain
+    rng = np.random.default_rng(8)
+    learn(c, rng)
+    b.health[MID] = {**b.assess(MID), "urgency": "inspect", "confidence": "high"}
+    case = b.agent.observe(MID, b.health[MID])
+    assert case and b.store.open_case(MID)
+    check(c, 4, clip(rng, fault=True))
+    evs = [e for e in b.store.events(limit=500) if e["type"] == "owner_voice_note"]
+    assert evs and evs[-1]["payload"]["channel"] == "phone_check" and evs[-1]["source"] == "phone"
+
+
+def test_fan_trial_file_is_blank_until_run_and_filled_from_checks_only(world, tmp_path):
+    from edge.config import ROOT
+    from tools import fan_trial
+
+    committed = (ROOT / "docs" / "FAN_TRIAL.md").read_text(encoding="utf-8")
+    assert "**Catch rate** (coin checks flagged) | **_not run yet_**" in committed  # no invented numbers
+    _, c = world
+    rng = np.random.default_rng(9)
+    learn(c, rng, trial={"id": "t2", "phase": "learn"})
+    check(c, 30, clip(rng), trial={"id": "t2", "phase": "healthy", "n": 0})
+    rows = fan_trial.load(tmp_path / "brain_maint.db", None)
+    s = phone.summarise_trial("t2", rows)
+    md = fan_trial.render(s, "test")
+    assert s["coin"]["n"] == 0 and "**Catch rate** (coin checks flagged) | **_not run yet_**" in md
+    assert f"| **False alarms** (healthy checks flagged) | **{s['false_alarms']}** |" in md

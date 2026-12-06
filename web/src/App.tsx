@@ -5,6 +5,9 @@ import { CommandCentre } from "./cc/CommandCentre";
 import { LANGS, type Lang } from "./langs";
 import { OwnerScreen } from "./screens/Owner";
 import { RecorderScreen } from "./screens/Recorder";
+import { PhoneCheckScreen } from "./screens/PhoneCheck";
+import { StickersScreen } from "./screens/Stickers";
+import { FanTrialScreen } from "./screens/FanTrial";
 import { ModulesScreen } from "./screens/Modules";
 import { MachineTwinScreen } from "./machine/MachineTwin";
 import { LazyMotion, domAnimation } from "framer-motion";
@@ -29,6 +32,10 @@ type DrawerName = "operator" | "eval" | "log" | "keys" | "demo" | null;
 
 export default function App() {
   const q = new URLSearchParams(location.search);
+  const path = window.location.pathname.replace(/\/+$/, "");
+  if (path === "/record") return <PhoneCheckScreen />; // the owner's phone as the sensor (server/phone.py)
+  if (path === "/record/stickers") return <StickersScreen />;
+  if (path === "/record/trial") return <FanTrialScreen />;
   const view = q.get("view"); // phone screens: ?view=owner&f=A&lang=hi, ?view=mechanic&f=A
   if (view === "owner") {
     const lang = (q.get("lang") ?? "hi") as Lang;
