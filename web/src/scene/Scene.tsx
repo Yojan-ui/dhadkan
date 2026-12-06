@@ -163,8 +163,8 @@ function AlertLights({
         return;
       }
       const p = pos[m.id];
-      l.position.set(p.x, p.y + TOP[m.shape] + 0.3, p.z + 0.2);
-      l.intensity = 5 * (reduced ? 1 : 0.8 + 0.2 * Math.sin(clock.elapsedTime * 2.4 + i));
+      l.position.set(p.x, p.y + TOP[m.shape] * 0.8, p.z + 0.9); // in front, so it lights the machine, not the pipe over it
+      l.intensity = 4 * (reduced ? 1 : 0.8 + 0.2 * Math.sin(clock.elapsedTime * 2.4 + i));
     });
   });
   return (
