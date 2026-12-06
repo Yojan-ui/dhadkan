@@ -33,7 +33,7 @@ Set `DHADKAN_DRY_RUN=1` in `.env` to rehearse without sending real WhatsApp mess
   and cost in rupees from `server/faults.yaml`.
 - One planner (`server/planner`) for every alarm, owner reply, voice note and mechanic reply: local IBM Granite
   through Ollama, the fixed rules plan when Ollama is not answering; one trace names the engine of every step.
-- WhatsApp alerts in 12 owner languages (7 of them drafts awaiting native review); owner replies 1 / 2 / 3.
+- WhatsApp alerts in 31 owner languages, all 22 of the Eighth Schedule (26 of them drafts awaiting native review); owner replies 1 / 2 / 3.
   The demo sends through the built-in WhatsApp Web link (`tools/wa-web`); Meta Cloud API and Twilio are coded.
 - Anything that costs money waits for the owner's "1 = Haan". No tool can stop a machine.
 - Command centre maintenance agent on WhatsApp: booking question with a ref, rate-capped, only `.env` numbers.

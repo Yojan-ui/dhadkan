@@ -87,13 +87,14 @@ CHOICES = {  # digits (any script: see parse_choice), the button titles, and the
 }
 
 
-for _lang, _words in regional.pick(
-    "alert", "choices"
-).items():  # Tamil ... Odia: their button titles and words
+for _lang, _words in regional.own("alert", "choices").items():  # the regional languages' own reply words
     for _choice, _vocab in _words.items():
         CHOICES[_choice] |= set(_vocab)
-# Indic letters with their vowel signs (Devanagari U+0900 ... Malayalam U+0D7F): \w alone splits words at the signs
-WORD = re.compile(r"[\w\u0900-\u0d7f]+")
+# Indic letters with their vowel signs (Devanagari U+0900 ... Malayalam U+0D7F; the Arabic-script marks of Urdu,
+# Kashmiri and Sindhi; Ol Chiki for Santali; Meitei Mayek's signs for Manipuri): \w alone splits words at the signs
+WORD = re.compile(
+    r"[\w\u0900-\u0963\u0966-\u0d7f\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u1c50-\u1c7d\uabe3-\uabea\uabec\uabed]+"
+)  # (the dandas । ॥, Arabic ، ۔ and Ol Chiki / Meitei full stops end a word)
 
 
 def parse_choice(text: str) -> str | None:

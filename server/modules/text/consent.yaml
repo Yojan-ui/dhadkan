@@ -1,4 +1,5 @@
 # The owner's permissions. Tamil ... Odia: DRAFT, not yet reviewed by a native speaker.
+# Other languages use their fallback's text (server/regional_langs.yaml).
 title:
   en: "Your permissions"
   hi: "आपकी अनुमतियाँ"

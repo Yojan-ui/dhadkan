@@ -103,7 +103,9 @@ META_LANG: dict[str, str] = {
     "en": "en",
     "hi_latn": "en",
 }  # template language buckets
-META_LANG.update(regional.pick("meta"))  # Tamil ... Odia (Odia has none at Meta: the English bucket)
+regional.extend(
+    META_LANG, "meta"
+)  # the regional languages (one Meta has no template language for: English bucket)
 
 
 def media_payload(to: str, kind: str, media_id: str, caption: str = "") -> dict[str, Any]:

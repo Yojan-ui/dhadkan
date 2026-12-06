@@ -166,9 +166,14 @@ Then `make lyzr-setup` creates the "Dhadkan Alert Writer" agent and saves `LYZR_
 fetches every fact itself, and a message with a ₹ figure or number no tool returned is refused and falls back
 to the `faults.yaml` template. `DHADKAN_WA_ENGINE=claude|lyzr|template` forces one engine.
 
-**Languages.** Owner messages go out in 12: Hindi, Marathi, Gujarati, Tamil, Telugu, Kannada, Malayalam,
-Bengali, Punjabi, Odia, English and Hinglish. The seven added last (Tamil to Odia, in
-`server/regional_langs.yaml`) are draft translations waiting for a native speaker's review.
+**Languages.** Owner messages go out in 31: all 22 languages of the Eighth Schedule (Assamese, Bengali,
+Bodo, Dogri, Gujarati, Hindi, Kannada, Kashmiri, Konkani, Maithili, Malayalam, Manipuri, Marathi, Nepali,
+Odia, Punjabi, Sanskrit, Santali, Sindhi, Tamil, Telugu, Urdu), English and Hinglish, and seven more regional
+languages (Bhojpuri, Rajasthani, Chhattisgarhi, Haryanvi, Tulu, Khasi, Mizo). Everything beyond Hindi,
+Marathi, Gujarati, English and Hinglish lives in `server/regional_langs.yaml` as **draft translations waiting
+for a native speaker's review**. Seven (Tamil to Odia) and Urdu are complete; Assamese and Nepali carry the
+fault text too; the rest carry the alert frame (wording, buttons, reply words) and take the fault names from
+the language their owners most often also read (Hindi, Marathi, Bengali, Urdu, Kannada or English).
 
 What the owner receives (Hindi, from `server/faults.yaml`, not from a language model):
 
@@ -393,7 +398,8 @@ How to read this honestly:
 - **Prices** in `faults.yaml` are typical listed prices from cited Indian sources (accessed 2026-11-16), not
   quotes. Labour hours have no published source. Downtime cost and output per hour are assumptions a factory
   replaces with its own.
-- **Seven of the 12 languages are drafts** awaiting a native speaker. Spoken alerts exist; only the languages
+- **26 of the 31 languages are drafts** awaiting a native speaker; 16 of them borrow the fault names from
+  a fallback language, and Manipuri and Santali need a Meitei Mayek / Ol Chiki font on the phone. Spoken alerts exist; only the languages
   in `docs/runs/tts_*.json` were evaluated, on a laptop.
 - **No Android app.** The `.tflite` is exported and timed on a laptop CPU; phone speed and battery are not
   measured. The ESP32 node is written and signs its readings, but is untested on hardware, and its 1 kHz

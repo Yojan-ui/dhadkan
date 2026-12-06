@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from server import coverage as cv
-from server import diagnosis
+from server import diagnosis, regional
 from server.config import DATA
 from server.notify import service, whatsapp
 
@@ -111,7 +111,7 @@ def test_owner_words_in_every_alert_language(store, lang):
     words = cv.alert_text(cov, lang)
     assert words.startswith("✅") and "1800-000-4471" in words and "₹5,000" in words
     assert "4 =" in words  # reply 4 = claim help
-    if lang not in ("en", "hi_latn"):
+    if lang not in ("en", "hi_latn") and regional.chain(lang)[-1:] != ["en"]:  # (mni, kha, lus: English)
         assert not any(w in words for w in ("covers this", "likely claimable"))  # not English
 
 

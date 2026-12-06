@@ -23,7 +23,10 @@ from .config import ROOT
 PRESETS = ROOT / "data" / "presets.yaml"
 FACTORIES = ROOT / "data" / "factories"
 LANG_MENU = {"1": "hi", "2": "mr", "3": "gu", "4": "en", "5": "hi_latn",
-             **{str(i): c for i, c in enumerate(regional.codes(), 6)}}  # 6 தமிழ் ... 12 ଓଡ଼ିଆ  # fmt: skip
+             **{str(i): c for i, c in enumerate(regional.codes(), 6)}}  # 6 தமிழ் ... 12 ଓଡ଼ିଆ, 13 অসমীয়া ...  # fmt: skip
+# the language may also be typed by name, in English or in its own script ("urdu", "اردو", "bhojpuri")
+LANG_NAMES = {"hindi": "hi", "हिंदी": "hi", "marathi": "mr", "मराठी": "mr", "gujarati": "gu", "ગુજરાતી": "gu",
+              "english": "en", **{n.lower(): c for c, b in regional.load().items() for n in (b["name"], b["native"])}}  # fmt: skip
 CLIP_SECONDS = 30
 
 Q: dict[str, dict[str, str]] = {
@@ -170,9 +173,10 @@ class Onboarding:
     def _apply(self, state: dict[str, Any], profile: dict[str, Any], step: str, t: str) -> bool:
         skip = t == "0"
         if step == "language":
-            if t not in LANG_MENU:
+            code = LANG_MENU.get(t) or LANG_NAMES.get(t.lower())
+            if code is None:
                 return False
-            profile["language"] = LANG_MENU[t]
+            profile["language"] = code
         elif step == "district":
             profile["district"] = t
             profile["district_default_language"] = presets()["district_language"].get(t.lower())

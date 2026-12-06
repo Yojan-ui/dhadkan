@@ -1,7 +1,7 @@
 // The add-on modules, and what the owner has allowed (server/modules). ?view=modules&f=A&lang=hi
 import { useCallback, useEffect, useState } from "react";
 import { get, post } from "../api";
-import { ASK_CODE, type Lang } from "../langs";
+import { ASK_CODE, inLang, type Lang } from "../langs";
 
 type Words = Partial<Record<Lang, string>>;
 type Mod = {
@@ -27,7 +27,7 @@ export function ModulesScreen({ factory, lang }: { factory: string; lang: Lang }
       .catch((e: Error) => setErr(e.message));
     get<{ grants: Grant[] }>(`/api/modules/consent/${encodeURIComponent(factory)}`)
       .then((r) => setGrants(r.grants))
-      .catch(() => setErr(ASK_CODE[lang]));
+      .catch(() => setErr(inLang(ASK_CODE, lang)));
   }, [factory, lang]);
   useEffect(load, [load]);
   const end = (ref: string) =>

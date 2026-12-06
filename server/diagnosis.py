@@ -13,7 +13,7 @@ from . import costs, forecast, regional
 from .config import FAULTS
 
 # hi_latn: Hindi in Latin script, as many owners type on WhatsApp. The regional languages (Tamil, Telugu, Kannada,
-# Malayalam, Bengali, Punjabi, Odia) come from server/regional_langs.yaml (server/regional.py).
+# Malayalam, Bengali, Punjabi, Odia, and the rest of India's languages) come from server/regional_langs.yaml (server/regional.py).
 LANGS = ("en", "hi", "mr", "hi_latn", "gu", *regional.codes())
 SEVERITIES = ("watch", "repair_soon", "stop_now", "replace")
 WAIT_DAYS = 7  # "if you wait a week"
@@ -150,14 +150,17 @@ def card(
         "fault": fault,
     }
     if fault is None:
-        out["unknown"] = {
-            "en": "The sound has changed but the fault is not named yet. A mechanic should look at it.",
-            "hi": "आवाज़ बदली है, पर खराबी का नाम अभी पता नहीं। मिस्त्री को दिखाएँ।",
-            "mr": "आवाज बदलला आहे, पण बिघाड अजून कळलेला नाही. मिस्त्रीला दाखवा.",
-            "hi_latn": "Aawaz badli hai, par kharabi ka naam abhi pata nahi. Mistri ko dikhayein.",
-            "gu": "અવાજ બદલાયો છે, પણ ખામીનું નામ હજુ ખબર નથી. મિસ્ત્રીને બતાવો.",
-            **regional.pick("alert", "unknown_text"),
-        }
+        out["unknown"] = regional.extend(
+            {
+                "en": "The sound has changed but the fault is not named yet. A mechanic should look at it.",
+                "hi": "आवाज़ बदली है, पर खराबी का नाम अभी पता नहीं। मिस्त्री को दिखाएँ।",
+                "mr": "आवाज बदलला आहे, पण बिघाड अजून कळलेला नाही. मिस्त्रीला दाखवा.",
+                "hi_latn": "Aawaz badli hai, par kharabi ka naam abhi pata nahi. Mistri ko dikhayein.",
+                "gu": "અવાજ બદલાયો છે, પણ ખામીનું નામ હજુ ખબર નથી. મિસ્ત્રીને બતાવો.",
+            },
+            "alert",
+            "unknown_text",
+        )
         return out
     f = kb["faults"][fault]
     fix_now = _fix_cost(f, hp, rate)

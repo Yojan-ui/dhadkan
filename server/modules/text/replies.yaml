@@ -1,4 +1,5 @@
 # What Dhadkan says about a module's question. Tamil ... Odia: DRAFT, not yet reviewed by a native speaker.
+# Other languages use their fallback's text (server/regional_langs.yaml).
 how:
   en: "Reply: {how}"
   hi: "जवाब दें: {how}"

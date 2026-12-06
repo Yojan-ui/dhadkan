@@ -2,7 +2,7 @@
 // changes, "frame" at 2 Hz (the 0.5 s slice under the play cursor of each machine's
 // latest 10 s reading). Nothing here invents a value; missing data stays null.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ASK_CODE, LANGS, type Lang } from "./langs";
+import { ASK_CODE, inLang, LANGS, type Lang } from "./langs";
 
 export type Shape = "pump" | "motor" | "loom" | "mill";
 export type Status = "ok" | "watch" | "alarm" | "early_match" | "learning" | "no_data";
@@ -519,7 +519,7 @@ export async function authed(path: string, init: RequestInit): Promise<Response>
   const r = await fetch(path, init);
   if (r.status !== 401 || path === "/api/cc/login") return r;
   const q = new URLSearchParams(location.search).get("lang") as Lang | null;
-  const token = window.prompt(ASK_CODE[q && LANGS.includes(q) ? q : "en"]);
+  const token = window.prompt(inLang(ASK_CODE, q && LANGS.includes(q) ? q : "en"));
   if (!token) return r;
   const login = await fetch("/api/cc/login", {
     method: "POST",

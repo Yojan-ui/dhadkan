@@ -124,6 +124,11 @@ def llm_label(text: str, lexicon: dict[str, Any], client: Any = None) -> dict[st
 
 
 _whisper = {}
+# Whisper's codes for the owner languages it has a model for (no Odia, Kashmiri, Konkani, Maithili, Manipuri,
+# Santali, Dogri or Bodo: those voice notes are transcribed with language detection)
+WHISPER_CODES = frozenset(
+    ["en", "hi", "mr", "gu", "ta", "te", "kn", "ml", "bn", "pa", "as", "ne", "sa", "sd", "ur"]
+)
 
 
 def transcribe(path: str | Path, language: str | None = None, model_size: str = "small") -> tuple[str, str]:
@@ -144,6 +149,8 @@ def transcribe(path: str | Path, language: str | None = None, model_size: str = 
         _whisper[model_size] = WhisperModel(str(local) if local.exists() else model_size, device="cpu",
                                             compute_type="int8")  # fmt: skip
     audio, _ = librosa.load(str(path), sr=16_000, mono=True)  # wav/ogg/mp3 -> 16 kHz array
+    # an owner language Whisper has no model for (hi_latn is spoken Hindi): let it detect the language
+    language = "hi" if language == "hi_latn" else language if language in WHISPER_CODES else None
     segments, info = _whisper[model_size].transcribe(audio, beam_size=5, language=language)
     return " ".join(s.text.strip() for s in segments), info.language
 
