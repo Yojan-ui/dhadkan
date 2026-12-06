@@ -111,7 +111,7 @@ Dispatch = Callable[[str, dict[str, Any]], dict[str, Any]]
 
 
 def run_loop(client: Any, model: str, effort: str, system: str, tools: list[dict[str, Any]],
-             messages: list[dict[str, Any]], dispatch: Dispatch, *, max_turns: int = 6,
+             messages: list[dict[str, Any]], dispatch: Dispatch, *, max_turns: int = 6, nudge: str | None = None,
              max_tokens: int = 40000, cost_cap_inr: float | None = None, spent_inr: float = 0.0) -> LoopResult:  # fmt: skip
     """Call the model, run the tools it chose (through `dispatch`), repeat until it stops or a bound is hit.
 
@@ -157,6 +157,11 @@ def run_loop(client: Any, model: str, effort: str, system: str, tools: list[dict
             if "error" in res:
                 block["is_error"] = True
             results.append(block)
+        left = max_turns - out.turns
+        if (
+            nudge and 0 < left <= 2
+        ):  # a small local model reads one tool per turn: tell it the turns are running out
+            results.append({"type": "text", "text": nudge.format(left=left)})
         messages.append({"role": "user", "content": results})
     else:
         out.stop = "turns"
