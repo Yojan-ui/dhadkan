@@ -13,9 +13,7 @@ export function PhonesScreen() {
       <header className="wa-twin-head">
         <div>
           <h1>Dhadkan · WhatsApp</h1>
-          <p>
-            Both sides of the conversation: what the owner gets, what the mechanic gets, and what they reply.
-          </p>
+          <p>The real chat, live: what Dhadkan sends the owner and the mechanic, and what they reply.</p>
         </div>
         <TwinNav here="phones" />
       </header>

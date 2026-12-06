@@ -287,6 +287,23 @@ def test_simulated_phones_are_refused_on_a_real_provider(world, monkeypatch):
     assert c.post("/api/wa/simulate", json={"role": "owner", "text": "status"}).status_code == 409
 
 
+def test_phones_say_which_pane_mirrors_a_real_chat_and_which_is_played_on_screen(world, monkeypatch):
+    app, c = world
+    got = c.get("/api/wa/phones?factory=A").json()
+    assert (got["owner_mode"], got["mechanic_mode"], got["same_number"]) == ("demo", "demo", False)
+    # Yojan's Mac: a real link, the owner and the mechanic on one real number -> the owner pane mirrors that chat
+    monkeypatch.setattr(type(app.state.live.alerts), "provider", property(lambda self: "web"))
+    monkeypatch.setenv("DHADKAN_PHONE_A", "whatsapp:+919800000001")
+    monkeypatch.setenv("DHADKAN_MECHANIC_A", "+919800000001")
+    got = c.get("/api/wa/phones?factory=A").json()
+    assert (got["owner_mode"], got["mechanic_mode"], got["same_number"]) == ("real", "real", True)
+    # Demo mode's typed number is where its alert goes, so the owner pane follows it
+    mid = next(m for m, v in app.state.live.c.machines.items() if v["factory"] == "A")
+    app.state.live.alerts.contact_override[mid] = "+919800000002"
+    got = c.get("/api/wa/phones?factory=A").json()
+    assert got["owner"] == "+919800000002" and got["same_number"] is False
+
+
 def test_photo_and_voice_messages_parse_for_both_providers():
     from server.notify import whatsapp
 

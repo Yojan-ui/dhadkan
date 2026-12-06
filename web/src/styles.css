@@ -1487,7 +1487,57 @@ body:has(.lite) {
 }
 .wa-empty {
   align-self: center;
+  max-width: 30ch !important;
+  margin-top: 40%;
+  text-align: center;
   opacity: 0.6;
+}
+.wa-end {
+  padding: 0 !important;
+}
+.wa-head > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.wa-badge {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid #8696a0;
+  border-radius: 3px;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #d1d7db;
+  vertical-align: 2px;
+}
+.wa-badge.real {
+  border-color: #e9edef;
+  color: #ffffff;
+}
+.wa-readonly {
+  margin: 0;
+  padding: 10px 14px;
+  background: #202c33;
+  font-size: 12px;
+  color: #8696a0;
+  text-align: center;
+}
+.wa-setup {
+  background: #111b21;
+  border-style: dashed;
+}
+.wa-setup p {
+  margin: auto 0;
+  padding: 0 28px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #aebac1;
+  text-align: center;
+}
+.wa-setup a {
+  color: #ffffff;
 }
 .wa-media {
   font-size: 12px;

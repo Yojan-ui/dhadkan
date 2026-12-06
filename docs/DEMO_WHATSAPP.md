@@ -45,7 +45,10 @@ $env:DHADKAN_DRY_RUN = "1"; .\dev.ps1 serve
 Open **http://127.0.0.1:8600/?view=phones**: the owner's and the mechanic's WhatsApp side by side, with quick
 replies, a text box, a photo button and (owner) a recording button. Every message goes through the same code
 path as the Meta or Twilio webhook. In a dry run, numbers that are not in `.env` get demo numbers with
-country code **+0**, which no network routes; with a real provider configured, the simulated phones are off.
+country code **+0**, which no network routes. With a real provider (the built-in link, Twilio, Meta) a pane on a
+real number mirrors the real chat instead (marked REAL WHATSAPP, read only: replies come from the phone), and a
+demo number (+0, `DHADKAN_DEMO_MECHANIC=1`) is still played on screen. If the mechanic is on the owner's own number,
+the mechanic side says so instead of repeating the owner's chat.
 
 A 3-minute run on a real fan (docs/DEMO_LIVE.md for the recorder):
 
