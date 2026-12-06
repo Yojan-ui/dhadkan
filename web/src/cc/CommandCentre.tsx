@@ -256,7 +256,7 @@ function TopBar({
         <Kpi label="watch" value={k.watch} cls={k.watch ? "warn" : ""} />
         <Kpi label="alerts" value={k.alerts} cls={k.alerts ? "crit" : ""} />
         {k.offline > 0 && <Kpi label="stopped / no signal" value={k.offline} cls="dim" />}
-        <Kpi label="agents at work" value={k.agents_active} cls="acc" />
+        <Kpi label="agents" value={k.agents_active} cls="acc" />
         <button
           className={`cc-link ${k.link_up ? "ok" : "crit"}`}
           onClick={() => void post("/api/link", { up: !k.link_up })}

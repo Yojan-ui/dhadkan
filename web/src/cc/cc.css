@@ -1210,81 +1210,369 @@
   background: var(--c-cy);
 }
 
-/* ---- more orange (Yojan, 6 Dec): titles, rules, icons and chart lines carry the factory orange ---- */
+/* ---- home-screen look (Yojan, 6 Dec: "more like this"): black, big numbers, plain lists, no panel chrome.
+   Orange (#fe5101) only means status / needs attention; selection and active tabs are white. ---- */
 .cc {
-  --c-line: #3a2617;
-  --c-acc-soft: #c9733a;
+  --c-bg: #000000;
+  --c-panel: #141414;
+  --c-panel2: #1a1a1a;
+  --c-line: #232323;
+  --c-ink: #ffffff;
+  --c-mute: #8a8a8a;
+  --c-ok: #3e9e6a;
+  --c-warn: #fe5101;
+  --c-crit: #fe5101;
+  --c-acc: #fe5101;
+  --c-cy: #d9d9d9;
+  --c-sel: #ffffff;
+  font-size: 13px;
+  grid-template-rows: 64px 1fr;
+}
+.cc .ok {
+  color: #4fb37c;
 }
 .cc-top {
-  border-bottom: 1px solid var(--c-acc);
-  background: linear-gradient(180deg, #1c120a, #100f0e);
+  background: #000;
+  border-bottom: 1px solid #1a1a1a;
+  padding: 0 16px;
+  gap: 22px;
 }
-.ccp {
-  border-top: 2px solid var(--c-acc);
+.cc-logo {
+  color: var(--c-ink);
 }
-.ccp-h {
-  color: var(--c-acc);
-  border-bottom-color: #3a2617;
+.cc-logo b {
+  font-size: 17px;
+  letter-spacing: 0.01em;
+}
+.cc-status {
+  font-size: 15px;
+}
+.cc-kpis {
+  gap: 24px;
+}
+.cc-kpi .v {
+  font-size: 26px;
   font-weight: 600;
+  font-family: var(--sans);
 }
-.cc-nav {
-  border-right-color: #3a2617;
+.cc-kpi .v.ok {
+  color: var(--c-ink);
 }
-.cc-nav button {
-  color: var(--c-acc-soft);
+.cc-kpi .v.acc {
+  color: var(--c-ink);
 }
-.cc-nav button:hover {
-  color: var(--c-acc);
-}
-.cc-kpi .l,
-.cc-stat .l,
-.cc-tab-n {
-  color: var(--c-acc-soft);
-}
-.cc-stat {
-  border-color: #3a2617;
-  background: #1a120b;
-}
-.cc-att-card,
-.cc-rec,
-.cc-calm {
-  background: #18110b;
-}
-.cc-all-h,
-.cc-drawer-bar button {
-  color: var(--c-acc-soft);
-}
-.cc-drawer {
-  border-top: 2px solid var(--c-acc);
+.cc-kpi .l {
+  font-size: 11px;
+  letter-spacing: 0.05em;
 }
 .cc-link,
+.cc-mode,
 .cc-ico,
 .cc-user,
 .cc-btn {
-  border-color: #4a2e18;
+  background: #000;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  padding: 6px 12px;
+  color: var(--c-ink);
+}
+.cc-link.ok {
+  color: var(--c-ink);
 }
 .cc-mode {
-  color: var(--c-acc);
-  border-color: var(--c-acc);
+  font-size: 13px;
+  letter-spacing: 0;
 }
 .cc-mode.on {
-  background: #3a1d08;
+  background: #1a1a1a;
+  border-color: var(--c-ink);
 }
-.ccchart .ln.cy {
-  stroke: var(--c-acc);
+.cc-btn.pri {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
 }
-.ccchart .band {
-  fill: var(--c-acc);
+.cc-sel {
+  background: #000;
+  border-color: #3a3a3a;
+  border-radius: 6px;
+  padding: 6px 8px;
 }
-.ccchart .ref {
-  stroke: var(--c-cy);
+/* sidebar */
+.cc-nav {
+  background: #000;
+  border-right: 1px solid #1a1a1a;
+}
+.cc-nav button {
+  color: #6a6a6a;
+}
+.cc-nav button.on {
+  color: var(--c-sel);
+  background: #141414;
+}
+.cc-nav button.on::before {
+  background: var(--c-sel);
+}
+/* layout: the scene fills the middle, side columns flush */
+.cc-grid {
+  gap: 0;
+  padding: 0;
+}
+.cc-mid {
+  gap: 0;
+}
+.cc-centre {
+  border: 0;
+  background: #121212;
+}
+.cc-left,
+.cc-right {
+  background: var(--c-panel);
+}
+.cc-left {
+  border-right: 1px solid #1a1a1a;
+}
+.cc-right {
+  border-left: 1px solid #1a1a1a;
+}
+/* panels: no boxes, just a grey heading */
+.ccp,
+.cc-grid .ccp,
+.cc-detail .ccp,
+.cc-now .ccp {
+  background: transparent;
+  border: 0;
+  margin-bottom: 0;
+}
+.ccp-h {
+  border-bottom: 0;
+  color: var(--c-mute);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  padding: 14px 14px 6px;
+}
+.ccp-b {
+  padding: 4px 14px 12px;
+}
+.cc-count {
+  font-size: 13px;
+  color: var(--c-mute);
+  font-weight: 400;
+}
+.cc-count.warn {
+  color: var(--c-mute);
+}
+/* Needs attention, like the home list */
+.cc-att .ccp-b {
+  padding: 0 8px 12px;
+  gap: 4px;
+}
+.cc-att-list {
+  gap: 4px;
+}
+.cc-att-card {
+  grid-template-columns: 30px 1fr;
+  gap: 10px;
+  align-items: start;
+  background: transparent;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  padding: 9px 8px 9px 6px;
+}
+.cc-att-card.crit {
+  border-left-color: var(--c-crit);
+}
+.cc-att-card.warn,
+.cc-att-card.dim {
+  border-left-color: transparent;
+}
+.cc-att-card:hover {
+  background: #1a1a1a;
+}
+.cc-att-card.sel {
+  background: #1a1a1a;
+  border-color: var(--c-sel);
+  border-left-color: var(--c-sel);
+}
+.cc-ring {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2.5px solid var(--c-dim);
+  margin-top: 4px;
+}
+.cc-ring.ok {
+  border-color: var(--c-ok);
+}
+.cc-ring.warn,
+.cc-ring.crit {
+  border-color: var(--c-crit);
+}
+.cc-att-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.cc-att-name b {
+  font-size: 15px;
+}
+.cc-att-name .muted {
+  font-size: 12px;
+}
+.cc-att-why {
+  color: #e6e6e6;
+}
+.cc-att-act {
+  font-size: 12px;
+  color: #b0b0b0;
+}
+.cc-att-wait {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--c-crit);
+}
+.cc-att-card .ok,
+.cc-att-why .ok {
+  color: #e6e6e6;
+}
+.cc-all-h {
+  display: flex;
+  justify-content: space-between;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 12px;
+  color: var(--c-mute);
+  padding: 10px 6px 6px;
+}
+.cc-all button {
+  border-bottom: 0;
+  border-radius: 6px;
+  padding: 6px;
+}
+.cc-all button:hover {
+  background: #1a1a1a;
+}
+.cc-all button.sel {
+  box-shadow: inset 0 0 0 1px var(--c-sel);
+}
+.cc-att-foot {
+  border-top: 0;
+  padding: 8px 6px 0;
+}
+/* machine panel */
+.cc-mhead {
+  padding: 14px 14px 0;
+  border-bottom: 1px solid #1a1a1a !important;
+  margin-bottom: 0 !important;
+}
+.cc-mname {
+  font-size: 18px;
+}
+.cc-stat {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.cc-stat .l {
+  font-size: 11px;
+}
+.cc-stat .v {
+  font-size: 20px;
+}
+.cc-stat.ok .v {
+  color: var(--c-ink);
+}
+.cc-tabs {
+  border-bottom: 0;
+  margin: 12px -14px 0;
+  padding: 0 8px;
+}
+.cc-tabs button.on {
+  border-bottom-color: var(--c-sel);
+}
+.cc-rec,
+.cc-calm {
+  background: transparent;
+  border: 0;
+  border-left: 3px solid #2a2a2a;
+  padding: 2px 0 2px 10px;
+}
+.cc-rec.warn,
+.cc-rec.crit {
+  border-left-color: var(--c-crit);
+}
+.cc-approve {
+  background: #1a1a1a;
+  border: 0;
+  border-left: 3px solid var(--c-crit);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+.tag {
+  border-radius: 4px;
+}
+.cc-pipe.v li {
+  border-left-color: #2a2a2a;
+}
+.cc-pipe.v .p-done {
+  border-left-color: var(--c-ok);
+}
+/* drawer under the scene */
+.cc-drawer {
+  background: #000;
+  border: 0;
+  border-top: 1px solid #1a1a1a;
+}
+.cc-drawer-b {
+  border-top: 0;
+  background: #0c0c0c;
+}
+.cc-drawer-bar button {
+  color: var(--c-mute);
 }
 .ccchart .grid {
-  stroke: #2a1c12;
+  stroke: #1c1c1c;
 }
-.ccbar .fl {
-  background: var(--c-acc);
+.ccchart .ref {
+  stroke: var(--c-crit);
+}
+.cc a {
+  color: var(--c-ink);
 }
 .cc .twin-legend {
-  border: 1px solid #3a2617;
+  background: rgba(0, 0, 0, 0.6);
+  border: 0;
+}
+.cc-logo .muted {
+  display: none;
+}
+.cc-kpi .l {
+  white-space: nowrap;
+}
+.cc-att-card.warn,
+.cc-att-card.crit,
+.cc-att-card.dim,
+.cc-rec.warn,
+.cc-rec.crit,
+.cc-rec.dim,
+.cc-stat.warn,
+.cc-stat.crit {
+  color: var(--c-ink);
+}
+.cc-rec header b {
+  font-size: 14px;
+}
+.cc-stat .v {
+  font-size: 18px;
+  white-space: nowrap;
+}
+.ccp-h > span:last-child:not(:first-child) {
+  white-space: nowrap;
+}
+.cc-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cc-stat .l {
+  white-space: nowrap;
 }

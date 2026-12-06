@@ -66,7 +66,7 @@ export function MachineDetail({
           <div className="cc-stat">
             <span className="l">sound</span>
             <span className={`v mono ${m.sound_risk != null && m.sound_risk >= 1 ? "crit" : ""}`}>
-              {m.sound_risk == null ? "—" : `${m.sound_risk.toFixed(2)}× alarm`}
+              {m.sound_risk == null ? "—" : `${m.sound_risk.toFixed(2)}×`}
             </span>
           </div>
           <div className="cc-stat">
@@ -98,7 +98,7 @@ export function MachineDetail({
           </Panel>
           {h && (
             <Panel
-              title="Sound against its own alarm"
+              title="Sound trend"
               right={<span className="tiny muted">next check {h.next_inspection ?? "—"}</span>}
             >
               {!hasRec && (

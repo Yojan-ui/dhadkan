@@ -91,28 +91,28 @@ export function AttentionList({
                 className={`cc-att-card ${statusCls(m)} ${m.id === selected ? "sel" : ""}`}
                 onClick={() => onPick(m.id)}
               >
-                <span className="row between">
-                  <b className="cc-att-name">{m.name}</b>
-                  <span className={`tag ${statusCls(m)}`}>{statusWord(m)}</span>
+                <span className={`cc-ring ${statusCls(m)}`} aria-hidden />
+                <span className="cc-att-main">
+                  <span className="cc-att-name">
+                    <b>{m.name}</b> <span className="muted">factory {m.factory}</span>
+                  </span>
+                  <span className="cc-att-why">
+                    <span className={statusCls(m)}>{statusWord(m)}</span> · sound{" "}
+                    <span className="mono">{risk(m.sound_risk)}</span> its alarm
+                  </span>
+                  {r?.action && <span className="cc-att-act">{r.action}</span>}
+                  {m.case && waiting.has(m.case) && (
+                    <span className="cc-att-wait">Waiting for your decision</span>
+                  )}
                 </span>
-                <span className="small muted">
-                  <span className="mono">{m.id}</span> · factory {m.factory} · sound{" "}
-                  <span className={`mono ${m.sound_risk != null && m.sound_risk >= 1 ? "crit" : ""}`}>
-                    {risk(m.sound_risk)}
-                  </span>{" "}
-                  its alarm
-                </span>
-                {r?.action && <span className="small cc-att-act">{r.action}</span>}
-                {m.case && waiting.has(m.case) && (
-                  <span className="cc-att-wait small">Waiting for your decision</span>
-                )}
               </button>
             </li>
           );
         })}
       </ul>
       <button className="cc-all-h small" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
-        {showAll ? "▾" : "▸"} Running normally ({calm.length})
+        <span>{showAll ? "▾" : "▸"} Running normally</span>
+        <span>{calm.length}</span>
       </button>
       {showAll && (
         <ul className="cc-all">
