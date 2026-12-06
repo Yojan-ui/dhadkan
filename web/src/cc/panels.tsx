@@ -99,7 +99,9 @@ export function TelemetryTable({
               <td className="mono">
                 <Dot cls={m.sensor === "lost" || m.run === "stopped" ? "dim" : healthClass(m.health)} />
                 {m.id}
-                {m.live && <b className="live-badge">LIVE</b>}
+                {m.live && (
+                  <b className="live-badge">{m.live.source === "phone" ? "LIVE (phone)" : "LIVE"}</b>
+                )}
                 {compact && <div className="muted tiny">{m.name}</div>}
               </td>
               {!compact && <td>{m.name}</td>}

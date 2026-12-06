@@ -10,7 +10,7 @@
 
   Tasks: setup data demo-data train results demo demo-ims serve dev test lint fmt clean compare rul
          mill mill-pack eval-agent llm-check kb-build
-         kb-search demo-agents tunnel live-trial voice-models
+         kb-search demo-agents tunnel live-trial fan-trial voice-models
          tts-eval wa-web lyzr-setup device-key help.  $env:PORT overrides the port (default 8600).
   Exits non-zero when any step fails.
 #>
@@ -121,6 +121,7 @@ switch ($Task) {
         finally { Pop-Location }
     }
     "live-trial" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.live_trial") + $Rest) }
+    "fan-trial" { Assert-Venv; Invoke-Native $Py (@("-m", "tools.fan_trial") + $Rest) }
     "voice-models" {
         # optional: voice notes. CPU torch (PyTorch's CPU index), sherpa-onnx, transformers, then the models
         Assert-Venv

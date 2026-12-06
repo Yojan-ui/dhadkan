@@ -1,0 +1,199 @@
+/* The owner's phone check (/record), stickers and fan trial: black, one column, big touch targets.
+   Orange only for a status that needs attention (LIVE badge, a flagged check, a problem). */
+.ph {
+  --bg: #000;
+  --card: #111214;
+  --line: #26282c;
+  --ink: #f2f2f0;
+  --muted: #8c9097;
+  --accent: #ff6a13;
+  min-height: 100vh;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.45 Inter,
+    "Noto Sans Devanagari",
+    system-ui,
+    sans-serif;
+  box-sizing: border-box;
+}
+.ph * {
+  box-sizing: border-box;
+}
+.ph-wide {
+  max-width: 1100px;
+}
+.ph-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ph-badge {
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.ph-lang {
+  margin-left: auto;
+}
+.ph button,
+.ph select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+.ph-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  margin: 12px 0;
+  display: grid;
+  gap: 10px;
+}
+.ph-name {
+  font-size: 22px;
+}
+.ph-status {
+  margin: 0;
+  color: var(--muted);
+}
+.ph-place {
+  margin: 0;
+  font-size: 18px;
+}
+.ph .ph-go {
+  width: 100%;
+  min-height: 96px;
+  font-size: 22px;
+  font-weight: 700;
+  background: var(--ink);
+  color: #000;
+  border: none;
+  border-radius: 16px;
+}
+.ph .ph-go.on {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 40px;
+}
+.ph-meter {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.ph-meter i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transition: width 0.1s linear;
+}
+.ph-verdict {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.ph-verdict.flag {
+  color: var(--accent);
+}
+.ph-score {
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.ph-score small {
+  font-size: 14px;
+  font-weight: 400;
+}
+.ph-warn {
+  margin: 0;
+  color: var(--accent);
+}
+.ph-muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.ph .ph-link {
+  background: none;
+  border: none;
+  color: var(--muted);
+  text-align: left;
+  padding: 0;
+  min-height: 0;
+  text-decoration: underline;
+}
+.ph-code {
+  font-family: "JetBrains Mono", monospace;
+  background: #000;
+  padding: 8px;
+  border-radius: 8px;
+}
+.ph-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.ph-table th,
+.ph-table td {
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.ph-table .mono {
+  font-family: "JetBrains Mono", monospace;
+}
+.ph-stickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.ph-sticker {
+  margin: 0;
+  background: #fff;
+  color: #000;
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  break-inside: avoid;
+}
+.ph-sticker .qr svg {
+  width: 170px;
+  height: 170px;
+}
+.ph-sticker figcaption {
+  display: grid;
+  text-align: center;
+  font-size: 13px;
+}
+.ph-sticker figcaption b {
+  font-size: 16px;
+}
+@media print {
+  .ph {
+    background: #fff;
+    color: #000;
+    max-width: none;
+    padding: 0;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .ph-sticker {
+    border: 1px dashed #999;
+  }
+}

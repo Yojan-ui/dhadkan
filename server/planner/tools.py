@@ -738,6 +738,11 @@ class ToolBox:
         text = MEASURE["audio"][lang].format(m=m["name"]) + (
             f" {LOADED[lang]}" if when == "when_loaded" else ""
         )
+        from server import phone
+
+        link = phone.link_for(c["machine"])  # the machine's phone check page (needs PUBLIC_BASE_URL)
+        if link:
+            text += f" {phone.OPEN_LINK.get(lang, phone.OPEN_LINK['en'])} {link}"
         n = len(list(c["context"].get("measurements", []))) + 1
         sent = self._send(c, f"measure:audio:{n}", text)
         cur = self.s.case(c["id"])
@@ -761,6 +766,7 @@ class ToolBox:
         )
         until = datetime.fromtimestamp(expires).strftime("%H:%M")
         return {"asked": "audio", "when": when, "text": text, "send": sent["status"], "holds_visit_question_until": until,
+                "phone_link": bool(link),
                 "summary": f"asked for a fresh recording ({when.replace('_', ' ')}; {sent['status']}); no visit is "
                            f"asked about until it is scored or {until}"}  # fmt: skip
 

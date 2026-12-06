@@ -181,6 +181,8 @@ export interface CCState {
 // The planner's trace (server/brain.planner_trace): per case, event -> reasoning -> tools -> approvals.
 export interface CcLive {
   quick: boolean;
+  /** "phone": the owner's phone checks feed it (server/phone.py); "recorder": the live recorder */
+  source?: "phone" | "recorder";
   label: string | null;
   state: "learning" | "monitoring";
   progress: { clips: number; target: number };

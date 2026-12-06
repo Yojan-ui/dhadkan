@@ -24,6 +24,7 @@ the alert is built and shown as a dry run.*
 [Run it](#run-it-step-by-step) ·
 [WhatsApp](#whatsapp-alerts-from-your-own-number) ·
 [The factory screen](#the-factory-screen) ·
+[Phone as the sensor](#no-hardware-the-owners-phone-is-the-sensor) ·
 [The agent](#the-agent-one-case-from-alarm-to-verified-repair) ·
 [How detection works](#how-detection-works) ·
 [Warranty and insurance](#warranty-and-insurance-can-i-claim-this-repair) ·
@@ -224,6 +225,30 @@ Other screens on the same server:
 | `/?view=mechanic&f=A` | the mechanic's phone screen |
 | `/?view=mill` | the flour-mill story, step by step (`make serve` first) |
 | `/?view=record` | the live recorder: a phone or laptop mic feeds a real machine |
+| `/record` | the owner's 10-second phone check (below); `/record/stickers` prints a QR per machine |
+
+## No hardware: the owner's phone is the sensor
+
+A shed with no sensor node can still use Dhadkan. Print a sticker per machine (`/record/stickers`), stick it
+on the machine, and the owner scans it, puts the phone on the motor and taps **Check (10 seconds)**.
+
+* The first 3 checks are that machine's normal, learned from that phone's microphone (browser echo
+  cancellation, noise suppression and auto gain are off). After that each check is scored against it through
+  the same detectors, health rule and planner as every other reading, and labelled **LIVE (phone)**.
+* Before uploading, the page refuses a check where the phone moved, the sound clipped or nothing was heard.
+  Checks made offline wait on the phone and are sent when it is back online.
+* When the planner is unsure it asks for a fresh recording (`request_rerecord`); with `PUBLIC_BASE_URL` set
+  the message carries the machine's check link, and the check's score lifts the hold on the visit question.
+* Once a day (`DHADKAN_REMINDER_HOUR`, default 9) the owner gets one message listing the phone-checked
+  machines that are flagged, with their links.
+* **Accelerometer:** phone browsers report it at roughly 60 to 200 Hz (the page measures the real rate and
+  stores it with each check). That is far too slow for bearing or gear tones, so it is only used to check the
+  phone stayed still. **The score comes from the microphone.**
+* A phone's microphone and motion sensor need HTTPS: run `.\dev.ps1 tunnel` (or `make tunnel`), open the
+  https link it prints, and add `/record`. On the laptop itself `http://localhost:8600/record` works.
+* **Measured on a real fan?** Not yet: `/record/trial` guides a test (3 learning checks, 5 healthy, 5 with a
+  coin taped to one blade) and `.\dev.ps1 fan-trial` writes the counts to [docs/FAN_TRIAL.md](docs/FAN_TRIAL.md),
+  which is blank until then. Plan and limits: [docs/PHONE_SENSOR_PLAN.md](docs/PHONE_SENSOR_PLAN.md).
 
 ## The agent: one case from alarm to verified repair
 
@@ -382,6 +407,8 @@ How to read this honestly:
 
 - **No field data.** No recordings from a real shed and no owner or mechanic interviews yet.
   `scripts/score_recording.py` and docs/FIELD_NOTES.md are ready for the first visit.
+- **The phone check has not been measured on a real machine.** docs/FAN_TRIAL.md is blank until the fan
+  trial is run; its normal comes from only 3 checks, and the phone's accelerometer is too slow to score.
 - **The repair loop has only run on the Demo-mode replay and simulated phones.** Mechanics, dealers and orders
   are DEMO / MOCK: an order is recorded, never sent to a shop. In Demo mode the repair is "verified" against
   the healthy start of the same NASA IMS run, labelled SIMULATED in the signed record.
