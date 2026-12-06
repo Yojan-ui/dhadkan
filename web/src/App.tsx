@@ -5,7 +5,6 @@ import { CommandCentre } from "./cc/CommandCentre";
 import { LANGS, type Lang } from "./langs";
 import { OwnerScreen } from "./screens/Owner";
 import { RecorderScreen } from "./screens/Recorder";
-import { PhonesScreen } from "./screens/Phones";
 import { ModulesScreen } from "./screens/Modules";
 import { MachineTwinScreen } from "./machine/MachineTwin";
 import { LazyMotion, domAnimation } from "framer-motion";
@@ -42,7 +41,6 @@ export default function App() {
   }
   if (view === "mill") return <MillScreen />;
   if (view === "record") return <RecorderScreen />; // live recorder (PWA): a phone or the laptop mic
-  if (view === "phones") return <PhonesScreen />; // the owner's and the mechanic's WhatsApp, simulated
   if (view === "machine" && q.get("m")) return <MachineTwinScreen id={q.get("m") as string} />; // one machine, close up
   const phone = window.matchMedia("(max-width: 767px)").matches;
   if (view === "cc" && !phone) return <CommandCentre />;

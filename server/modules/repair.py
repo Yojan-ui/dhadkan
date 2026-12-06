@@ -356,9 +356,6 @@ class RepairModule(Module):
 
         return r
 
-    def screens(self) -> list[dict[str, str]]:
-        return [{"id": "phones", "title": "Owner and mechanic phones", "view": "phones"}]
-
 
 def pick_part(parts: Any, word: str, mtype: str, kb_part: str) -> dict[str, Any] | None:
     """The MOCK dealer row for the part the alert and the mechanic's job already name (faults.yaml): a row with the

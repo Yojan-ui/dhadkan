@@ -214,7 +214,6 @@ Other screens on the same server:
 | URL | what it shows |
 |---|---|
 | `/?view=machine&m=A-G1` | one machine close up (the machine twin) |
-| `/?view=phones` | the owner's and the mechanic's WhatsApp, side by side |
 | `/?view=cc` | command centre: all machines, agents, jobs, parts, the planner's trace |
 | `/?view=owner&f=A&lang=hi` | the owner's phone screen in Hindi, with **Claim help** |
 | `/?view=mechanic&f=A` | the mechanic's phone screen |

@@ -19,7 +19,7 @@ request. Nothing here can stop, start or switch a machine.
 Phones: owners DHADKAN_PHONE_<factory>; the factory's own mechanic DHADKAN_MECHANIC_<factory>; any
 technician DHADKAN_TECH_<id> (e.g. DHADKAN_TECH_T2). With the dry-run provider only (no WhatsApp keys, or
 DHADKAN_DRY_RUN=1), missing numbers get demo numbers with country code +0, which no network routes, so the
-simulated phones (?view=phones) work without any setup and nothing can reach a real person.
+simulated replies (/api/wa/simulate) work without any setup and nothing can reach a real person.
 """
 
 import hashlib
@@ -106,7 +106,7 @@ def demo_numbers_allowed(alerts: Any) -> bool:
 
 def demo_mechanic(alerts: Any) -> bool:
     """DHADKAN_DEMO_MECHANIC=1: with a real WhatsApp link for the owner, the mechanic is a demo phone (+0 ...) on
-    ?view=phones. Nothing is sent to it (the notifier keeps +0 numbers away from every provider)."""
+    the Demo mode drawer. Nothing is sent to it (the notifier keeps +0 numbers away from every provider)."""
     return env.get("DHADKAN_DEMO_MECHANIC") == "1"
 
 
