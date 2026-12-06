@@ -57,7 +57,9 @@ SYSTEM = (
     "Weigh the real trade-offs: production lost in a visit window, orders due, power cuts, which mechanic is "
     "free and has fixed this machine before, parts stock, the rupee cost of fixing now versus waiting, and "
     "other machines competing for the same mechanic. When the diagnosis is unsure, ask for a measurement "
-    "(request_measurement) before sending anyone. Respect what the owner told you before (recall).\n"
+    "(request_measurement) before sending anyone. Look at machine_state: an alarm on readings from an idle machine, "
+    "or with low confidence, is weak evidence; then call request_rerecord (when_loaded if it was idle), which holds "
+    "the visit question until the new recording is scored. Respect what the owner told you before (recall).\n"
     "Hard rules, also enforced by code: you cannot stop, slow or switch a machine; a stop is only ever a "
     "question to the owner (ask_owner with a stop_noted option). Nothing that costs money happens without "
     "the owner's approval: ask with ask_owner (an approve_booking option names the technician and day), and "
@@ -84,7 +86,7 @@ SYSTEM = (
 )
 STEP_OF = {"get_machine_health": "observe", "get_spectrogram": "observe", "diagnose_fault": "diagnose",
            "search_knowledge": "diagnose", "ask_partner_agent": "plan",
-           "request_measurement": "diagnose", "recall": "plan", "remember": "plan", "find_mechanics": "plan",
+           "request_measurement": "diagnose", "request_rerecord": "diagnose", "machine_state": "observe", "recall": "plan", "remember": "plan", "find_mechanics": "plan",
            "propose_slots": "plan", "check_parts": "plan", "compare_options": "plan", "triage": "plan",
            "ask_owner": "ask owner", "tell_owner": "ask owner", "book_job": "act", "order_part": "act",
            "log_warranty_claim": "act"}  # fmt: skip
@@ -655,6 +657,12 @@ class Planner:
         if meas:
             self._set_measurement(case, meas["n"], status="received", risk=risk,
                                   confidence_change=res.get("fault_confidence"))  # fmt: skip
+        cur = self.s.case(case["id"])
+        rr = cur["context"].get("rerecord")
+        if rr and rr.get("status") == "asked":  # the hold on the visit question ends: the recording is in
+            self.s.update_case(cur["id"], cur["version"], context=cur["context"] | {
+                "rerecord": rr | {"status": "received", "risk": risk, "received": self.agent.clock()}})  # fmt: skip
+            res["rerecord"] = "received: the visit question is no longer held"
         self.s.log("owner", "measurement", case["id"], kind="audio", risk=risk)
         if risk is not None:
             answer = f"recording scored {risk:.2f} x its alarm level"
@@ -665,6 +673,9 @@ class Planner:
     def _rules(self, ev: Event, case: dict[str, Any] | None, effects: dict[str, Any], did: int,
                reason: str) -> dict[str, Any]:  # fmt: skip
         legacy = None
+        calls = self._rules_rerecord(ev, case)
+        if calls:
+            case = self.s.case(case["id"]) if case is not None else None
         with self.lock:
             if case is not None and self.agent._planner_driven(case):
                 self.agent.handoff(case["id"], reason)
@@ -674,9 +685,33 @@ class Planner:
         reply = (legacy or {}).get("reply", "")
         with self.lock:
             self.s.set_decision(did, status="done", engine="rules", reply=reply,
-                                reasoning=f"{reason}; the deterministic plan (server/maint/agent) handles this event",
-                                outcome="rules reply" if legacy else "deterministic plan continues")  # fmt: skip
-        return {"engine": "rules", "reply": reply, "legacy": legacy, "reason": reason, "calls": []}
+                                reasoning=f"{reason}; the deterministic plan (server/maint/agent) handles this event"
+                                          + ("; alarm on idle readings: a fresh recording asked for when loaded"
+                                             if calls else ""),
+                                **({"tool_calls": [{**c, "result": _clip(c["result"])} for c in calls]} if calls else {}),
+                                outcome=("asked for a fresh recording when loaded; " if calls else "")
+                                        + ("rules reply" if legacy else "deterministic plan continues"))  # fmt: skip
+        return {"engine": "rules", "reply": reply, "legacy": legacy, "reason": reason, "calls": calls}
+
+    def _rules_rerecord(self, ev: Event, case: dict[str, Any] | None) -> list[dict[str, Any]]:
+        """The rules' version of the planner's request_rerecord: an alarm whose readings say the machine was running
+        idle (edge/baseline.operating_state) asks once for a fresh recording when it runs loaded, through the same tool
+        (and the same hold on the visit question). Low confidence alone is the fixed plan's own measurement step.
+        """
+        if ev.type != "alarm" or case is None or case["closed"] or case["context"].get("rerecord"):
+            return []
+        st = (self.health_of(case["machine"]) or {}).get("operating_state") or {}
+        if st.get("state") != "idle":
+            return []
+        f = self.s.machine(case["machine"])["factory"]
+        box = ToolBox(Env(store=self.s, agent=self.agent, factories=self.factories, health_of=self.health_of,
+                          live=self.live, route_cfg=self.route_cfg, factory=f, lang=self.lang_of(f, ev),
+                          event_idem=ev.idem, modules=self.modules))  # fmt: skip
+        args = {"case_id": case["id"], "reason": f"alarm on idle readings: {st.get('summary', 'idle')}"[:200],
+                "when": "when_loaded"}  # fmt: skip
+        with self.lock:
+            out = box.dispatch("request_rerecord", args)
+        return [{"tool": "request_rerecord", "input": args, "ok": "error" not in out, "result": out}]
 
     # ------------------------------------------------------------------ the LLM
     def context(self, ev: Event, case: dict[str, Any] | None, effects: dict[str, Any]) -> dict[str, Any]:
@@ -699,10 +734,11 @@ class Planner:
         if case:
             c = case
             keep = ("fault", "technician", "visit_day", "booked", "declined", "proposed", "measurements",
-                    "repair", "warranty_claim", "plan")  # fmt: skip
+                    "repair", "warranty_claim", "plan", "rerecord")  # fmt: skip
             ctx["case"] = {"id": c["id"], "machine": c["machine"], "name": self.s.machine(c["machine"])["name"],
                            "urgency": c["urgency"], "severity": c["severity"], "state": c["state"],
-                           "context": {k: c["context"][k] for k in keep if k in c["context"]},
+                           "context": {k: c["context"][k] for k in keep if k in c["context"]}
+                                      | _rerecord_view(c, self.agent.clock()),
                            "steps": [{"name": s["name"], "status": s["status"]} for s in self.s.steps(c["id"])][-8:],
                            "approvals": [{k: a[k] for k in ("id", "kind", "status", "summary")} for a in self.s.approvals(c["id"])],
                            "open_questions": [{"id": q["id"], "text": q["question"]} for q in self.s.questions(case_id=c["id"], open_only=True)],
@@ -738,7 +774,7 @@ class Planner:
         mid = case["machine"]
         obs = {
             name: dispatch(name, {"machine_id": mid})
-            for name in ("get_machine_health", "diagnose_fault", "recall")
+            for name in ("get_machine_health", "machine_state", "diagnose_fault", "recall")
         }
         fault = obs["diagnose_fault"].get("fault") or case["context"].get("fault") or "inspection"
         need_by = (self.agent_now().date() + timedelta(days=3)).isoformat()
@@ -863,7 +899,7 @@ class Planner:
         ):  # a Granite-written reply to the owner only when grounded, Guardian-clean and in their language
             reply, engine = self._reply_choice(ev, ctx, did, case, reply, engine, g)
         changed = [c["tool"] for c in res.calls if (c["ok"] and STEP_OF.get(c["tool"]) in ("ask owner", "act"))
-                   or c["tool"] in ("remember", "request_measurement")]  # fmt: skip
+                   or c["tool"] in ("remember", "request_measurement", "request_rerecord")]  # fmt: skip
         outcome = (res.reply.split("\n")[0][:240] if res.reply and g["ok"] else
                    f"{', '.join(changed) or 'no action'} ({res.stop})")  # fmt: skip
         with self.lock:
@@ -886,6 +922,16 @@ class Planner:
                            "machine": c["input"].get("machine_id") or (case or {}).get("machine"),
                            "summary": (c["result"].get("summary") or c["result"].get("error") or "")[:200]}
                           for c in res.calls]}  # fmt: skip
+
+
+def _rerecord_view(case: dict[str, Any], now: float) -> dict[str, Any]:
+    """The re-recording as the model should read it: an asked one past its time shows as expired (the hold is over)."""
+    r = case["context"].get("rerecord")
+    if not r:
+        return {}
+    if r.get("status") == "asked" and now >= float(r.get("expires_at", 0)):
+        r = r | {"status": "expired"}
+    return {"rerecord": r}
 
 
 def _clip(v: Any, n: int = 1500) -> Any:

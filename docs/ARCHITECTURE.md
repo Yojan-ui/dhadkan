@@ -284,6 +284,22 @@ The owner's and the mechanic's replies are posed only on the dry-run provider or
 `/api/wa/simulate`). "Machine stopped" observes a stopped machine; `tests/test_guardrails.py` scans `curveballs.py`
 for any machine-state write.
 
+### Decisions the planner owns: machine state and a fresh recording (A3)
+
+- **`machine_state(machine_id)`** (read, code): off / idle / loaded from the loudness of the last readings against
+  the machine's learned normal (`edge/baseline.operating_state`; idle = 6–20 dB quieter, off = more than 20 dB,
+  assumptions in `ASSUMPTIONS`). Off readings were already never scored; idle readings are still scored against a
+  normal learned loaded, so an alarm on them is weaker evidence. It is on every health assessment
+  (`health["operating_state"]`) and among the reads code runs first on an alarm (`observe_first`).
+- **`request_rerecord(case_id, reason, when)`** (write): when Granite is unsure (low confidence, or the machine was
+  idle), it asks the owner for a fresh recording, `now` or `when_loaded`, in their language. Until that recording
+  is scored or `RERECORD_H` (4 h, assumption) pass, `ask_owner` refuses any `approve_booking` option on that case
+  (code, not the model). The owner's own "1" to the first alert still books: the owner decides.
+- **Rules fallback:** without Granite, an alarm whose readings say idle asks once for a loaded recording through
+  the same tool (`Planner._rules_rerecord`); low confidence alone stays the fixed plan's measurement step.
+- Tests: `tests/test_rerecord.py`; scenarios `alarm_on_idle_machine`, `rerecord_holds_the_visit_question` (a model
+  that asks about a visit anyway is refused), `rerecord_expires`.
+
 ### Signed device readings
 
 `/api/ingest/register` and `/api/ingest/reading` refuse a post without a valid HMAC-SHA256 signature (401,
