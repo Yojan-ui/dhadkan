@@ -1,15 +1,16 @@
-/* Dhadkan command centre: near-black, charcoal panels, thin rules, cyan highlights, green/amber/red states */
+/* Dhadkan command centre: warm near-black and charcoal like the 3D factory, orange highlights, cream chart
+   lines, and the scene's own green / amber / orange ring colours for states. No blue. */
 .cc {
-  --c-bg: #06080b;
-  --c-panel: #0c1014;
-  --c-panel2: #10151a;
-  --c-line: #1a222b;
-  --c-ink: #d7dee6;
-  --c-mute: #6f7b88;
-  --c-cy: #22c7d9;
-  --c-ok: #3ccf8e;
-  --c-warn: #f2b640;
-  --c-crit: #f2544d;
+  --c-bg: #0d0c0b;
+  --c-panel: #151413;
+  --c-panel2: #1c1a18;
+  --c-line: #2a2724;
+  --c-ink: #ece6df;
+  --c-mute: #8f877e;
+  --c-cy: #e8d5b5; /* cream: chart lines and data marks (was cyan) */
+  --c-ok: #4fb37c;
+  --c-warn: #e3a23b;
+  --c-crit: #fe5101;
   --c-dim: #7d8189;
   --c-acc: #ff8a3d; /* Dhadkan orange: brand, selection, active tab */
   position: fixed;
@@ -48,7 +49,7 @@
   color: var(--c-dim);
 }
 .cc .cy {
-  color: var(--c-cy);
+  color: var(--c-acc);
 }
 .cc-loading {
   display: grid;
@@ -78,14 +79,14 @@
   gap: 14px;
   padding: 0 12px;
   border-bottom: 1px solid var(--c-line);
-  background: #080b0f;
+  background: #100f0e;
   min-width: 0;
 }
 .cc-logo {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: var(--c-cy);
+  color: var(--c-acc);
   white-space: nowrap;
 }
 .cc-logo b {
@@ -151,9 +152,9 @@
   background: #2a2312;
 }
 .cc-btn.pri {
-  background: #0e2a30;
-  border-color: var(--c-cy);
-  color: var(--c-cy);
+  background: #2a1608;
+  border-color: var(--c-acc);
+  color: var(--c-acc);
 }
 .cc-btn:disabled {
   opacity: 0.5;
@@ -202,7 +203,7 @@
 /* left nav */
 .cc-nav {
   border-right: 1px solid var(--c-line);
-  background: #080b0f;
+  background: #100f0e;
   display: flex;
   flex-direction: column;
   padding-top: 6px;
@@ -222,8 +223,8 @@
   color: var(--c-ink);
 }
 .cc-nav button.on {
-  color: var(--c-cy);
-  background: #0b171b;
+  color: var(--c-acc);
+  background: #1a120b;
 }
 .cc-nav button.on::before {
   content: "";
@@ -232,7 +233,7 @@
   top: 6px;
   bottom: 6px;
   width: 2px;
-  background: var(--c-cy);
+  background: var(--c-acc);
 }
 .cc-nav-l {
   position: absolute;
@@ -279,7 +280,7 @@
   position: relative;
   min-height: 0;
   border: 1px solid var(--c-line);
-  background: #0a0d10;
+  background: #121110;
 }
 .cc-right {
   min-height: 0;
@@ -309,7 +310,7 @@
   right: 10px;
   top: 8px;
   z-index: 4;
-  background: rgba(8, 11, 15, 0.8);
+  background: rgba(16, 15, 14, 0.8);
   border: 1px solid var(--c-line);
   padding: 3px 8px;
 }
@@ -340,7 +341,7 @@
   font-size: 10.5px;
   text-transform: uppercase;
   letter-spacing: 0.09em;
-  color: #9fb0bf;
+  color: #b3a898;
 }
 .ccp-h > span:last-child:not(:first-child) {
   text-transform: none;
@@ -361,15 +362,15 @@
 }
 .ccdot.ok {
   background: var(--c-ok);
-  box-shadow: 0 0 5px rgba(60, 207, 142, 0.5);
+  box-shadow: 0 0 5px rgba(79, 179, 124, 0.5);
 }
 .ccdot.warn {
   background: var(--c-warn);
-  box-shadow: 0 0 5px rgba(242, 182, 64, 0.5);
+  box-shadow: 0 0 5px rgba(227, 162, 59, 0.5);
 }
 .ccdot.crit {
   background: var(--c-crit);
-  box-shadow: 0 0 6px rgba(242, 84, 77, 0.6);
+  box-shadow: 0 0 6px rgba(254, 81, 1, 0.6);
 }
 .tag {
   font-size: 10px;
@@ -428,22 +429,22 @@
   border-bottom: 1px solid var(--c-line);
 }
 .cctab th.on {
-  color: var(--c-cy);
+  color: var(--c-acc);
 }
 .cctab td {
   padding: 3px 5px;
-  border-bottom: 1px solid #121920;
+  border-bottom: 1px solid #211f1c;
   white-space: nowrap;
 }
 .cctab tbody tr {
   cursor: pointer;
 }
 .cctab tbody tr:hover {
-  background: #0f171d;
+  background: #1f1c19;
 }
 .cctab tr.sel {
-  background: #0c2026;
-  box-shadow: inset 2px 0 0 var(--c-cy);
+  background: #1d140c;
+  box-shadow: inset 2px 0 0 var(--c-acc);
 }
 .pad {
   padding: 6px 8px;
@@ -479,7 +480,7 @@
 }
 .cc-list li {
   padding: 4px 0;
-  border-bottom: 1px solid #121920;
+  border-bottom: 1px solid #211f1c;
   cursor: pointer;
 }
 .cc-recs {
@@ -523,7 +524,7 @@
   display: block;
 }
 .ccchart .grid {
-  stroke: #141c23;
+  stroke: #24211d;
 }
 .ccchart .ax {
   fill: var(--c-mute);
@@ -539,7 +540,7 @@
   stroke-dasharray: 2 2;
 }
 .ccchart .band {
-  fill: var(--c-cy);
+  fill: var(--c-acc);
   opacity: 0.1;
 }
 .ccchart .ln {
@@ -548,7 +549,7 @@
   vector-effect: non-scaling-stroke;
 }
 .ccchart .ln.cy {
-  stroke: var(--c-cy);
+  stroke: var(--c-acc);
 }
 .ccchart .ln.ok {
   stroke: var(--c-ok);
@@ -570,12 +571,12 @@
 }
 .ccbar .tr {
   height: 6px;
-  background: #121920;
+  background: #211f1c;
 }
 .ccbar .fl {
   display: block;
   height: 100%;
-  background: var(--c-cy);
+  background: var(--c-acc);
 }
 .ccbar .fl.ok {
   background: var(--c-ok);
@@ -600,7 +601,7 @@
 }
 .cc-pipe li {
   position: relative;
-  border-top: 2px solid #1c252e;
+  border-top: 2px solid #2e2a26;
   padding-top: 6px;
   display: grid;
   gap: 1px;
@@ -613,7 +614,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #1c252e;
+  background: #2e2a26;
 }
 .cc-pipe .pn {
   font-size: 10.5px;
@@ -636,12 +637,12 @@
 .cc-pipe .p-waiting,
 .cc-pipe .p-running,
 .cc-pipe .p-retry {
-  border-top-color: var(--c-cy);
+  border-top-color: var(--c-acc);
 }
 .cc-pipe .p-waiting .pd,
 .cc-pipe .p-running .pd {
-  background: var(--c-cy);
-  box-shadow: 0 0 6px var(--c-cy);
+  background: var(--c-acc);
+  box-shadow: 0 0 6px var(--c-acc);
 }
 .cc-pipe .p-failed {
   border-top-color: var(--c-crit);
@@ -670,7 +671,7 @@
 }
 .cc-runs li {
   padding: 3px 0;
-  border-bottom: 1px solid #121920;
+  border-bottom: 1px solid #211f1c;
 }
 .cc-page {
   height: 100%;
@@ -707,7 +708,7 @@
 }
 .cc-card.sel,
 .cc-agent.sel {
-  border-color: var(--c-cy);
+  border-color: var(--c-acc);
 }
 .cc-agents {
   display: grid;
@@ -738,7 +739,7 @@
 .st-planning,
 .st-executing,
 .st-verifying {
-  color: var(--c-cy);
+  color: var(--c-acc);
 }
 .cc-timeline {
   list-style: none;
@@ -753,7 +754,7 @@
   flex-wrap: wrap;
   gap: 2px 8px;
   align-items: baseline;
-  border-bottom: 1px solid #121920;
+  border-bottom: 1px solid #211f1c;
 }
 .cc-timeline li > div {
   flex-basis: 100%;
@@ -781,7 +782,7 @@
   margin-bottom: 6px;
 }
 .cc a {
-  color: var(--c-cy);
+  color: var(--c-acc);
 }
 
 /* the 3D scene inside the command centre */
@@ -834,14 +835,14 @@
 .cc-msgs li {
   margin: 6px 0;
   padding: 6px 8px;
-  border-left: 2px solid #7f8fa9;
+  border-left: 2px solid #8f877e;
   background: rgba(255, 255, 255, 0.03);
 }
 .cc-msgs li.m-out {
-  border-color: #2fd4a3;
+  border-color: #4fb37c;
 }
 .cc-msgs li.m-in {
-  border-color: #3fa9f5;
+  border-color: #e3a23b;
 }
 .cc-msgs li.k-tool {
   opacity: 0.75;
@@ -938,7 +939,7 @@
   border-left-color: var(--c-crit);
 }
 .cc-att-card:hover {
-  background: #141b21;
+  background: #221f1b;
 }
 .cc-att-card.sel {
   border-color: var(--c-acc);
@@ -949,7 +950,7 @@
   font-size: 14px;
 }
 .cc-att-act {
-  color: #b9c3cd;
+  color: #cfc6bb;
 }
 .cc-att-wait {
   color: var(--c-acc);
@@ -974,13 +975,13 @@
   gap: 4px;
   background: none;
   border: 0;
-  border-bottom: 1px solid #121920;
+  border-bottom: 1px solid #211f1c;
   padding: 5px 2px;
   text-align: left;
   cursor: pointer;
 }
 .cc-all button:hover {
-  background: #0f171d;
+  background: #1f1c19;
 }
 .cc-all button.sel {
   box-shadow: inset 2px 0 0 var(--c-acc);
@@ -1094,7 +1095,7 @@
 }
 .cc-pipe.v li {
   border-top: 0;
-  border-left: 2px solid #1c252e;
+  border-left: 2px solid #2e2a26;
   padding: 2px 0 8px 14px;
   grid-template-columns: 1fr auto;
   column-gap: 8px;
@@ -1190,7 +1191,21 @@
   }
 }
 .cc .twin-legend {
-  background: rgba(8, 11, 15, 0.78);
+  background: rgba(16, 15, 14, 0.78);
   padding: 3px 8px;
   border-radius: 3px;
+}
+
+/* data marks stay cream so they never read as an alert */
+.cc .cy {
+  color: var(--c-cy);
+}
+.ccchart .ln.cy {
+  stroke: var(--c-cy);
+}
+.ccchart .band {
+  fill: var(--c-cy);
+}
+.ccbar .fl {
+  background: var(--c-cy);
 }
