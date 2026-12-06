@@ -1209,3 +1209,82 @@
 .ccbar .fl {
   background: var(--c-cy);
 }
+
+/* ---- more orange (Yojan, 6 Dec): titles, rules, icons and chart lines carry the factory orange ---- */
+.cc {
+  --c-line: #3a2617;
+  --c-acc-soft: #c9733a;
+}
+.cc-top {
+  border-bottom: 1px solid var(--c-acc);
+  background: linear-gradient(180deg, #1c120a, #100f0e);
+}
+.ccp {
+  border-top: 2px solid var(--c-acc);
+}
+.ccp-h {
+  color: var(--c-acc);
+  border-bottom-color: #3a2617;
+  font-weight: 600;
+}
+.cc-nav {
+  border-right-color: #3a2617;
+}
+.cc-nav button {
+  color: var(--c-acc-soft);
+}
+.cc-nav button:hover {
+  color: var(--c-acc);
+}
+.cc-kpi .l,
+.cc-stat .l,
+.cc-tab-n {
+  color: var(--c-acc-soft);
+}
+.cc-stat {
+  border-color: #3a2617;
+  background: #1a120b;
+}
+.cc-att-card,
+.cc-rec,
+.cc-calm {
+  background: #18110b;
+}
+.cc-all-h,
+.cc-drawer-bar button {
+  color: var(--c-acc-soft);
+}
+.cc-drawer {
+  border-top: 2px solid var(--c-acc);
+}
+.cc-link,
+.cc-ico,
+.cc-user,
+.cc-btn {
+  border-color: #4a2e18;
+}
+.cc-mode {
+  color: var(--c-acc);
+  border-color: var(--c-acc);
+}
+.cc-mode.on {
+  background: #3a1d08;
+}
+.ccchart .ln.cy {
+  stroke: var(--c-acc);
+}
+.ccchart .band {
+  fill: var(--c-acc);
+}
+.ccchart .ref {
+  stroke: var(--c-cy);
+}
+.ccchart .grid {
+  stroke: #2a1c12;
+}
+.ccbar .fl {
+  background: var(--c-acc);
+}
+.cc .twin-legend {
+  border: 1px solid #3a2617;
+}
