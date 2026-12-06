@@ -11,6 +11,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { store, type Factory, type Machine } from "../api";
 import { isRunning } from "../theme";
+import { ANATOMY } from "../machine/anatomy";
+import { GEO, SURFACE, machineMaterial } from "./geo";
 import { useKeyed } from "./fx";
 import { occluders } from "./labels";
 import {
@@ -22,18 +24,18 @@ import {
   bladeMatrix,
   discMatrix,
   partMatrix,
+  ringMatrix,
   shedCenter,
   type Geo,
   type Paint,
   type Part,
 } from "./layout";
 
-const GEOS: Record<Geo, THREE.BufferGeometry> = {
-  box: new THREE.BoxGeometry(1, 1, 1),
-  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 24),
-  cone: new THREE.CylinderGeometry(0.5, 0.18, 1, 20),
-};
-const SPIN_GEO = new THREE.CylinderGeometry(0.5, 0.5, 1, 18);
+const GEOS = GEO;
+const GEO_KEYS = Object.keys(GEO) as Geo[];
+const HUB_GEO = new THREE.CylinderGeometry(0.5, 0.5, 1, 20);
+const RING_GEO = new THREE.TorusGeometry(0.4, 0.035, 8, 40).rotateX(Math.PI / 2); // a belt bedded in the groove
+const BLADE_GEO = new THREE.BoxGeometry(1, 1, 1);
 const VIS_SPEED = 0.025; // on-screen turn rate = nameplate rpm x this (1440 rpm -> 3.8 rad/s)
 const RISE_S = 0.5,
   STAGGER_S = 0.12,
@@ -47,9 +49,12 @@ interface Inst {
   part: Part;
   base: THREE.Vector3;
   color: THREE.Color;
+  surf: [number, number];
+  /** a bearing housing: glows when the machine runs hot past its alarm level */
+  heat?: boolean;
 }
 
-const SHED_COLORS = { floor: "#2A2C2F", wall: "#3A3D41", post: "#4B4F55", truss: "#5C6168" };
+const SHED_COLORS = { floor: "#2B2A28", wall: "#3B3A37", post: "#4A4844", truss: "#57544F" };
 
 function shedParts(fi: number, n: number): Inst[] {
   const c = shedCenter(fi, n);
@@ -68,6 +73,7 @@ function shedParts(fi: number, n: number): Inst[] {
       part: { g: "box", p, s, r, c: "iron" },
       base: c,
       color: new THREE.Color(col),
+      surf: col === SHED_COLORS.floor ? [0.4, 0.0] : [0.55, 0.5], // epoxy floor; painted steel
       roof: overhead || p[1] >= roof - 0.01,
     });
   box([0, 0.06, 0], [w, 0.12, d], SHED_COLORS.floor);
@@ -84,7 +90,7 @@ function shedParts(fi: number, n: number): Inst[] {
     len = Math.hypot(half, rise),
     tilt = Math.atan2(rise, half);
   box([0, roof + rise, 0], [w + 0.1, 0.1, 0.1], SHED_COLORS.truss); // ridge
-  for (const x of [-w / 2, -w / 4, 0, w / 4, w / 2]) {
+  for (const x of [-w / 2, 0, w / 2]) {
     box([x, roof + rise / 2, -half / 2], [0.08, 0.08, len], SHED_COLORS.truss, [tilt, 0, 0]);
     box([x, roof + rise / 2, half / 2], [0.08, 0.08, len], SHED_COLORS.truss, [-tilt, 0, 0]);
   }
@@ -109,20 +115,32 @@ function shedParts(fi: number, n: number): Inst[] {
   return out;
 }
 
-const BELT_VS = /* glsl */ `
-attribute float aLen; attribute float aSpeed;
-varying vec2 vUv; varying float vLen; varying float vSpeed;
-void main() {
-  vUv = uv; vLen = aLen; vSpeed = aSpeed;
-  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-}`;
-const BELT_FS = /* glsl */ `
-uniform float uTime;
-varying vec2 vUv; varying float vLen; varying float vSpeed;
-void main() {
-  float stripe = step(0.82, fract(vUv.x * vLen * 9.0 - uTime * vSpeed * 9.0));
-  gl_FragColor = vec4(mix(vec3(0.13, 0.12, 0.11), vec3(0.42, 0.40, 0.37), stripe), 1.0);
-}`;
+/** A rubber V-belt, lit like everything else, with printed marks that travel at the belt's speed. */
+function beltMaterial(uTime: { value: number }) {
+  const m = new THREE.MeshStandardMaterial({ color: "#1b1a19", roughness: 0.78, metalness: 0 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = uTime;
+    sh.vertexShader = sh.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nattribute float aLen; attribute float aSpeed; varying vec2 vBUv; varying float vLen; varying float vSpeed;",
+      )
+      .replace("#include <uv_vertex>", "#include <uv_vertex>\nvBUv = uv; vLen = aLen; vSpeed = aSpeed;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform float uTime; varying vec2 vBUv; varying float vLen; varying float vSpeed;",
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+         float mark = step(0.86, fract(vBUv.x * vLen * 7.0 - uTime * vSpeed * 7.0));
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.52, 0.47), mark * 0.8);`,
+      );
+  };
+  m.customProgramCacheKey = () => "dk-belt";
+  return m;
+}
 
 interface Props {
   machines: Machine[];
@@ -151,11 +169,10 @@ export function Machines({
   onPick,
   onInspect,
 }: Props) {
-  const box = useRef<THREE.InstancedMesh>(null);
-  const cyl = useRef<THREE.InstancedMesh>(null);
-  const cone = useRef<THREE.InstancedMesh>(null);
-  const refs = useMemo(() => ({ box, cyl, cone }), []);
+  const meshes = useRef<Partial<Record<Geo, THREE.InstancedMesh | null>>>({});
   const discs = useRef<THREE.InstancedMesh>(null);
+  const hubs = useRef<THREE.InstancedMesh>(null);
+  const rings = useRef<THREE.InstancedMesh>(null);
   const spokes = useRef<THREE.InstancedMesh>(null);
   const belts = useRef<THREE.InstancedMesh>(null);
   const hit = useRef<THREE.InstancedMesh>(null);
@@ -166,23 +183,50 @@ export function Machines({
   const fIndex = useMemo(() => Object.fromEntries(factories.map((f, i) => [f.id, i])), [factories]);
   const shapeKey = machines.map((m) => m.id + m.shape).join() + factories.map((f) => f.id).join();
   const insts = useKeyed(shapeKey, () => {
-    const by: Record<Geo, Inst[]> = { box: [], cyl: [], cone: [] };
+    const by = Object.fromEntries(GEO_KEYS.map((g) => [g, [] as Inst[]])) as Record<Geo, Inst[]>;
     factories.forEach((_, fi) => shedParts(fi, factories.length).forEach((p) => by.box.push(p)));
     machines.forEach((m, mi) => {
       const base = pos[m.id];
       if (!base) return;
       const fi = fIndex[m.factory] ?? 0;
-      SHAPES[m.shape].parts.forEach((part) => {
+      SHAPES[m.shape].parts.forEach((part, k) => {
         const paint = part.c === "accent" ? ACCENT[m.shape] : PAINT[part.c as Exclude<Paint, "accent">];
-        by[part.g].push({ mi, fi, part, base, color: new THREE.Color(paint) });
+        const heat = (ANATOMY[m.shape].parts[k] ?? "").startsWith("bearing") || undefined;
+        by[part.g].push({ mi, fi, part, base, color: new THREE.Color(paint), surf: SURFACE[part.c], heat });
+      });
+      // bearing housings the floor does not otherwise draw (bare motors on a loom or a mill)
+      ANATOMY[m.shape].extra.forEach((x) => {
+        if (x.id.startsWith("bearing"))
+          by[x.part.g].push({
+            mi,
+            fi,
+            part: x.part,
+            base,
+            color: new THREE.Color(PAINT.dark),
+            surf: SURFACE.dark,
+            heat: true,
+          });
       });
     });
     return by;
   });
-  const spinners = useKeyed(shapeKey, () =>
+  const spinners0 = useKeyed(shapeKey, () =>
     machines.flatMap((m, mi) =>
       pos[m.id]
         ? SHAPES[m.shape].spin.map((s) => ({ mi, fi: fIndex[m.factory] ?? 0, s, base: pos[m.id], m }))
+        : [],
+    ),
+  );
+  // pulleys draw as V-groove sheaves, fans and impellers as a hub with blades; belted pulleys carry a ring
+  const spinners = spinners0;
+  const sheaveIdx = useKeyed(shapeKey, () => spinners.flatMap((it, i) => (it.s.blades ? [] : [i])));
+  const hubIdx = useKeyed(shapeKey, () => spinners.flatMap((it, i) => (it.s.blades ? [i] : [])));
+  const ringIdx = useKeyed(shapeKey, () =>
+    spinners.flatMap((it, i) =>
+      SHAPES[it.m.shape].belts.some(
+        ([a, b]) => SHAPES[it.m.shape].spin[a] === it.s || SHAPES[it.m.shape].spin[b] === it.s,
+      )
+        ? [i]
         : [],
     ),
   );
@@ -211,28 +255,47 @@ export function Machines({
     g.setAttribute("aSpeed", new THREE.InstancedBufferAttribute(new Float32Array(n), 1));
     return g;
   }, [beltList.length]);
-  const beltMat = useMemo(
+  const beltTime = useMemo(() => ({ value: 0 }), []);
+  const beltMat = useMemo(() => beltMaterial(beltTime), [beltTime]);
+  // per-instance roughness, metalness and heat (aSurf) for every part geometry
+  const surfAttr = useMemo(
     () =>
-      new THREE.ShaderMaterial({
-        vertexShader: BELT_VS,
-        fragmentShader: BELT_FS,
-        uniforms: { uTime: { value: 0 } },
-      }),
-    [],
+      Object.fromEntries(
+        GEO_KEYS.map((g) => [
+          g,
+          new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, insts[g].length) * 3), 3),
+        ]),
+      ) as Record<Geo, THREE.InstancedBufferAttribute>,
+    [insts],
   );
+  const geos = useMemo(
+    () =>
+      Object.fromEntries(
+        GEO_KEYS.map((g) => {
+          const geo = GEOS[g].clone();
+          geo.setAttribute("aSurf", surfAttr[g]);
+          return [g, geo];
+        }),
+      ) as Record<Geo, THREE.BufferGeometry>,
+    [surfAttr],
+  );
+  useEffect(() => () => GEO_KEYS.forEach((g) => geos[g].dispose()), [geos]);
 
   // colours: hovered / selected machine a touch lighter
   useLayoutEffect(() => {
     const lift = new THREE.Color("#ffffff");
-    (Object.keys(insts) as Geo[]).forEach((g) => {
-      const mesh = refs[g].current;
+    GEO_KEYS.forEach((g) => {
+      const mesh = meshes.current[g];
       if (!mesh) return;
+      const sa = surfAttr[g];
       insts[g].forEach((it, i) => {
         const id = it.mi >= 0 ? machines[it.mi].id : null;
         const c = it.color.clone();
-        if (id && (id === hover || id === selected)) c.lerp(lift, 0.18);
+        if (id && (id === hover || id === selected)) c.lerp(lift, 0.14);
         mesh.setColorAt(i, c);
+        sa.setXYZ(i, it.surf[0], it.surf[1], 0);
       });
+      sa.needsUpdate = true;
       mesh.count = insts[g].length;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     });
@@ -254,15 +317,15 @@ export function Machines({
       h.computeBoundingSphere();
     }
     settled.current = false;
-  }, [insts, hover, selected, machines, pos, refs, roofs]);
+  }, [insts, hover, selected, machines, pos, surfAttr, roofs]);
 
   // the estate's meshes hide labels that sit behind them
   useEffect(() => {
-    const meshes = [box.current, cyl.current, cone.current].filter(
-      (m): m is THREE.InstancedMesh => m !== null,
+    const list = GEO_KEYS.map((g) => meshes.current[g]).filter(
+      (m): m is THREE.InstancedMesh => m != null && insts[m.userData.geo as Geo]?.length > 0,
     );
-    meshes.forEach((m) => occluders.add(m));
-    return () => meshes.forEach((m) => occluders.delete(m));
+    list.forEach((m) => occluders.add(m));
+    return () => list.forEach((m) => occluders.delete(m));
   }, [insts]);
 
   const off = useMemo(() => new THREE.Vector3(), []);
@@ -284,12 +347,22 @@ export function Machines({
       speed.current[i] = (speed.current[i] ?? run) + (run - (speed.current[i] ?? run)) * coast;
       const target = store.frame[m.id]?.risk ?? 0; // live only: a stopped or silent machine has no frame
       live.current[i] = (live.current[i] ?? 0) + (target - (live.current[i] ?? 0)) * k;
-      // tiny jitter when healthy, a visible shake as the 1 s score passes ~0.8 of its alarm level
-      const a = 0.003 + 0.05 * Math.min(1.2, Math.max(0, live.current[i] - 0.75));
+      // a fine hum when healthy, a visible shake as the 1 s score passes ~0.75 of its alarm level, and a
+      // hard rattle past it (the amplitude is exaggerated to read on screen; the score is real)
+      const over = Math.max(0, live.current[i] - 0.75);
+      const a = 0.0025 + 0.035 * Math.min(1, over * 2) + 0.04 * Math.min(1, Math.max(0, live.current[i] - 1));
       const w = ((rpm[m.type] ?? 0) / 60) * 2 * Math.PI * VIS_SPEED * 1.6 * speed.current[i];
       stroke.current[i] = ((stroke.current[i] ?? i) + (reduced ? 0 : w * dt)) % (Math.PI * 200);
       return reduced ? 0 : a * speed.current[i];
     });
+    const heatOf = (mi: number) => {
+      if (mi < 0) return 0;
+      const r = live.current[mi] ?? 0;
+      const m = machines[mi];
+      const alarm = m.status === "alarm" || m.status === "early_match";
+      const base = Math.min(1.6, Math.max(0, r - 0.9) * 3) + (alarm ? 0.5 : 0);
+      return reduced ? base : base * (0.75 + 0.25 * Math.sin(t * 3 + mi)) * (0.3 + 0.7 * speed.current[mi]);
+    };
     const shake = (mi: number, fi: number) => {
       const a = amp[mi];
       const s = mi * 7.13;
@@ -299,10 +372,16 @@ export function Machines({
         a * Math.sin(t * 53 + s * 3),
       );
     };
-    (Object.keys(insts) as Geo[]).forEach((g) => {
-      const mesh = refs[g].current;
+    GEO_KEYS.forEach((g) => {
+      const mesh = meshes.current[g];
       if (!mesh) return;
+      const sa = surfAttr[g];
+      let hot = false;
       insts[g].forEach((it, i) => {
+        if (it.heat) {
+          sa.setZ(i, heatOf(it.mi));
+          hot = true;
+        }
         if (it.mi < 0) {
           if (settled.current && !entering) return; // sheds only move during the entrance
           off.set(0, rise(it.fi) - (it.roof && !roofs ? 50 : 0), 0); // roofs drop out of sight when zoomed in
@@ -314,23 +393,40 @@ export function Machines({
         mesh.setMatrixAt(i, partMatrix(it.base, it.part, off, tmp));
       });
       mesh.instanceMatrix.needsUpdate = true;
+      if (hot) sa.needsUpdate = true;
       if (!entering && !settled.current) mesh.computeBoundingSphere();
     });
     if (!entering) settled.current = true;
 
     const d = discs.current,
+      hb = hubs.current,
+      rg = rings.current,
       sp = spokes.current;
-    if (d && sp) {
+    if (d && sp && hb && rg) {
       spinners.forEach((it, i) => {
         const w = ((rpm[it.m.type] ?? 0) / 60) * 2 * Math.PI * VIS_SPEED * it.s.ratio * speed.current[it.mi];
         angle.current[i] = ((angle.current[i] ?? 0) + (reduced ? 0 : w * dt)) % (Math.PI * 2);
-        d.setMatrixAt(i, discMatrix(it.base, it.s, angle.current[i], shake(it.mi, it.fi), tmp));
       });
+      sheaveIdx.forEach((i, j) => {
+        const it = spinners[i];
+        d.setMatrixAt(j, discMatrix(it.base, it.s, angle.current[i], shake(it.mi, it.fi), tmp));
+      });
+      hubIdx.forEach((i, j) => {
+        const it = spinners[i];
+        hb.setMatrixAt(j, discMatrix(it.base, it.s, angle.current[i], shake(it.mi, it.fi), tmp));
+      });
+      ringIdx.forEach((i, j) => {
+        const it = spinners[i];
+        rg.setMatrixAt(j, ringMatrix(it.base, it.s, shake(it.mi, it.fi), tmp));
+      });
+      hb.count = hubIdx.length;
+      rg.count = ringIdx.length;
+      hb.instanceMatrix.needsUpdate = rg.instanceMatrix.needsUpdate = true;
       bladeList.forEach(({ si, k }, j) => {
         const it = spinners[si];
         sp.setMatrixAt(j, bladeMatrix(it.base, it.s, angle.current[si], k, shake(it.mi, it.fi), tmp));
       });
-      d.count = spinners.length;
+      d.count = sheaveIdx.length;
       sp.count = bladeList.length;
       d.instanceMatrix.needsUpdate = sp.instanceMatrix.needsUpdate = true;
     }
@@ -352,26 +448,34 @@ export function Machines({
       b.count = beltList.length * 2;
       b.instanceMatrix.needsUpdate = true;
       lenA.needsUpdate = spdA.needsUpdate = true;
-      beltMat.uniforms.uTime.value = t;
+      beltTime.value = t;
     }
   });
 
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.3 }), []);
+  const mat = useMemo(() => machineMaterial(true), []);
   const steel = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#A7ACB2", roughness: 0.35, metalness: 0.7 }),
+    () => machineMaterial(false, { color: "#B9BDC2", roughness: 0.28, metalness: 1 }),
     [],
   );
   const spokeMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#3A3734", roughness: 0.6, metalness: 0.4 }),
+    () => machineMaterial(false, { color: "#4A4744", roughness: 0.45, metalness: 0.7 }),
+    [],
+  );
+  const rubber = useMemo(
+    () => machineMaterial(false, { color: "#1b1a19", roughness: 0.8, metalness: 0 }),
     [],
   );
   return (
     <group>
-      {(Object.keys(GEOS) as Geo[]).map((g) => (
+      {GEO_KEYS.map((g) => (
         <instancedMesh
-          key={g}
-          ref={refs[g]}
-          args={[GEOS[g], mat, Math.max(1, insts[g].length)]}
+          key={`${g}-${insts[g].length}`}
+          ref={(m) => {
+            meshes.current[g] = m;
+          }}
+          userData={{ geo: g }}
+          args={[geos[g], mat, Math.max(1, insts[g].length)]}
+          count={insts[g].length}
           castShadow
           receiveShadow
           frustumCulled={false}
@@ -379,19 +483,33 @@ export function Machines({
       ))}
       <instancedMesh
         ref={discs}
-        args={[SPIN_GEO, steel, Math.max(1, spinners.length)]}
+        args={[GEOS.sheave, steel, Math.max(1, sheaveIdx.length)]}
+        castShadow
+        receiveShadow
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={hubs}
+        args={[HUB_GEO, spokeMat, Math.max(1, hubIdx.length)]}
+        castShadow
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={rings}
+        args={[RING_GEO, rubber, Math.max(1, ringIdx.length)]}
         castShadow
         frustumCulled={false}
       />
       <instancedMesh
         ref={spokes}
-        args={[GEOS.box, spokeMat, Math.max(1, bladeList.length)]}
+        args={[BLADE_GEO, spokeMat, Math.max(1, bladeList.length)]}
         castShadow
         frustumCulled={false}
       />
       <instancedMesh
         ref={belts}
         args={[beltGeo, beltMat, Math.max(1, beltList.length * 2)]}
+        castShadow
         frustumCulled={false}
       />
       <instancedMesh
@@ -425,9 +543,12 @@ function OutlineProxies({ machines, pos }: { machines: Machine[]; pos: Record<st
   const geos = useKeyed(key, () =>
     alerting.map((m) => {
       const zero = new THREE.Vector3();
-      const parts = SHAPES[m.shape].parts.map((p) =>
-        GEOS[p.g].clone().applyMatrix4(partMatrix(zero, p, zero)),
-      );
+      const parts = SHAPES[m.shape].parts.map((p) => {
+        const g = GEOS[p.g].index ? GEOS[p.g].toNonIndexed() : GEOS[p.g].clone();
+        for (const k of Object.keys(g.attributes))
+          if (k !== "position" && k !== "normal") g.deleteAttribute(k);
+        return g.applyMatrix4(partMatrix(zero, p, zero));
+      });
       return { id: m.id, geo: mergeGeometries(parts, false) };
     }),
   );

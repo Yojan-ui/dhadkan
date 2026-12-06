@@ -1,26 +1,30 @@
-// The estate ground: one plane with a very faint grid, and the road in front of the sheds.
+// The estate ground: one weathered concrete plane (world-space grime, no grid), and the road in front of the sheds.
 import { useMemo } from "react";
-import { Grid } from "@react-three/drei";
 import * as THREE from "three";
 import { ROAD, estateExtent } from "./layout";
+import { machineMaterial } from "./geo";
 
 export function Ground({ n }: { n: number }) {
   const ext = estateExtent(n);
   const len = ext.maxX - ext.minX + 14;
   const cx = (ext.maxX + ext.minX) / 2;
+  const groundMat = useMemo(
+    () => machineMaterial(false, { color: "#24221f", roughness: 0.9, metalness: 0 }),
+    [],
+  );
   // road, kerbs and centre dashes as one instanced mesh
   const pieces = useMemo(() => {
     const out: { p: THREE.Vector3; s: THREE.Vector3; c: string }[] = [
-      { p: new THREE.Vector3(cx, 0.012, ROAD.z), s: new THREE.Vector3(len, 0.02, ROAD.w), c: "#1E2024" },
+      { p: new THREE.Vector3(cx, 0.012, ROAD.z), s: new THREE.Vector3(len, 0.02, ROAD.w), c: "#1b1a19" },
       {
         p: new THREE.Vector3(cx, 0.03, ROAD.z - ROAD.w / 2),
         s: new THREE.Vector3(len, 0.05, 0.12),
-        c: "#30333A",
+        c: "#3a3834",
       },
       {
         p: new THREE.Vector3(cx, 0.03, ROAD.z + ROAD.w / 2),
         s: new THREE.Vector3(len, 0.05, 0.12),
-        c: "#30333A",
+        c: "#3a3834",
       },
     ];
     for (let x = cx - len / 2 + 1; x < cx + len / 2 - 1; x += 1.6)
@@ -35,21 +39,8 @@ export function Ground({ n }: { n: number }) {
     <group>
       <mesh rotation-x={-Math.PI / 2} position={[cx, 0, 0]} receiveShadow>
         <planeGeometry args={[220, 220]} />
-        <meshStandardMaterial color="#202227" roughness={0.95} metalness={0} />
+        <primitive object={groundMat} attach="material" />
       </mesh>
-      <Grid
-        position={[cx, 0.002, 0]}
-        args={[220, 220]}
-        cellSize={1}
-        cellThickness={0.5}
-        cellColor="#272a2f"
-        sectionSize={5}
-        sectionThickness={0.8}
-        sectionColor="#30343a"
-        fadeDistance={70}
-        fadeStrength={1.5}
-        infiniteGrid
-      />
       <instancedMesh
         args={[undefined, undefined, pieces.length]}
         receiveShadow

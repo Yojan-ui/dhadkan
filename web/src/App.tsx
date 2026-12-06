@@ -364,7 +364,12 @@ function TopBar({
   return (
     <header className="top">
       <div className="brand">
-        <b>Dhadkan</b>
+        <b className="brand-name">
+          <svg className="brand-mark" viewBox="0 0 40 16" aria-hidden>
+            <path d="M0 9h9l2.5-5 4 10 3.5-12 3 9 2-2h16" />
+          </svg>
+          Dhadkan
+        </b>
         <span className="muted small mono">{state.clock ? fmtClock(state.clock) : "no readings"}</span>
       </div>
       {seeding ? (
@@ -380,15 +385,24 @@ function TopBar({
         <div className="kpis" aria-label="cluster at a glance">
           <div className="kpi">
             <span className="kpi-num mono">{ok}</span>
-            <span className="kpi-label">OK</span>
+            <span className="kpi-label">
+              <i className="kdot kdot-ok" />
+              OK
+            </span>
           </div>
           <div className="kpi">
-            <span className="kpi-num mono amber">{watch}</span>
-            <span className="kpi-label">watch</span>
+            <span className={`kpi-num mono ${watch ? "amber" : "dim"}`}>{watch}</span>
+            <span className="kpi-label">
+              <i className="kdot kdot-watch" />
+              watch
+            </span>
           </div>
           <div className="kpi">
-            <span className={`kpi-num mono ${alert ? "accent" : ""}`}>{alert}</span>
-            <span className="kpi-label">alert</span>
+            <span className={`kpi-num mono ${alert ? "accent" : "dim"}`}>{alert}</span>
+            <span className="kpi-label">
+              <i className="kdot kdot-alert" />
+              alert
+            </span>
           </div>
           {offline > 0 && (
             <div className="kpi">
@@ -398,10 +412,12 @@ function TopBar({
           )}
           {!phone && (
             <>
+              <span className="kpi-sep" aria-hidden />
               <div className="kpi">
                 <span className={`kpi-num mono ${rupees ? "accent" : ""}`}>{inr(rupees)}</span>
                 <span className="kpi-label">at risk, next 2 days</span>
               </div>
+              <span className="kpi-sep" aria-hidden />
               <div className="kpi wide">
                 <span className="kpi-num small-num">
                   {leg
@@ -437,41 +453,44 @@ function TopBar({
           <span>Demo</span>
           {replay.on && replay.t !== null && <span className="mono small muted">{fmtT(replay.t)}</span>}
         </label>
-        {!phone && (
-          <>
-            <button
-              className={`btn ghost ${drawer === "operator" ? "on" : ""}`}
-              onClick={() => toggle("operator")}
-              title="O"
-            >
-              Operator
-            </button>
-            <button
-              className={`btn ghost ${drawer === "log" ? "on" : ""}`}
-              onClick={() => toggle("log")}
-              title="L"
-            >
-              Log
-            </button>
-          </>
-        )}
-        <button
-          className={`btn ghost ${drawer === "eval" ? "on" : ""}`}
-          onClick={() => toggle("eval")}
-          title="E"
-        >
-          Evaluation
-        </button>
-        {!phone && (
+        <span className="ctl-sep" aria-hidden />
+        <div className="seg" role="group" aria-label="panels">
+          {!phone && (
+            <>
+              <button
+                className={`btn ghost ${drawer === "operator" ? "on" : ""}`}
+                onClick={() => toggle("operator")}
+                title="O"
+              >
+                Operator
+              </button>
+              <button
+                className={`btn ghost ${drawer === "log" ? "on" : ""}`}
+                onClick={() => toggle("log")}
+                title="L"
+              >
+                Log
+              </button>
+            </>
+          )}
           <button
-            className={`btn ghost ${drawer === "keys" ? "on" : ""}`}
-            onClick={() => toggle("keys")}
-            aria-label="how to read this"
-            title="?"
+            className={`btn ghost ${drawer === "eval" ? "on" : ""}`}
+            onClick={() => toggle("eval")}
+            title="E"
           >
-            ?
+            Evaluation
           </button>
-        )}
+          {!phone && (
+            <button
+              className={`btn ghost ${drawer === "keys" ? "on" : ""}`}
+              onClick={() => toggle("keys")}
+              aria-label="how to read this"
+              title="?"
+            >
+              ?
+            </button>
+          )}
+        </div>
       </div>
     </header>
   );

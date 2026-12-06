@@ -37,8 +37,8 @@ const RACK: Record<Exclude<LinkKind, "material">, { y: number; off: number; r: n
 
 export const KIND_COLOUR: Record<LinkKind, string> = {
   power: "#B59A45", // muted brass: the estate's only yellow is the crane and the hazard lines
-  air: "#8FA7B3",
-  water: "#6F8FAF",
+  air: "#A39A8C", // compressed air: warm grey (no blue anywhere on the floor)
+  water: "#6F8C7A", // water: sage, like a painted pipe band
   material: "#B9B4AA",
   standby: "#6E7279",
 };

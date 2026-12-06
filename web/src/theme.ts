@@ -137,7 +137,7 @@ export const TWIN_HEX: Record<Twin, string> = {
   watch: "#E3A23B", // amber
   alert: "#FE5101", // signal orange: needs attention
   offline: "#7D8189", // grey
-  learning: "#5E7A96", // blue-grey: still learning its normal
+  learning: "#A8957A", // sand: still learning its normal
 };
 export function twinState(m: Machine): Twin {
   const op = m.operating;

@@ -7,8 +7,16 @@
 // Fills the centre column; labels are DOM, clipped to this column, and fade when hidden behind a shed.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
-import { EffectComposer, N8AO, Outline, Selection, ToneMapping } from "@react-three/postprocessing";
+import { Environment, Lightformer, OrbitControls, PerformanceMonitor } from "@react-three/drei";
+import {
+  Bloom,
+  EffectComposer,
+  N8AO,
+  Outline,
+  Selection,
+  ToneMapping,
+  Vignette,
+} from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import { post, usePlant, type Machine, type Meta, type State } from "../api";
@@ -30,6 +38,8 @@ import { Machines } from "./Machines";
 import { Rings } from "./Rings";
 import { RouteLabels, RouteMesh, useRoute } from "./Route";
 import { Sensors } from "./Sensors";
+import { StackLights } from "./StackLights";
+import { Atmosphere } from "./Atmosphere";
 
 interface Props {
   state: State;
@@ -42,10 +52,13 @@ interface Props {
   onView: (v: View) => void;
 }
 
-const BG = "#121417";
+const BG = "#0e0d0c";
 const DIR = new THREE.Vector3(0, 1.25, 1).normalize(); // square on from the road side, ~51 deg down (sees into the sheds); the sway adds the angle
 const FOV = 28;
-const FILL = 0.94; // the estate fills most of the view
+const FILL = 0.92; // the estate fills most of the view
+// a picked machine is seen three-quarter on from the aisle, lower than the estate view, so its motor,
+// pulleys and belt read side on and the overhead pipe rack stays out of the frame
+const MDIR = new THREE.Vector3(0.5, 0.95, 1).normalize();
 
 /** Camera distance and target that frame a box (x/z extent, 0..height) at FILL of the view. */
 function frame(minX: number, maxX: number, minZ: number, maxZ: number, height: number, aspect: number): Goal {
@@ -70,7 +83,7 @@ function frame(minX: number, maxX: number, minZ: number, maxZ: number, height: n
     .multiplyScalar((r0 + r1) / 2)
     .addScaledVector(fwd, (u0 + u1) / 2 / fwd.dot(up))
     .setY(0.6)
-    .add(new THREE.Vector3(0, 0, -0.5)); // the sheds sit in the middle of the view, the road below them
+    .add(new THREE.Vector3(0, 0, 0.35)); // the sheds sit in the middle of the view, the road below them
   const tv = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
   const dist = Math.max((u1 - u0) / 2 / tv, (r1 - r0) / 2 / (tv * aspect)) / FILL;
   return { target, pos: target.clone().addScaledVector(DIR, dist) };
@@ -80,8 +93,8 @@ function goalFor(view: View, meta: Meta, pos: Record<string, THREE.Vector3>, asp
   const n = meta.factories.length;
   if (view.kind === "machine" && pos[view.id]) {
     const p = pos[view.id];
-    const target = p.clone().add(new THREE.Vector3(view.close ? 0.2 : 1.1, view.close ? 0.55 : 0.85, 0));
-    return { target, pos: target.clone().addScaledVector(DIR, view.close ? 4.6 : 9.5) }; // double click: closer
+    const target = p.clone().add(new THREE.Vector3(view.close ? 0.1 : 0.25, view.close ? 0.5 : 0.55, 0));
+    return { target, pos: target.clone().addScaledVector(MDIR, view.close ? 4.4 : 6.6) }; // double click: closer
   }
   if (view.kind === "shed") {
     const i = meta.factories.findIndex((f) => f.id === view.factory);
@@ -99,7 +112,7 @@ function goalFor(view: View, meta: Meta, pos: Record<string, THREE.Vector3>, asp
   }
   const e = estateExtent(n);
   // the sheds and their utility yards fill the view; the road is just a strip along the bottom
-  return frame(e.minX + 0.6, e.maxX, -SHED.d / 2 - 2.1, SHED.d / 2 + 1.6, SHED.roof + 0.4, aspect);
+  return frame(e.minX + 0.6, e.maxX, -SHED.d / 2 - 1.2, SHED.d / 2 + 1.4, SHED.roof + 0.4, aspect);
 }
 
 /** ?debug: draw calls and frame rate, written into a DOM node outside the canvas. */
@@ -151,7 +164,7 @@ function AlertLights({
       }
       const p = pos[m.id];
       l.position.set(p.x, p.y + TOP[m.shape] + 0.3, p.z + 0.2);
-      l.intensity = 9 * (reduced ? 1 : 0.8 + 0.2 * Math.sin(clock.elapsedTime * 2.4 + i));
+      l.intensity = 5 * (reduced ? 1 : 0.8 + 0.2 * Math.sin(clock.elapsedTime * 2.4 + i));
     });
   });
   return (
@@ -284,15 +297,41 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
           }}
         />
         <color attach="background" args={[BG]} />
-        <fog attach="fog" args={[BG, 32, 85]} />
-        <hemisphereLight args={["#ffe4c8", "#332d27", 1.6]} />
-        <ambientLight intensity={0.2} />
+        <fog attach="fog" args={[BG, 30, 80]} />
+        <Environment resolution={256} frames={1} environmentIntensity={0.55}>
+          <Lightformer
+            form="rect"
+            intensity={2.4}
+            color="#fff0da"
+            position={[0, 12, 0]}
+            rotation-x={Math.PI / 2}
+            scale={[30, 8, 1]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={1.2}
+            color="#ffd9b0"
+            position={[-14, 5, 6]}
+            rotation-y={Math.PI / 2}
+            scale={[16, 4, 1]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={0.7}
+            color="#ffc890"
+            position={[14, 4, -6]}
+            rotation-y={-Math.PI / 2}
+            scale={[16, 3, 1]}
+          />
+          <Lightformer form="ring" intensity={0.5} color="#ff7a2a" position={[0, 3, -16]} scale={6} />
+        </Environment>
+        <hemisphereLight args={["#ffe4c8", "#2a2520", 0.75]} />
         <directionalLight
           position={[-9, 18, 12]}
-          intensity={3.8}
-          color="#fff3e2"
+          intensity={4.2}
+          color="#fff1dc"
           castShadow
-          shadow-mapSize={[2048, 2048]}
+          shadow-mapSize={lowFx ? [2048, 2048] : [4096, 4096]}
           shadow-bias={-0.0004}
           shadow-normalBias={0.02}
           shadow-radius={6}
@@ -333,7 +372,15 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
                 hiddenEdgeColor={0x7a2e08}
                 xRay={false}
               />
+              <Bloom
+                mipmapBlur
+                luminanceThreshold={1}
+                luminanceSmoothing={0.2}
+                intensity={lowFx ? 0.5 : 0.9}
+                radius={0.7}
+              />
               <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+              <Vignette offset={0.38} darkness={0.42} />
             </EffectComposer>
           )}
         </Selection>
@@ -347,6 +394,8 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
           reduced={reduced}
         />
         <AlertLights machines={machines} pos={pos} reduced={reduced} />
+        <StackLights machines={machines} pos={pos} reduced={reduced} />
+        <Atmosphere n={n} reduced={reduced} show={!lowFx} />
         {plantData && (
           <PlantMesh
             plant={plantData}
@@ -544,7 +593,16 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
         <span className="tl tl-alert">alert</span>
         <span className="tl tl-offline">stopped / no signal</span>
         <span className="tl tl-learning">learning</span>
-        <span className="muted">drag rotate · right-drag pan · scroll zoom · double-click inspect</span>
+      </div>
+      <div className="scene-hint small" aria-hidden>
+        drag rotate · right-drag pan · scroll zoom · double-click inspect
+      </div>
+      <div
+        className="sim-chip small"
+        title="The plant layout, utilities and people are simulated; machine sounds are real public recordings (DCASE, MIMII, NASA IMS)"
+      >
+        <i />
+        SIMULATED plant · real recordings
       </div>
       {debug && <div ref={statsEl} className="stats mono" data-testid="stats" />}
     </div>
