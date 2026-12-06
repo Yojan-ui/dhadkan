@@ -10,34 +10,57 @@ import * as THREE from "three";
 import type { Cascade, Factory, Machine, Plant as PlantData } from "../api";
 import { C, isRunning } from "../theme";
 import { SHED, shedCenter } from "./layout";
+import { machineMaterial } from "./geo";
 import { occluders } from "./labels";
 import { KIND_COLOUR, SACKS, UTIL_AT, UTIL_PARTS, plantRuns, segMatrix, type Run } from "./plantLayout";
-
-const FLOW_VS = /* glsl */ `
-attribute float aLen; attribute float aSpeed; attribute vec3 aCol; attribute float aGlow;
-varying vec2 vUv; varying float vLen; varying float vSpeed; varying vec3 vCol; varying float vGlow;
-void main() {
-  vUv = uv; vLen = aLen; vSpeed = aSpeed; vCol = aCol; vGlow = aGlow;
-  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-}`;
-const FLOW_FS = /* glsl */ `
-uniform float uTime;
-varying vec2 vUv; varying float vLen; varying float vSpeed; varying vec3 vCol; varying float vGlow;
-void main() {
-  float d = fract(vUv.y * vLen * 2.6 - uTime * vSpeed);
-  float dash = smoothstep(0.0, 0.12, d) * (1.0 - smoothstep(0.3, 0.42, d));
-  float moving = step(0.001, abs(vSpeed));
-  vec3 base = vCol * (0.28 + 0.25 * vGlow);
-  vec3 lit = vCol * (0.85 + 0.9 * vGlow);
-  gl_FragColor = vec4(mix(base, lit, dash * moving), 1.0);
-}`;
 
 const GEO = {
   box: new THREE.BoxGeometry(1, 1, 1),
   cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 20),
   cone: new THREE.CylinderGeometry(0.5, 0.16, 1, 20),
 };
-const SEG_GEO = new THREE.CylinderGeometry(0.5, 0.5, 1, 8, 1, true);
+const SEG_GEO = new THREE.CylinderGeometry(0.5, 0.5, 1, 14, 1, true);
+
+/** Pipes, cables and product lanes: lit, painted pipe (its link colour), with the flow dashes glowing. */
+function flowMaterial() {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide });
+  const uTime = { value: 0 };
+  m.userData.uTime = uTime;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = uTime;
+    sh.vertexShader = sh.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+         attribute float aLen; attribute float aSpeed; attribute vec3 aCol; attribute float aGlow;
+         varying vec2 vFUv; varying float vLen; varying float vSpeed; varying vec3 vCol; varying float vGlow;`,
+      )
+      .replace(
+        "#include <uv_vertex>",
+        "#include <uv_vertex>\nvFUv = uv; vLen = aLen; vSpeed = aSpeed; vCol = aCol; vGlow = aGlow;",
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+         uniform float uTime;
+         varying vec2 vFUv; varying float vLen; varying float vSpeed; varying vec3 vCol; varying float vGlow;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+         diffuseColor.rgb = vCol * 0.62;
+         float fd = fract(vFUv.y * vLen * 2.6 - uTime * vSpeed);
+         float dash = smoothstep(0.0, 0.12, fd) * (1.0 - smoothstep(0.3, 0.42, fd)) * step(0.001, abs(vSpeed));`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vCol * dash * (0.18 + 1.1 * vGlow);",
+      );
+  };
+  m.customProgramCacheKey = () => "dk-flow";
+  return m;
+}
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -83,7 +106,7 @@ export function PlantMesh({
         const [ux, uz] = UTIL_AT[u] ?? [0, 0];
         for (const p of parts) {
           _q.setFromEuler(_e.set(...(p.r ?? [0, 0, 0])));
-          by[p.g].push({
+          by[p.g === "cyl" || p.g === "cone" ? p.g : "box"].push({
             m: new THREE.Matrix4().compose(
               new THREE.Vector3(c.x + ux + p.p[0], p.p[1], c.z + uz + p.p[2]),
               _q.clone(),
@@ -107,7 +130,7 @@ export function PlantMesh({
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
   };
-  const utilMat = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.25 }), []);
+  const utilMat = useMemo(() => machineMaterial(false, { roughness: 0.6, metalness: 0.35 }), []);
   const utilRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
   useEffect(() => {
     const meshes = utilRefs.current.filter((m): m is THREE.InstancedMesh => m !== null);
@@ -132,16 +155,7 @@ export function PlantMesh({
     g.setAttribute("aGlow", new THREE.InstancedBufferAttribute(new Float32Array(k), 1));
     return g;
   }, [segs.length]);
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: FLOW_VS,
-        fragmentShader: FLOW_FS,
-        uniforms: { uTime: { value: 0 } },
-        side: THREE.DoubleSide,
-      }),
-    [],
-  );
+  const mat = useMemo(() => flowMaterial(), []);
   const flow = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
     const mesh = flow.current;
@@ -163,7 +177,7 @@ export function PlantMesh({
   const cols = useMemo(() => runs.map((r) => new THREE.Color(KIND_COLOUR[r.edge.kind])), [runs]);
   const glow = useRef<number[]>([]);
   useFrame(({ clock }, dt) => {
-    mat.uniforms.uTime.value = clock.elapsedTime;
+    mat.userData.uTime.value = clock.elapsedTime;
     const spd = geo.getAttribute("aSpeed") as THREE.InstancedBufferAttribute;
     const col = geo.getAttribute("aCol") as THREE.InstancedBufferAttribute;
     const gl = geo.getAttribute("aGlow") as THREE.InstancedBufferAttribute;

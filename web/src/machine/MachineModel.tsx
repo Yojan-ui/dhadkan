@@ -3,13 +3,14 @@
 // nameplate speed; the whole machine shakes with the live 1 s anomaly score; a part the diagnosis names
 // pulses red, a wear part on a machine at watch glows amber. Nothing here is a measurement of a part:
 // the colours come from server/machine_twin.py, which maps the one named fault onto the part it lives in.
-import { Html, OrbitControls } from "@react-three/drei";
+import { Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { store, type Machine, type Shape } from "../api";
 import { P } from "../iso/palette";
-import { ACCENT, beltRuns, PAINT, SHAPES, type Part, type Spinner } from "../scene/layout";
+import { ACCENT, beltRuns, PAINT, SHAPES, type Paint, type Part, type Spinner } from "../scene/layout";
+import { GEO, SURFACE } from "../scene/geo";
 import { isRunning } from "../theme";
 import { ANATOMY } from "./anatomy";
 
@@ -51,7 +52,8 @@ export function MachineModel(props: Props) {
   return (
     <Canvas
       dpr={[1, 2]}
-      gl={{ antialias: true }}
+      shadows="soft"
+      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
       camera={{
         position: new THREE.Vector3(3.6, 2.2, 4.0).setLength(props.dist ?? 5.8).toArray(),
         fov: 34,
@@ -62,9 +64,18 @@ export function MachineModel(props: Props) {
     >
       <color attach="background" args={[P.bg0]} />
       <fog attach="fog" args={[P.bg0, 9, 18]} />
-      <hemisphereLight args={["#FFE4C8", "#332D27", 1.3]} />
-      <directionalLight position={[4, 7, 3]} intensity={1.9} color="#FFF3E2" castShadow />
-      <directionalLight position={[-5, 3, -4]} intensity={0.45} color="#FFD9A0" />
+      <hemisphereLight args={["#FFE4C8", "#2A2520", 0.55]} />
+      <directionalLight
+        position={[4, 7, 3]}
+        intensity={2.6}
+        color="#FFF1DE"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0003}
+        shadow-normalBias={0.02}
+      />
+      <directionalLight position={[-5, 3, -4]} intensity={0.9} color="#FFC48A" />
+      <Studio />
       <Entrance reduced={props.reduced} dist={props.dist ?? 5.8} />
       <OrbitControls
         target={[0, 0.5, 0]}
@@ -78,6 +89,40 @@ export function MachineModel(props: Props) {
       <Floor />
       <Body {...props} />
     </Canvas>
+  );
+}
+
+/** A soft studio for reflections: warm overhead softboxes and a dim orange rim, baked once. */
+export function Studio() {
+  return (
+    <Environment resolution={256} frames={1}>
+      <color attach="background" args={["#0d0c0b"]} />
+      <Lightformer
+        form="rect"
+        intensity={2.2}
+        color="#fff1dc"
+        position={[0, 5, 0]}
+        rotation-x={Math.PI / 2}
+        scale={[8, 3, 1]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={1.1}
+        color="#ffe2bf"
+        position={[-5, 2, 2]}
+        rotation-y={Math.PI / 2}
+        scale={[6, 2, 1]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={0.8}
+        color="#ffd2a1"
+        position={[5, 1.5, -2]}
+        rotation-y={-Math.PI / 2}
+        scale={[5, 1.5, 1]}
+      />
+      <Lightformer form="ring" intensity={0.6} color="#ff7a2a" position={[0, 1, -6]} scale={3} />
+    </Environment>
   );
 }
 
@@ -156,7 +201,7 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
       p[2] + d.z * explode * 0.7,
     ] as [number, number, number];
   };
-  const matFor = (id: string | null, base: string) => {
+  const matFor = (id: string | null, base: string, surf: Paint = "body") => {
     const h = id ? (health[id] ?? "ok") : "ok";
     const hot = id !== null && hovered === id;
     const glow = h === "fault" ? 0.25 + 0.75 * pulse : h === "suspect" ? 0.35 + 0.15 * pulse : 0;
@@ -165,8 +210,9 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
         color={hot ? "#FFFFFF" : base}
         emissive={h === "ok" ? (hot ? P.cyan : "#000000") : GLOW[h]}
         emissiveIntensity={hot && h === "ok" ? 0.35 : glow}
-        roughness={0.55}
-        metalness={0.25}
+        roughness={SURFACE[surf][0]}
+        metalness={SURFACE[surf][1]}
+        envMapIntensity={0.9}
       />
     );
   };
@@ -210,14 +256,8 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
           receiveShadow
           {...hover(id)}
         >
-          {part.g === "box" ? (
-            <boxGeometry args={[1, 1, 1]} />
-          ) : part.g === "cyl" ? (
-            <cylinderGeometry args={[0.5, 0.5, 1, 32]} />
-          ) : (
-            <cylinderGeometry args={[0.5, 0.18, 1, 24]} />
-          )}
-          {matFor(id, paint(part, shape))}
+          <primitive object={GEO[part.g]} attach="geometry" dispose={null} />
+          {matFor(id, paint(part, shape), part.c)}
         </mesh>
       ))}
       {def.spin.map((s, k) => (
@@ -226,7 +266,7 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
           s={s}
           at={pull(s.p)}
           angleRef={angle}
-          mat={matFor(ana.spin[k] ?? null, s.blades ? PAINT.steel : PAINT.dark)}
+          mat={matFor(ana.spin[k] ?? null, s.blades ? "#4A4744" : PAINT.steel, s.blades ? "dark" : "steel")}
           {...hover(ana.spin[k] ?? null)}
         />
       ))}
@@ -234,7 +274,7 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
         belts.map(({ mat, key }) => (
           <mesh key={key} matrix={mat} matrixAutoUpdate={false} {...hover(ana.belt)}>
             <boxGeometry args={[1, 1, 1]} />
-            {matFor(ana.belt, "#1E1B18")}
+            {matFor(ana.belt, "#1E1B18", "rubber")}
           </mesh>
         ))}
       {labelled && labelAt && (
@@ -282,8 +322,12 @@ function SpinnerMesh({
   return (
     <group position={at} quaternion={ALIGN[s.axis]}>
       <group ref={inner}>
-        <mesh scale={[d, w, d]} {...hover}>
-          <cylinderGeometry args={[0.5, 0.5, 1, 24]} />
+        <mesh scale={[d, w, d]} castShadow {...hover}>
+          {n ? (
+            <cylinderGeometry args={[0.5, 0.5, 1, 24]} />
+          ) : (
+            <primitive object={GEO.sheave} attach="geometry" dispose={null} />
+          )}
           {mat}
         </mesh>
         {n === 0 && (

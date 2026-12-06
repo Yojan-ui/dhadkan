@@ -1,4 +1,4 @@
-// Camera: 800 ms eased flights between views, then a slow sway (around the estate, or a little either side
+// Camera: an establishing swoop on load, then 1.15 s eased, gently arcing flights between views, then a slow sway (around the estate, or a little either side
 // of a focused machine; the factory never spins). Left drag rotates, right drag pans, the wheel zooms; any
 // drag pauses the sway and it eases back to the framed view after 8 s idle.
 import { useEffect, useMemo, useRef } from "react";
@@ -6,9 +6,10 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { OrbitControls as OC } from "three-stdlib";
 
-const FLY_S = 0.8;
+const FLY_S = 1.15;
+const INTRO_S = 3.6; // the first flight: an establishing swoop down onto the estate
 const IDLE_S = 8;
-const SWAY = 0.22; // radians either side of the framed view
+const SWAY = 0.1; // radians either side of the framed view
 const SWAY_PERIOD = 60; // seconds
 const MACHINE_SWAY = 0.35; // a focused machine is looked at from a gently changing angle, never spun around
 const MACHINE_PERIOD = 40;
@@ -31,6 +32,7 @@ export function CameraRig({ goal, view, reduced }: { goal: Goal; view: View; red
   const user = useRef<{ until: number; active: boolean }>({ until: -1, active: false });
   const phase = useRef(0); // orbit time accumulated while not paused
   const key = useMemo(() => JSON.stringify(view), [view]);
+  const intro = useRef(true);
 
   useEffect(() => {
     fly.current = null; // start a flight on the next frame, from wherever the camera is
@@ -74,11 +76,28 @@ export function CameraRig({ goal, view, reduced }: { goal: Goal; view: View; red
       .sub(goal.target)
       .applyAxisAngle(new THREE.Vector3(0, 1, 0), reduced ? 0 : angle);
     const want = goal.target.clone().add(off);
-    if (fly.current === null)
+    if (fly.current === null) {
+      if (intro.current && !reduced) {
+        // start high and off to one side, then swoop down onto the framed view
+        const off0 = want
+          .clone()
+          .sub(goal.target)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.75);
+        camera.position
+          .copy(goal.target)
+          .addScaledVector(off0, 1.9)
+          .add(new THREE.Vector3(0, 10, 0));
+      }
       fly.current = { t0: now, p0: camera.position.clone(), q0: controls.target.clone() };
+    }
     const f = fly.current;
-    const e = reduced ? 1 : easeInOut(Math.min(1, (now - f.t0) / FLY_S));
+    const dur = intro.current ? INTRO_S : FLY_S;
+    const k = Math.min(1, (now - f.t0) / dur);
+    const e = reduced ? 1 : easeInOut(k);
+    if (k >= 1) intro.current = false;
     camera.position.lerpVectors(f.p0, want, e);
+    // a flight between views rises in a gentle arc instead of sliding straight through the sheds
+    if (!reduced && !intro.current) camera.position.y += Math.sin(Math.PI * e) * f.p0.distanceTo(want) * 0.18;
     controls.target.lerpVectors(f.q0, goal.target, e);
     controls.update();
   });

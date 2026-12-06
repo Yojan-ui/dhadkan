@@ -64,7 +64,7 @@ attribute float aAlpha; varying float vAlpha;
 void main() { vAlpha = aAlpha; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`;
 const RIPPLE_FS = /* glsl */ `
 varying float vAlpha;
-void main() { if (vAlpha < 0.01) discard; gl_FragColor = vec4(0.82, 0.83, 0.85, vAlpha); }`;
+void main() { if (vAlpha < 0.02) discard; gl_FragColor = vec4(0.9, 0.86, 0.8, vAlpha * 0.5); }`;
 
 const PER = 3; // ripples per machine
 const STATE_CODE: Record<Twin, number> = { normal: 0, watch: 1, alert: 2, offline: 3, learning: 4 };
