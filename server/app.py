@@ -1743,8 +1743,26 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             mech = mechanic_phone(alerts, tech, factory) if tech else None
         demo_to = next((ph for m, ph in alerts.contact_override.items() if live.c.machines.get(m, {}).get("factory") == factory),
                        None)  # fmt: skip
-        return {"owner": owner_phone(alerts, factory) or demo_to, "mechanic": mech, "technician": tech and tech["name"],
-                "provider": alerts.provider}  # fmt: skip
+        # the number Demo mode was started with first: that is where its alert and every reply go
+        owner = demo_to or owner_phone(alerts, factory)
+        return {"owner": owner, "mechanic": mech, "technician": tech and tech["name"], "provider": alerts.provider,
+                **_phone_modes(owner, mech, alerts.provider)}  # fmt: skip
+
+    def _phone_modes(owner: str | None, mech: str | None, provider: str) -> dict[str, Any]:
+        """How each pane works: "real" mirrors a real WhatsApp chat (replies come from the phone, read only here),
+        "demo" is played on screen (dry run, or a +0 number nobody owns), "none" has no number."""
+        from .notify.service import is_demo_number
+        from .wa_loops import digits
+
+        def mode(ph: str | None) -> str:
+            if not ph:
+                return "none"
+            return "demo" if provider == "dry_run" or is_demo_number(ph) else "real"
+
+        link = live.alerts.link()
+        return {"owner_mode": mode(owner), "mechanic_mode": mode(mech),
+                "same_number": bool(owner and mech and digits(owner) == digits(mech)),
+                "link_up": None if link is None else bool(link.get("linked"))}  # fmt: skip
 
     @app.get("/api/wa/phones", dependencies=[Depends(auth.owner)])
     def wa_phones(factory: str = "A") -> dict[str, Any]:
