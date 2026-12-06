@@ -316,7 +316,11 @@ class Brain:
         h = health.assess(mid, hist, now=now, preset=PRESET.get(self.c.machines[mid]["type"], "flour_mill"),
                           explanation=ex, rul=est, baseline_rows=v[0]["n_rows"] if v else None, noisy_shed=noisy,
                           repairs=reps).as_dict()  # fmt: skip
-        return h | {"explanation": ex}
+        try:  # off / idle / loaded from loudness (edge/baseline.operating_state): the planner's machine_state tool
+            state = self.base.operating_state(mid)
+        except KeyError:
+            state = None
+        return h | {"explanation": ex, "operating_state": state}
 
     def on_tick(self, tick: int, out: dict[str, tuple[np.ndarray, dict[str, Any]]]) -> None:
         with self.lock:

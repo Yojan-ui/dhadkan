@@ -51,6 +51,8 @@ ASSUMPTIONS = {
     "clear_anomaly": 2.0,  # readings at or above 2x the alarm level are clear anomalies (not chance crossings)
     "keep_flagged_share": 0.8,  # a new version must still flag 80% of the clear anomalies of the old one
     "off_log_rms_drop": 1.0,  # log10 RMS 1.0 (= 20 dB) below the learned median: machine is off
+    "idle_log_rms_drop": 0.3,  # 0.3 (= 6 dB) to 1.0 below it: running but idle / unloaded (operating_state)
+    "state_window": 6,  # the last readings operating_state looks at
     "gap_hours": 12.0,  # a stop longer than this = restart; first readings after it are "settling"
     "settle_readings": 3,
 }
@@ -263,6 +265,41 @@ class BaselineStore:
 
     def vectors(self, ids: list[int]) -> np.ndarray:
         return self._rows(ids)
+
+    def operating_state(self, machine: str, last: int | None = None) -> dict[str, Any]:
+        """Off / idle / loaded for the machine's last readings, from loudness alone: log10 RMS against the median of
+        the active baseline's learned readings (the machine as it ran while learning, taken as loaded). Off readings
+        are already never scored (observe); idle readings ARE scored against a loaded normal, so an alarm on them is
+        weaker evidence. Code, not a model; the cut-offs are assumptions (ASSUMPTIONS)."""
+        n = int(last or self.a["state_window"])
+        m = self.machine(machine)
+        base = {"state": "unknown", "readings": {"off": 0, "idle": 0, "loaded": 0}, "last_drop_log10": None,
+                "off_drop_log10": self.a["off_log_rms_drop"], "idle_drop_log10": self.a["idle_log_rms_drop"],
+                "source": "code: edge/baseline log10 RMS vs the learned normal"}  # fmt: skip
+        if m["active_version"] is None:
+            return base | {"summary": "still learning this machine's normal: operating state unknown"}
+        ref = self.db.execute("SELECT reading_ids FROM baselines WHERE machine=? AND version=?",
+                              (machine, int(m["active_version"]))).fetchone()  # fmt: skip
+        learned = self._rows(json.loads(ref[0]))
+        med = float(np.median(learned[:, S.log_rms]))
+        rows = [r for r in self.history(machine, n * 3) if json.loads(r["quality"]).get("ok")][-n:]
+        if not rows:
+            return base | {"summary": "no usable reading yet: operating state unknown"}
+        vecs = self._rows([r["id"] for r in rows])
+        counts = {"off": 0, "idle": 0, "loaded": 0}
+        drop = 0.0
+        for r, v in zip(rows, vecs, strict=True):
+            drop = round(med - float(v[S.log_rms][0]), 3)
+            st = ("off" if not r["running"] or drop > self.a["off_log_rms_drop"]
+                  else "idle" if drop >= self.a["idle_log_rms_drop"] else "loaded")  # fmt: skip
+            counts[st] += 1
+        last_st = ("off" if not rows[-1]["running"] or drop > self.a["off_log_rms_drop"]
+                   else "idle" if drop >= self.a["idle_log_rms_drop"] else "loaded")  # fmt: skip
+        word = {"off": "off (not scored)", "idle": "running but idle (quieter than its learned normal)",
+                "loaded": "running loaded, as when its normal was learned"}[last_st]  # fmt: skip
+        return base | {"state": last_st, "readings": counts, "last_drop_log10": drop,
+                       "summary": f"{word}; last {len(rows)} readings: {counts['loaded']} loaded, "
+                                  f"{counts['idle']} idle, {counts['off']} off"}  # fmt: skip
 
     def _store(self, machine: str, reading_id: str | None, ts: float, source: str, row: np.ndarray,
                quality: dict[str, Any], running: bool, risk: float | None, version: int | None, clean: bool,

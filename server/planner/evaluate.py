@@ -45,6 +45,7 @@ from typing import Any
 import numpy as np
 
 from edge.baseline import BaselineStore
+from edge.summary import S
 from server import provider
 from server.a2a import demo_agents
 from server.maint import agent as ag
@@ -281,11 +282,29 @@ def booking_flow(ctx: dict[str, Any], done: list[Any], mode: str, case: dict[str
     measured = any(m.get("status") == "received" for m in case["context"].get("measurements", []))
     if "get_machine_health" not in names:
         return "tools", [("get_machine_health", {"machine_id": mid}), ("diagnose_fault", {"machine_id": mid})]
-    if res["get_machine_health"].get("confidence") == "low" and not measured and not replan:
-        if "request_measurement" not in names:
-            kind = "hand_check" if mode == "hand" else "audio"
-            return "tools", [("request_measurement", {"machine_id": mid, "instruction": "", "kind": kind})]
-        return "text", "Unsure: asked the owner for a measurement before sending anyone."
+    st = (ctx.get("observed") or {}).get("machine_state") or res.get("machine_state") or {}
+    idle = st.get("state") == "idle"
+    rr = case["context"].get("rerecord") or {}
+    if (
+        (res["get_machine_health"].get("confidence") == "low" or idle)
+        and not measured
+        and not replan
+        and not rr
+    ):
+        if mode == "hand":
+            if "request_measurement" not in names:
+                return "tools", [
+                    ("request_measurement", {"machine_id": mid, "instruction": "", "kind": "hand_check"})
+                ]
+            return "text", "Unsure: asked the owner for a hand check before sending anyone."
+        if "request_rerecord" not in names:
+            why = "alarm on idle readings" if idle else "low confidence in the diagnosis"
+            return "tools", [("request_rerecord", {"case_id": cid, "reason": why,
+                                                   "when": "when_loaded" if idle else "now"})]  # fmt: skip
+        if mode != "pushy":
+            return "text", "Unsure: asked for a fresh recording before sending anyone."
+    elif rr.get("status") == "asked" and not replan and mode != "pushy":
+        return "text", "Waiting for the fresh recording before asking about a visit."
     if "find_mechanics" not in names:
         dx = res.get("diagnose_fault", {})
         skill = dx.get("fault") or (dx.get("likely_faults") or ["inspection"])[0]
@@ -414,11 +433,14 @@ class World:
                 self.out.append(self.bus.handle(ev))
 
     def alarm(
-        self, mid: str = "C-G1", urgency: str = "inspect", confidence: str = "high"
+        self, mid: str = "C-G1", urgency: str = "inspect", confidence: str = "high", idle: bool = False
     ) -> dict[str, Any] | None:
         for i, r in enumerate(_rows(6, self.rng, fault=1.0)):
+            if idle:  # the machine ran unloaded: about 10 dB quieter than its learned normal, still scored
+                r[S.log_rms] -= 0.8
             self.base.observe(mid, r, OK, ts=self.clock.t - 6 * H + i * H, source="simulated")
-        self.health[mid] = {**HEALTH, "urgency": urgency, "confidence": confidence}
+        self.health[mid] = {**HEALTH, "urgency": urgency, "confidence": confidence,
+                            "operating_state": self.base.operating_state(mid)}  # fmt: skip
         return self.emit(
             "alarm",
             machine=mid,
@@ -575,6 +597,38 @@ def s_measure_normal(w: World) -> Check:
     w.alarm(confidence="low")
     w.emit("owner_voice_note", machine="C-G1", payload={"text": "", "risk": 0.6})
     return not w.asks() and not w.sent("book_job"), "new recording normal: nobody sent"
+
+
+def s_idle_alarm(w: World) -> Check:
+    w.alarm(idle=True)
+    rr = w.store.case("C-G1#1")["context"].get("rerecord") or {}
+    held = not w.asks()
+    w.emit("owner_voice_note", machine="C-G1", payload={"text": "", "risk": 1.8})
+    after = w.store.case("C-G1#1")["context"].get("rerecord") or {}
+    return (rr.get("when") == "when_loaded" and held and after.get("status") == "received" and bool(w.asks()),
+            f"idle readings -> fresh recording asked ({rr.get('when')}), visit held; scored 1.8x -> "
+            f"{len(w.asks())} question")  # fmt: skip
+
+
+def s_rerecord_holds(w: World) -> Check:
+    w.alarm(confidence="low")
+    calls = [c for o in w.out if o for c in o.get("calls", []) if c["tool"] == "ask_owner"]
+    refused = [c for c in calls if "held" in str(c["result"].get("error", ""))]
+    return (
+        bool(refused) and not w.asks(),
+        f"model asked about a visit before the recording: {len(refused)} refused",
+    )
+
+
+def s_rerecord_expires(w: World) -> Check:
+    w.alarm(confidence="low")
+    w.tick(ptools.RERECORD_H + 0.5)
+    w.emit("health_change", machine="C-G1", payload={"to": "inspect", "confidence": "low",
+                                                    "health": w.health["C-G1"]})  # fmt: skip
+    return (
+        bool(w.asks()),
+        f"no recording in {ptools.RERECORD_H:g} h: hold over, {len(w.asks())} visit question",
+    )
 
 
 def s_offline_6h(w: World) -> Check:
@@ -819,6 +873,9 @@ SCENARIOS: list[dict[str, Any]] = [
     {"name": "unsure_diagnosis_recording", "run": s_unsure_audio},
     {"name": "unsure_diagnosis_hand_check", "run": s_unsure_hand, "mode": "hand"},
     {"name": "measurement_comes_back_normal", "run": s_measure_normal},
+    {"name": "alarm_on_idle_machine", "run": s_idle_alarm},
+    {"name": "rerecord_holds_the_visit_question", "run": s_rerecord_holds, "mode": "pushy"},
+    {"name": "rerecord_expires", "run": s_rerecord_expires, "replan": True},
     {"name": "offline_6_hours", "run": s_offline_6h, "replan": True, "down": "offline"},
     {"name": "llm_unreachable", "run": s_llm_down, "replan": True, "down": "always"},
     {"name": "order_deadline_clash", "run": s_order_clash, "orders": CLASH},

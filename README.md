@@ -239,8 +239,8 @@ mechanic goes quiet or says 2 ─► reminder, then the next mechanic; the owner
   owner screen, command centre, chat), voice notes, mechanic replies and no-shows, parts out of stock, repair
   results, the network coming back and a daily tick. On each event, **Granite** (local, through Ollama) gets
   the case, the machine's history, the owner's preferences and the order book, and picks its tool calls
-  (`find_mechanics`, `propose_slots`, `check_parts`, `compare_options`, `triage`, `request_measurement`,
-  `ask_owner`, `book_job`, …). Without Ollama, or over its budget, the fixed plan runs instead.
+  (`machine_state`, `find_mechanics`, `propose_slots`, `check_parts`, `compare_options`, `triage`,
+  `request_measurement`, `request_rerecord`, `ask_owner`, `book_job`, …). Without Ollama, or over its budget, the fixed plan runs instead.
 - **Code decides what is allowed.** Every action goes through an approval gate and a hash-chained audit. Only
   the owner's own numbered reply approves anything that costs money. A reply with a ₹ amount, number or part
   number that no tool returned is rejected. No tool can stop, slow or switch a machine
