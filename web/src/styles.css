@@ -255,6 +255,12 @@ h3 {
   white-space: nowrap;
   pointer-events: none;
 }
+.tag.learned {
+  display: inline-block;
+  margin-top: 3px;
+  color: var(--muted, #9aa0a6);
+  pointer-events: auto;
+}
 .tag-hot {
   border-color: var(--accent);
   color: var(--accent);

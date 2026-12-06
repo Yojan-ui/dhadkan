@@ -37,7 +37,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from server import costs as cost_model
-from server import kb, route
+from server import kb, learn, route
 from server.a2a import client as a2a_client
 from server.maint.agent import RANK, ApprovalRequired, MaintenanceAgent, Waiting, payload_sha
 from server.maint.store import Store
@@ -429,13 +429,18 @@ class ToolBox:
         if self.legacy and machine_id in self.e.live.c.machines:
             out = self.legacy.diagnose_fault(machine_id)
             if out.get("fault"):
-                return out
-        likely = self.a._likely_faults(m)
+                lv = learn.vote(self.s, machine_id, m["mtype"], [out["fault"]])
+                return out | {"learned": lv, "summary": f"{out.get('summary', '')}; learned: {lv['summary']}"}
+        lv = learn.vote(self.s, machine_id, m["mtype"], self.a._likely_faults(m))
+        likely = lv[
+            "ranking"
+        ]  # past verified outcomes re-order the likely faults; rupees and parts are not touched
         c = self.s.open_case(machine_id)
         named = (c or {}).get("context", {}).get("fault")
-        return {"fault": named, "likely_faults": likely, "machine_type": m["mtype"],
-                "summary": f"named: {named}" if named else
-                f"sound does not name the fault; likely for a {m['kind']}: {', '.join(likely)} (inspection decides)"}  # fmt: skip
+        said = (f"named: {named}" if named else
+                f"sound does not name the fault; likely for a {m['kind']}: {', '.join(likely)} (inspection decides)")  # fmt: skip
+        return {"fault": named, "likely_faults": likely, "machine_type": m["mtype"], "learned": lv,
+                "summary": f"{said}; learned: {lv['summary']}"}  # fmt: skip
 
     def t_search_knowledge(self, query: str, fault: str | None, machine_type: str | None) -> dict[str, Any]:
         hits = kb.search(query, k=4, fault=fault, machine_type=machine_type)

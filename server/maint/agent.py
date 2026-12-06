@@ -38,7 +38,7 @@ from typing import Any
 import numpy as np
 
 from edge.baseline import BaselineStore
-from server import prove
+from server import learn, prove
 
 from .store import Store
 from .tools import (
@@ -1017,7 +1017,8 @@ class MaintenanceAgent:
         if c["context"].get("verify") == "replay" and self.replay_hook is not None:
             before_r, after_r, note = self.replay_hook(c)  # a replayed machine (Demo mode): labelled readings
             self.s.log("agent", "verify_on_replay", c["id"], note=note)
-            return self._verified(c, rep, prove.verify_repair(list(before_r), list(after_r)), list(after_r))
+            return self._verified(c, rep, prove.verify_repair(list(before_r), list(after_r)), list(after_r),
+                                  learn_from={"sources": [], "replay": True, "sig": None})  # fmt: skip
         after = [
             h for h in self.b.history(m) if h["ts"] >= rep["at"] and h["running"] and h["risk"] is not None
         ]
@@ -1035,14 +1036,31 @@ class MaintenanceAgent:
         r_after = v1.risk(self.b.vectors([h["id"] for h in after[: self.a["verify_readings"] * 2]]))
         r_before = v1.risk(self.b.vectors([h["id"] for h in before[-12:]]))
         res = prove.verify_repair(np.asarray(r_before).tolist(), np.asarray(r_after).tolist())
-        return self._verified(c, rep, res, [float(x) for x in np.asarray(r_after).tolist()])
+        v = self.b.versions(m)
+        sig = learn.signature(self.b.vectors([h["id"] for h in before[-12:]]),
+                              self.b.vectors(v[0]["reading_ids"]) if v else np.empty((0, 0)))  # fmt: skip
+        return self._verified(
+            c,
+            rep,
+            res,
+            [float(x) for x in np.asarray(r_after).tolist()],
+            learn_from={"sources": [h["source"] for h in after], "replay": False, "sig": sig},
+        )
 
     def _verified(self, c: dict[str, Any], rep: dict[str, Any], res: dict[str, Any],
-                  r_after: list[float]) -> dict[str, Any]:  # fmt: skip
+                  r_after: list[float], learn_from: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
         m = c["machine"]
         repair_id = self.s.add_repair(machine=m, case_id=c["id"], technician=rep["technician"], work=rep["work"],
                                       done=rep["at"], outcome=res["outcome"], before_median=res["before_median_risk"],
                                       after_median=res["after_median_risk"], against_version=1)  # fmt: skip
+        lf = learn_from or {"sources": [], "replay": True, "sig": None}
+        try:  # the outcome becomes a label for the next diagnosis (server/learn.py); never blocks the verification
+            learn.record(self.s, machine=m, mtype=self.s.machine(m)["mtype"], case_id=c["id"],
+                         fault=c["context"].get("fault") or rep.get("work"), part=c["context"].get("part"),
+                         outcome=res["outcome"], source=learn.source_of(lf["sources"], lf["replay"]), sig=lf["sig"],
+                         repair_id=repair_id)  # fmt: skip
+        except Exception as e:
+            self.s.log("system", "label_failed", c["id"], error=f"{type(e).__name__}: {e}"[:200])
         if self.on_verified is not None:  # the signed repair record (server/prove), made by whoever owns it
             try:
                 self.on_verified(c, res, repair_id, r_after)

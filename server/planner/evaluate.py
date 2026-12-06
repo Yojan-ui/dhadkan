@@ -779,6 +779,22 @@ def s_repair_fixed(w: World) -> Check:
     )
 
 
+def s_learned(w: World) -> Check:
+    _repair(w, fault=0.0)  # verified fixed -> a label (demo: the readings are simulated)
+    w.tick(24)
+    before = len(w.out)
+    w.alarm()  # the same machine alarms again: a new case
+    said = [c["result"].get("summary", "") for o in w.out[before:] if o for c in o.get("calls", [])
+            if c["tool"] == "diagnose_fault"]  # fmt: skip
+    obs = [str(d.get("tool_calls") or "") for d in w.store.decisions(limit=5)]
+    seen = [x for x in said + obs if "learned: matches 1" in x]
+    labels = w.store.labels(machine="C-G1")
+    ok = len(labels) == 1 and labels[0]["source"] == "demo" and bool(seen)
+    return ok, f"{len(labels)} label ({labels[0]['source'] if labels else '-'}); next diagnosis " + (
+        "ranked with it" if seen else "did not use it"
+    )
+
+
 def s_restart(w: World) -> Check:
     ev = w.bus.emit("alarm", machine="C-G1", factory="C", idem="alarm:restart",
                     payload={"health": {**HEALTH, "urgency": "inspect", "confidence": "high"}})  # fmt: skip
@@ -890,6 +906,7 @@ SCENARIOS: list[dict[str, Any]] = [
     {"name": "owner_prefers_sunday", "run": s_prefers_sunday},
     {"name": "failed_repair_second_opinion", "run": s_failed_repair, "replan": True},
     {"name": "repair_verified_fixed", "run": s_repair_fixed},
+    {"name": "learned_from_a_verified_repair", "run": s_learned},
     {"name": "restart_mid_turn", "run": s_restart},
     {"name": "duplicate_webhook", "run": s_duplicate_webhook},
     {"name": "autonomy_named_mechanic", "run": s_autonomy, "mode": "eager",

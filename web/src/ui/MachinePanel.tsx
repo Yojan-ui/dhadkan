@@ -2,7 +2,7 @@
 // the 14-day trend, the countdown, and the numbers behind them.
 import { useEffect, useState } from "react";
 import type { Alert, Explanation, Factory, History, Machine, Message, Meta, Route } from "../api";
-import { post, store, useFrame } from "../api";
+import { get, post, store, useFrame } from "../api";
 import { fmtClock, mechanicLine, pct, SHAPE_WORD, sourceWord, STATUS_WORD, twinWords } from "../theme";
 import { ApprovalCard } from "./ApprovalBar";
 import { DiagnosisBlock } from "./Diagnosis";
@@ -85,6 +85,7 @@ export function MachinePanel({
             <div className="small muted">
               {f.name} · {SHAPE_WORD[m.shape]}
             </div>
+            <LearnedTag id={m.id} tick={tick} />
           </div>
         </div>
         <button className="btn ghost" onClick={onClose} aria-label="close" title="Esc">
@@ -271,5 +272,33 @@ function OperatingBlock({ m }: { m: Machine }) {
         </button>
       </div>
     </section>
+  );
+}
+
+interface Learned {
+  verified: number;
+  demo: number;
+  machine_type: string;
+}
+
+// "Learned from N repairs": verified repair outcomes on this kind of machine that now rank the next diagnosis
+// (server/learn.py). Demo labels are counted apart and never shown as field evidence. Hidden until there is one.
+function LearnedTag({ id, tick }: { id: string; tick: number }) {
+  const [l, setL] = useState<Learned | null>(null);
+  useEffect(() => {
+    get<Learned>(`/api/machine/${id}/learned`)
+      .then(setL)
+      .catch(() => setL(null));
+  }, [id, tick]);
+  if (!l || l.verified + l.demo === 0) return null;
+  const n = l.verified;
+  return (
+    <span
+      className="tag learned"
+      title={`verified repair outcomes on ${l.machine_type}s that rank the next diagnosis; demo ones are not field evidence`}
+    >
+      learned from {n} repair{n === 1 ? "" : "s"}
+      {l.demo ? ` · ${l.demo} demo` : ""}
+    </span>
   );
 }
