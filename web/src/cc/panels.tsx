@@ -127,92 +127,6 @@ export function TelemetryTable({
   );
 }
 
-export function Intelligence({
-  s,
-  onPick,
-  onChanged,
-}: {
-  s: CCState;
-  onPick: (id: string) => void;
-  onChanged: () => void;
-}) {
-  const k = s.kpis;
-  const anomalies = s.machines.filter(
-    (m) => !["normal", "learning", "no_signal", "not_running"].includes(m.health),
-  );
-  const critical = s.machines.filter((m) => m.health === "urgent" || m.health === "repair_soon");
-  const jobs = s.workflows.filter(
-    (w) =>
-      w.state !== "closed" &&
-      w.stages.some((x) => x.stage === "Repair" && x.status !== "n/a" && x.status !== "pending"),
-  );
-  const pending = s.approvals.filter((a) => a.status === "requested");
-  const perf = s.performance.per_machine;
-  const avg = (f: (p: (typeof perf)[number]) => number) =>
-    perf.length ? perf.reduce((a, p) => a + f(p), 0) / perf.length : 0;
-  const pct = (v: number) => (perf.length ? `${Math.round(v * 100)}%` : "—");
-  return (
-    <div className="cc-intel">
-      <Panel title="Operational intelligence">
-        <div className="cc-mini">
-          <Mini label="active anomalies" v={anomalies.length} cls={anomalies.length ? "warn" : ""} />
-          <Mini label="critical" v={critical.length} cls={critical.length ? "crit" : ""} />
-          <Mini label="investigations" v={k.open_cases} cls="cy" />
-          <Mini label="repair jobs" v={jobs.length} />
-          <Mini label="owner approvals" v={pending.length} cls={pending.length ? "warn" : ""} />
-          <Mini
-            label="connectivity issues"
-            v={k.offline + (k.link_up ? 0 : 1)}
-            cls={k.offline || !k.link_up ? "crit" : ""}
-          />
-        </div>
-      </Panel>
-      <Panel
-        title="Factory performance"
-        right={<span className="tiny muted">measured: reported running</span>}
-      >
-        <div className="cc-mini">
-          <Mini label="running (share of cycles)" v={pct(avg((p) => p.running_share))} />
-          <Mini label="downtime, all machines" v={`${perf.reduce((a, p) => a + p.downtime_h, 0)} h`} />
-          <Mini label="monitored cycles" v={pct(avg((p) => p.monitored_share))} />
-          <Mini label="repairs logged" v={perf.reduce((a, p) => a + p.repairs, 0)} />
-        </div>
-        <div className="tiny muted">
-          {perf.length
-            ? s.performance.note
-            : "No reading cycle logged since the agents started: press DEMO play or +1."}
-        </div>
-      </Panel>
-      <Panel title="Predictive maintenance">
-        <ul className="cc-list">
-          {s.machines
-            .filter((m) => m.urgency && m.urgency !== "none")
-            .map((m) => {
-              const r = s.recommendations.find((x) => x.machine === m.id);
-              return (
-                <li key={m.id} onClick={() => onPick(m.id)}>
-                  <Dot cls={healthClass(m.health)} />
-                  <b>{m.name}</b> <span className="mono muted">{m.id}</span> · {HEALTH_WORD[m.health]} ·{" "}
-                  {m.confidence} confidence
-                  {r?.evidence[0] && <div className="tiny muted">{r.evidence[0]}</div>}
-                </li>
-              );
-            })}
-          {!s.machines.some((m) => m.urgency && m.urgency !== "none") && (
-            <li className="muted small">No machine is drifting from its own normal.</li>
-          )}
-        </ul>
-      </Panel>
-      <Panel
-        title="AI recommendations"
-        right={<span className="tiny muted">intelligence + planning agents</span>}
-      >
-        <Recs s={s} onPick={onPick} onChanged={onChanged} />
-      </Panel>
-    </div>
-  );
-}
-
 export function Recs({
   s,
   onPick,
@@ -301,15 +215,6 @@ export function Approve({ a, onChanged }: { a: CCState["approvals"][number]; onC
   );
 }
 
-function Mini({ label, v, cls = "" }: { label: string; v: string | number; cls?: string }) {
-  return (
-    <div className="cc-m">
-      <span className={`v mono ${cls}`}>{v}</span>
-      <span className="l">{label}</span>
-    </div>
-  );
-}
-
 export function PerformanceChart({ s }: { s: CCState }) {
   const p = s.performance;
   return (
@@ -386,62 +291,23 @@ export function PredictChart({ s, selected }: { s: CCState; selected: string | n
   );
 }
 
-const URG: Record<string, number> = {
-  none: 0,
-  monitor: 1,
-  measure_again: 1,
-  inspect: 2,
-  maintenance: 3,
-  urgent_owner_attention: 4,
-};
-
-export function WorkflowStrip({ s, onPick }: { s: CCState; onPick: (id: string) => void }) {
-  // the open case that matters most: waiting for the owner first, then by urgency, then newest
-  const waiting = new Set(s.approvals.filter((a) => a.status === "requested").map((a) => a.case_id));
-  const open = s.workflows.filter((x) => x.state !== "closed");
-  const w =
-    [...open].sort(
-      (a, b) =>
-        Number(waiting.has(b.case)) - Number(waiting.has(a.case)) ||
-        URG[b.urgency] - URG[a.urgency] ||
-        b.opened - a.opened,
-    )[0] ?? s.workflows[0];
-  return (
-    <Panel
-      title="Agent workflow"
-      right={
-        <span className="tiny muted">
-          {w
-            ? `${w.case} · ${w.urgency.replace(/_/g, " ")} · ${w.state}${w.outcome ? ` · ${w.outcome}` : ""}`
-            : "no case yet"}
-        </span>
-      }
-    >
-      {w ? (
-        <Pipeline w={w} onPick={onPick} compact />
-      ) : (
-        <div className="small muted">
-          No anomaly has opened a case. The observation agent is watching every reading.
-        </div>
-      )}
-      {open.length > 1 && (
-        <div className="tiny muted">{open.length} open cases · all on Maintenance Jobs</div>
-      )}
-    </Panel>
-  );
-}
-
 export function Pipeline({
   w,
   onPick,
   compact = false,
+  vertical = false,
 }: {
   w: CCState["workflows"][number];
   onPick?: (id: string) => void;
   compact?: boolean;
+  /** one stage per row, full names and details (the machine panel and the overview) */
+  vertical?: boolean;
 }) {
   return (
-    <ol className={`cc-pipe ${compact ? "compact" : ""}`} onClick={() => onPick?.(w.machine)}>
+    <ol
+      className={`cc-pipe ${compact ? "compact" : ""} ${vertical ? "v" : ""}`}
+      onClick={() => onPick?.(w.machine)}
+    >
       {w.stages.map((st) => (
         <li key={st.stage} className={`p-${st.status}`} title={st.detail ?? st.error ?? ""}>
           <span className="pd" />

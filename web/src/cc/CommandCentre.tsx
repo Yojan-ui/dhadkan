@@ -1,5 +1,6 @@
-// Dhadkan command centre (default page): top bar, icon sidebar, telemetry table, the 3D digital twin,
-// intelligence panels and workflow charts. Every number comes from /api/cc/state or the live WebSocket.
+// Dhadkan command centre (default page). Overview: top bar, Needs attention on the left, the 3D digital twin in
+// the centre (secondary charts in a drawer under it), and the picked machine (or what waits for the owner) on
+// the right. The full telemetry table lives on Live Telemetry. Every number comes from /api/cc/state or the live WebSocket.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { post, useLive, useMeta } from "../api";
 import type { View } from "../scene/CameraRig";
@@ -18,7 +19,7 @@ import {
   TechsPage,
   TelemetryPage,
 } from "./pages";
-import { Intelligence, PerformanceChart, PredictChart, TelemetryTable, WorkflowStrip } from "./panels";
+import { AttentionList, FactoryNow, MoreDrawer } from "./overview";
 import { Icon } from "./ui";
 import "./cc.css";
 
@@ -113,18 +114,12 @@ export function CommandCentre() {
           onView={setView}
         />
       </Suspense>
-      <div className="cc-twin-tools">
-        <label className="small">
-          <input type="checkbox" checked={autoFocus} onChange={(e) => setAutoFocus(e.target.checked)} />{" "}
-          auto-focus new urgent machines
-        </label>
-      </div>
     </div>
   );
   const right = selected ? (
     <MachineDetail id={selected} s={s} onClose={() => setView({ kind: "cluster" })} onChanged={reload} />
   ) : (
-    <Intelligence s={s} onPick={select} onChanged={reload} />
+    <FactoryNow s={s} onPick={select} onChanged={reload} />
   );
 
   return (
@@ -157,15 +152,20 @@ export function CommandCentre() {
         {section === "overview" && (
           <div className="cc-grid">
             <div className="cc-left">
-              <TelemetryTable s={s} factory={factory} selected={selected} onPick={select} compact />
+              <AttentionList
+                s={s}
+                factory={factory}
+                selected={selected}
+                onPick={select}
+                autoFocus={autoFocus}
+                onAutoFocus={setAutoFocus}
+              />
             </div>
-            <div className="cc-centre">{twin}</div>
+            <div className="cc-mid">
+              <div className="cc-centre">{twin}</div>
+              <MoreDrawer s={s} selected={selected} />
+            </div>
             <div className="cc-right">{right}</div>
-            <div className="cc-bottom">
-              <PerformanceChart s={s} />
-              <PredictChart s={s} selected={selected} />
-              <WorkflowStrip s={s} onPick={select} />
-            </div>
           </div>
         )}
         {section === "twin" && (
@@ -251,21 +251,19 @@ function TopBar({
         ))}
       </select>
       <div className="cc-kpis">
-        <Kpi label="status" value={k.factory_health} />
-        <Kpi label="machines" value={k.machines} />
+        <div className="cc-status">{k.factory_health}</div>
         <Kpi label="healthy" value={k.healthy} cls="ok" />
         <Kpi label="watch" value={k.watch} cls={k.watch ? "warn" : ""} />
         <Kpi label="alerts" value={k.alerts} cls={k.alerts ? "crit" : ""} />
         {k.offline > 0 && <Kpi label="stopped / no signal" value={k.offline} cls="dim" />}
-        <Kpi label="agents active" value={k.agents_active} cls="cy" />
+        <Kpi label="agents" value={k.agents_active} cls="acc" />
         <button
           className={`cc-link ${k.link_up ? "ok" : "crit"}`}
           onClick={() => void post("/api/link", { up: !k.link_up })}
-          title="cloud link (switch to simulate a cut)"
+          title={`cloud link (switch to simulate a cut) · ${k.sync.events_waiting + live.pending} events waiting to sync`}
         >
-          <Icon name="link" size={15} />
+          <Icon name="link" size={14} />
           {k.link_up ? "online" : "offline"}
-          <span className="muted"> · {k.sync.events_waiting + live.pending} waiting</span>
         </button>
       </div>
       <div className="cc-top-r">
@@ -283,7 +281,9 @@ function TopBar({
         >
           +1
         </button>
-        <span className="mono small muted">{s.clock.replace("T", " ")}</span>
+        <span className="cc-clock mono small muted" title="simulated factory clock">
+          {s.clock.replace("T", " ")}
+        </span>
         <div className="cc-bell">
           <button className="cc-ico" onClick={() => setBell(!bell)} aria-label="notifications">
             <Icon name="bell" size={16} />
