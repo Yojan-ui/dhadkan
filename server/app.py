@@ -1366,6 +1366,24 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             raise HTTPException(404)
         return Response(path.read_bytes(), media_type="audio/ogg" if path.suffix == ".ogg" else "image/png")
 
+    @app.get("/api/machine/{mid}/learned")
+    def machine_learned(mid: str) -> dict[str, Any]:
+        """What the agent has learned from verified repairs on this kind of machine (server/learn.py): verified
+        (field) and demo labels counted apart, and the latest few."""
+        from . import learn
+
+        brain = getattr(live, "brain", None)
+        if brain is None or mid not in live.c.machines:
+            raise HTTPException(404, "unknown machine")
+        with brain.lock:
+            try:
+                mtype = brain.store.machine(mid)["mtype"]
+            except KeyError as e:
+                raise HTTPException(404, "unknown machine") from e
+            rows = brain.store.labels(mtype=mtype)
+            return {"machine": mid, "machine_type": mtype, **learn.counts(brain.store, mtype=mtype),
+                    "latest": [{k: r[k] for k in ("machine", "fault", "outcome", "source", "case_id")} for r in rows[:5]]}  # fmt: skip
+
     @app.get("/api/machine/{mid}/twin")
     def machine_twin(mid: str, lang: str | None = None) -> dict[str, Any]:
         """The machine-level digital twin: parts with health, the diagnosis card, the planner's trace and the

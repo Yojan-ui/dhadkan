@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS approvals (
 CREATE TABLE IF NOT EXISTS repairs (
   id INTEGER PRIMARY KEY, machine TEXT, case_id TEXT, technician TEXT, work TEXT, done REAL, outcome TEXT,
   before_median REAL, after_median REAL, against_version INTEGER);
+CREATE TABLE IF NOT EXISTS labels (
+  id INTEGER PRIMARY KEY, machine TEXT, mtype TEXT, case_id TEXT, fault TEXT, part TEXT, outcome TEXT, source TEXT,
+  signature TEXT, repair_id INTEGER, at REAL);
 CREATE TABLE IF NOT EXISTS audit (
   seq INTEGER PRIMARY KEY, ts REAL, case_id TEXT, actor TEXT, event TEXT, detail TEXT, prev TEXT, hash TEXT);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
@@ -325,6 +328,24 @@ class Store:
         )
         self.db.commit()
         return int(cur.lastrowid or 0)
+
+    def add_label(self, **r: Any) -> int:
+        """A verified repair's outcome, kept for the next diagnosis (server/learn.py)."""
+        r = {**r, "signature": json.dumps(r.get("signature")), "at": self.clock()}
+        cur = self.db.execute(
+            f"INSERT INTO labels ({', '.join(r)}) VALUES ({','.join('?' * len(r))})", tuple(r.values())
+        )
+        self.db.commit()
+        return int(cur.lastrowid or 0)
+
+    def labels(self, machine: str | None = None, mtype: str | None = None) -> list[dict[str, Any]]:
+        q, args = "SELECT * FROM labels WHERE 1=1", []
+        if machine:
+            q, args = q + " AND machine=?", [*args, machine]
+        if mtype:
+            q, args = q + " AND mtype=?", [*args, mtype]
+        rows = [dict(r) for r in self.db.execute(q + " ORDER BY at DESC, id DESC", args)]
+        return [r | {"signature": json.loads(r["signature"]) if r["signature"] else None} for r in rows]
 
     def repairs(self, machine: str | None = None, technician: str | None = None) -> list[dict[str, Any]]:
         q, args = "SELECT * FROM repairs WHERE 1=1", []
