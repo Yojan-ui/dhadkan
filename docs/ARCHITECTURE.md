@@ -284,20 +284,6 @@ The owner's and the mechanic's replies are posed only on the dry-run provider or
 `/api/wa/simulate`). "Machine stopped" observes a stopped machine; `tests/test_guardrails.py` scans `curveballs.py`
 for any machine-state write.
 
-### Learning from outcomes (A4, small version)
-
-Every verified repair (re-recorded and compared with baseline v1: fixed / partly / failed) becomes a **label** in
-the maintenance store (`labels`: machine, type, fault named, part, outcome, source, the sound change before the
-repair). `server/learn.vote` re-ranks the next diagnosis on the same machine type: fixed +1, partly +0.5, failed −1,
-this machine ×1, same type ×0.6, scaled by how closely the sound changes match (assumptions). The planner's
-`diagnose_fault` result carries it ("learned: matches 2 past repairs: bearing_wear fixed"), so it is in the trace.
-It never sets rupees, part numbers or approvals.
-
-**Source:** `verified` only when the readings after the repair came from a real recorder (`live`); Demo mode and the
-simulated cluster leave `demo` labels, counted apart and never presented as field evidence. The machine panel shows
-a small neutral tag, "learned from N repairs · M demo", only once there is one (`GET /api/machine/{id}/learned`).
-Tests: `tests/test_learn.py`; scenario `learned_from_a_verified_repair`.
-
 ### Signed device readings
 
 `/api/ingest/register` and `/api/ingest/reading` refuse a post without a valid HMAC-SHA256 signature (401,
@@ -334,3 +320,17 @@ fails is reported at `/api/modules` and skipped.
 
 The planner is not changed by a module's own events; listeners run after it and cannot fail an event. An action kind
 nobody can send is refused instead of being marked done.
+
+### Learning from outcomes (A4, small version)
+
+Every verified repair (re-recorded and compared with baseline v1: fixed / partly / failed) becomes a **label** in
+the maintenance store (`labels`: machine, type, fault named, part, outcome, source, the sound change before the
+repair). `server/learn.vote` re-ranks the next diagnosis on the same machine type: fixed +1, partly +0.5, failed −1,
+this machine ×1, same type ×0.6, scaled by how closely the sound changes match (assumptions). The planner's
+`diagnose_fault` result carries it ("learned: matches 2 past repairs: bearing_wear fixed"), so it is in the trace.
+It never sets rupees, part numbers or approvals.
+
+**Source:** `verified` only when the readings after the repair came from a real recorder (`live`); Demo mode and the
+simulated cluster leave `demo` labels, counted apart and never presented as field evidence. The machine panel shows
+a small neutral tag, "learned from N repairs · M demo", only once there is one (`GET /api/machine/{id}/learned`).
+Tests: `tests/test_learn.py`; scenario `learned_from_a_verified_repair`.
