@@ -229,9 +229,17 @@ def main() -> None:
 
     evals = sorted(RUNS.glob("eval_*.json"))
     bp = RUNS / args.before_eval
-    if bp.exists() and evals and evals[-1] != bp:
+    later = [p for p in evals if p.name > bp.name]
+    if bp.exists() and later:
+        # types may be retrained in separate runs (as their data finished downloading): newest record per type
+        merged: dict[str, Any] = {"types": {}}
+        names = []
+        for p in later:
+            rec = _load(p)
+            merged["types"].update(rec["types"])
+            names.append(p.name)
         lines += ["## Autoencoders, DCASE 2020 development test split", "",
-                  *ae_section(_load(bp), _load(evals[-1]), bp.name, evals[-1].name), ""]  # fmt: skip
+                  *ae_section(_load(bp), merged, bp.name, " + ".join(names)), ""]  # fmt: skip
 
     comps = [(p, _load(p)) for p in sorted(RUNS.glob("compare_*.json"))]
     capped = [c for c in comps if c[1]["protocol"].get("train_per_id_cap") and c[1].get("unseen")]
