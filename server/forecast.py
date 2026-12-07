@@ -19,7 +19,7 @@ from typing import Any
 
 import numpy as np
 
-from edge.config import RUNS
+from edge.config import latest_eval
 
 WINDOW_DAYS = 6.0  # chosen on the demo replay; see README "Time to the maintenance threshold"
 MIN_READINGS = 6
@@ -31,8 +31,7 @@ HORIZON_DAYS = 30.0
 @cache
 def fault_levels(eval_path: Path | None = None) -> dict[str, dict[str, float]]:
     """{unit: {"level": median faulty risk, "healthy": median healthy risk, "n": clips}} from the eval record."""
-    path = eval_path or sorted(RUNS.glob("eval_*.json"))[-1]
-    ev = json.loads(Path(path).read_text(encoding="utf-8"))
+    ev = json.loads(Path(eval_path).read_text(encoding="utf-8")) if eval_path else latest_eval()[0]
     out = {}
     for rep in ev["types"].values():
         cond = rep["headline_condition"]

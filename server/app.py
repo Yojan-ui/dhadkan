@@ -38,7 +38,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from edge import data, embed, features
-from edge.config import HOP, MODELS, N_MELS, RUNS, SR
+from edge.config import HOP, MODELS, N_MELS, SR
+from edge.config import latest_eval as merged_eval
 from edge.outbox import Outbox
 from edge.runtime import EdgeModel
 
@@ -67,10 +68,9 @@ def _wav(audio: np.ndarray) -> bytes:
 
 
 def latest_eval() -> dict[str, Any] | None:
-    runs = sorted(RUNS.glob("eval_*.json"))
-    if not runs:
+    ev, _ = merged_eval()
+    if ev is None:
         return None
-    ev = json.loads(runs[-1].read_text(encoding="utf-8"))
     out = {
         "run_id": ev["run_id"],
         "code_sha256": ev["code_sha256"][:12],

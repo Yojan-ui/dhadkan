@@ -391,10 +391,6 @@ def main() -> None:
               f"{o['false_alarm_rate']:6.3f} {o['f1']:6.3f} {o.get('ece', float('nan')):6.3f}")  # fmt: skip
 
 
-if __name__ == "__main__":
-    main()
-
-
 # ------------------------------------------------------------------------------------------ at runtime
 
 
@@ -425,3 +421,7 @@ def judge(mtype: str, row: np.ndarray, normal_rows: np.ndarray, risk: float | No
             "confidence": "high" if sure >= 0.9 else "medium" if sure >= 0.7 else "low",
             "model": "gradient-boosted trees + this machine's detector, calibrated (edge/classify.py)",
             "record": b.get("record"), "on_unseen_machines": b.get("unseen")}  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

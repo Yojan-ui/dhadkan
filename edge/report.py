@@ -3,15 +3,13 @@
 python -m edge.report
 """
 
-import json
-
-from .config import RUNS
+from .config import latest_eval
 
 
 def main() -> None:
-    path = sorted(RUNS.glob("eval_*.json"))[-1]
-    r = json.loads(path.read_text(encoding="utf-8"))
-    print(f"From `runs/{path.name}` (code sha256 {r['code_sha256'][:12]}).\n")
+    r, used = latest_eval()
+    names = " + ".join(f"`runs/{p.name}`" for p in used)
+    print(f"From {names} (newest record per machine type; code sha256 {r['code_sha256'][:12]}).\n")
     print("| type | condition | AUC | pAUC | normal + anomalous | false alarms | faults caught |")
     print("|---|---|---|---|---|---|---|")
     for t, rep in r["types"].items():

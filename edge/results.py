@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from . import results_more
-from .config import ROOT, RUNS
+from .config import ROOT, RUNS, latest_eval
 
 # DCASE 2020 Task 2 baseline on the development test split (AUC %, pAUC % with p = 0.1), from
 # https://dcase.community/challenge2020/task-unsupervised-detection-of-anomalous-sounds (accessed 2026-11-16).
@@ -58,11 +58,12 @@ def pct(v: float | None) -> str:
     return "–" if v is None else f"{v * 100:.1f}"
 
 
-def anomaly_section(ev: dict[str, Any], path: Path) -> list[str]:
+def anomaly_section(ev: dict[str, Any], paths: list[Path]) -> list[str]:
     out = [
         "## 1. Anomaly detection (normal-only training)",
         "",
-        f"Record: `docs/runs/{path.name}` (code sha256 {ev['code_sha256'][:12]}). One conv autoencoder per",
+        f"Records: {', '.join(f'`docs/runs/{p.name}`' for p in paths)} (newest per machine type; code sha256 "
+        f"{ev['code_sha256'][:12]}). One conv autoencoder per",
         "machine type, trained on normal clips only; score = mean reconstruction error of 1.06 s log-mel",
         "windows; AUC and pAUC (FPR <= 0.1) per machine ID on the **official DCASE 2020 Task 2",
         "development test split** (every test clip). Training used the first "
@@ -289,7 +290,7 @@ def understand_section(un: dict[str, Any] | None, path: Path | None) -> list[str
 
 
 def main() -> None:
-    ev, evp = newest("eval")
+    ev, evp = latest_eval()
     ft, ftp = newest("faulttype")
     ims, imsp = newest("ims")
     lines = [
