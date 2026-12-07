@@ -29,6 +29,7 @@ import sys
 import time
 import urllib.request
 import zipfile
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -45,8 +46,16 @@ DCASE_EVAL_TRAIN = "https://zenodo.org/records/3727685/files/eval_data_train_{mt
 DCASE_EVAL_TEST = "https://zenodo.org/records/3841772/files/eval_data_test_{mtype}.zip?download=1"
 DCASE_EVAL_TRUTH = "https://zenodo.org/records/3951620/files/eval_data_list.csv?download=1"
 FEMTO_URL = "https://phm-datasets.s3.amazonaws.com/NASA/10.+FEMTO+Bearing.zip"
+# The NASA bucket answered 403 Access Denied on 6 Dec 2026; this public GitHub copy of the same challenge files
+# (Learning_set / Test_set / Full_Test_Set) is the fallback.
+FEMTO_MIRROR = (
+    "https://codeload.github.com/wkzs111/phm-ieee-2012-data-challenge-dataset/zip/refs/heads/master"
+)
 # XJTU-SY has no single archive; these are the author's own mirrors (github.com/WangBiaoXJTU/xjtu-sy-bearing-datasets).
+# The Dropbox link was disabled on 6 Dec 2026; the six XJTU-SY_Bearing_Datasets.partNN.rar volumes of the
+# MediaFire copy (www.mediafire.com/folder/m3sij67rizpb4) go in data/raw/xjtu/work and are unpacked from there.
 XJTU_URLS = ("https://www.dropbox.com/sh/qka3b73wuvn5l7a/AADr6oXKbafhOlrBLCNgonzua?dl=1",)
+XJTU_MEDIAFIRE = "https://www.mediafire.com/folder/m3sij67rizpb4/XJTU-SY_Bearing_Datasets"
 IMS_URL = "https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip"
 # Which channel is which bearing, and which bearing failed how, per the IMS readme (checked in RESULTS.md).
 IMS_KEEP = {
@@ -378,12 +387,82 @@ def _unpack_all(archive: Path, work: Path) -> None:
                 log(f"  could not unpack {a.relative_to(work)} (left in place)")
 
 
+def _extract_volumes(volumes: list[Path], work: Path) -> int:
+    """Multi-volume RAR (XJTU-SY's MediaFire copy): bsdtar opens one file and stops at the end of part 1, so
+    hand libarchive every volume at once (archive_read_open_filenames) through ctypes. Returns files written.
+    """
+    import ctypes
+    import ctypes.util
+
+    lib = ctypes.CDLL(ctypes.util.find_library("archive") or "libarchive.so")
+    lib.archive_read_new.restype = ctypes.c_void_p
+    lib.archive_entry_pathname.restype = ctypes.c_char_p
+    lib.archive_error_string.restype = ctypes.c_char_p
+    for f in ("archive_read_support_format_all", "archive_read_support_filter_all", "archive_read_free"):
+        getattr(lib, f).argtypes = [ctypes.c_void_p]
+    lib.archive_read_open_filenames.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_char_p),
+        ctypes.c_size_t,
+    ]
+    lib.archive_read_next_header.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+    lib.archive_entry_pathname.argtypes = [ctypes.c_void_p]
+    lib.archive_entry_set_pathname.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+    lib.archive_read_extract.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+    lib.archive_error_string.argtypes = [ctypes.c_void_p]
+    names = (ctypes.c_char_p * (len(volumes) + 1))(*[str(v).encode() for v in volumes], None)
+    a = lib.archive_read_new()
+    lib.archive_read_support_format_all(a)
+    lib.archive_read_support_filter_all(a)
+    if lib.archive_read_open_filenames(a, names, 1 << 20) != 0:
+        raise RuntimeError(f"libarchive could not open {volumes[0].name}: {lib.archive_error_string(a)}")
+    work.mkdir(parents=True, exist_ok=True)
+    entry, n = ctypes.c_void_p(), 0
+    try:
+        while (r := lib.archive_read_next_header(a, ctypes.byref(entry))) != 1:  # 1 = ARCHIVE_EOF
+            if r < -20:  # ARCHIVE_FAILED / ARCHIVE_FATAL
+                raise RuntimeError(f"libarchive: {lib.archive_error_string(a)}")
+            name = lib.archive_entry_pathname(entry).decode()
+            if name.startswith(("/", "\\")) or ".." in Path(name).parts:
+                raise RuntimeError(f"unsafe path in archive: {name}")
+            lib.archive_entry_set_pathname(entry, str(work / name).encode())
+            if lib.archive_read_extract(a, entry, 0) < -20:
+                raise RuntimeError(f"libarchive: {name}: {lib.archive_error_string(a)}")
+            n += 1
+    finally:
+        lib.archive_read_free(a)
+    return n
+
+
 def _femto_csv(path: Path) -> tuple[float, np.ndarray]:
     """acc_XXXXX.csv: hour, minute, second, microsecond, horizontal g, vertical g (some files use ';')."""
     text = path.read_text(encoding="utf-8")
     x = np.loadtxt(io.StringIO(text.replace(";", ",")), delimiter=",", dtype=np.float64)
     secs = x[0, 0] * 3600 + x[0, 1] * 60 + x[0, 2] + x[0, 3] * 1e-6
     return float(secs), x[:, 4].astype(np.float32)
+
+
+def _femto_times(secs: "Sequence[float]") -> np.ndarray:
+    """Clock seconds of each snapshot -> seconds since the run began.
+
+    A run that crosses midnight wraps from ~24 h to ~0 h; only that counts as a new day. A few files carry a
+    stamp out of order (Bearing1_1 acc_02121/02122 say 09:38:46 in a 15:32 run): those take the time halfway
+    between their good neighbours instead of being read as a day boundary.
+    """
+    t = np.array(secs, dtype=np.float64)
+    wrap = (np.diff(t) < -3600) & (t[:-1] > 20 * 3600) & (t[1:] < 4 * 3600)
+    t = t + 86_400 * np.concatenate([[0], np.cumsum(wrap)])
+    good = np.ones(len(t), dtype=bool)
+    last = t[0]
+    for i in range(1, len(t)):
+        if t[i] <= last:
+            good[i] = False
+        else:
+            last = t[i]
+    if not good.all():
+        idx = np.arange(len(t))
+        t[~good] = np.interp(idx[~good], idx[good], t[good])
+    return t - t[0]
 
 
 def femto() -> None:
@@ -397,7 +476,17 @@ def femto() -> None:
     if (dest / "meta.json").exists():
         log("femto: already prepared")
         return
-    z = fetch_parallel(FEMTO_URL, dest / "femto.zip", 8)
+    sources = ((FEMTO_URL, dest / "femto.zip"), (FEMTO_MIRROR, dest / "femto_github.zip"))
+    source, z = next(((u, f) for u, f in sources if f.exists()), (None, None))
+    for url, out in sources if z is None else ():
+        try:
+            z = fetch_parallel(url, out, 8) if url == FEMTO_URL else fetch(url, out, tries=4)
+            source = url
+            break
+        except (OSError, SystemExit) as e:  # urllib's HTTPError (e.g. 403) is an OSError
+            log(f"femto: {url} failed: {e}")
+    if z is None:
+        sys.exit("femto: no source could be downloaded")
     work = dest / "work"
     log("femto: unpacking")
     _unpack_all(z, work)
@@ -414,16 +503,15 @@ def femto() -> None:
         )
         if rank > old_rank:
             found[d.name] = d
-    meta: dict = {"source": FEMTO_URL, "bearings": {}}
+    meta: dict = {"source": source, "bearings": {}}
     for name, d in sorted(found.items()):
         files = sorted(d.glob("acc_*.csv"))
         secs, snaps = zip(*(_femto_csv(f) for f in files), strict=True)
-        t = np.array(secs)
-        t = t + 86_400 * np.concatenate([[0], np.cumsum(np.diff(t) < -3600)])  # runs that cross midnight
-        np.save(dest / f"{name}_t.npy", t - t[0])
+        t = _femto_times(secs)
+        np.save(dest / f"{name}_t.npy", t)
         np.save(dest / f"{name}.npy", np.stack(snaps).astype(np.float16))
         split = "learning" if "learn" in str(d).lower() else "test"
-        meta["bearings"][name] = {"snapshots": len(files), "hours": round(float(t[-1] - t[0]) / 3600, 2),
+        meta["bearings"][name] = {"snapshots": len(files), "hours": round(float(t[-1]) / 3600, 2),
                                   "set": split, "folder": str(d.relative_to(work))}  # fmt: skip
         log(f"femto {name}: {len(files)} snapshots, {meta['bearings'][name]['hours']} h ({split})")
     if not meta["bearings"]:
@@ -432,6 +520,14 @@ def femto() -> None:
     shutil.rmtree(work)
     z.unlink()
     log("femto: done")
+
+
+def _xjtu_csv(path: Path) -> np.ndarray:
+    """Horizontal channel of one XJTU-SY snapshot; empty if the file is torn (cut short or NUL-padded)."""
+    try:
+        return np.loadtxt(path, delimiter=",", skiprows=1, usecols=0, dtype=np.float32)
+    except ValueError:
+        return np.zeros(0, dtype=np.float32)
 
 
 def xjtu() -> None:
@@ -446,6 +542,20 @@ def xjtu() -> None:
         log("xjtu: already prepared")
         return
     work = dest / "work"
+    vols = sorted(work.glob("*.part*.rar")) if work.exists() else []
+    if vols and not any(work.rglob("*.csv")):  # archives put here by hand (e.g. the MediaFire copy)
+        log(f"xjtu: unpacking {len(vols)} RAR volumes")
+        try:
+            log(f"xjtu: {_extract_volumes(vols, work)} files unpacked")
+        except RuntimeError as e:
+            # libarchive 3.8 stops with "Header CRC error" at the part05 -> part06 boundary of this copy, whose
+            # volumes match the published SHA-256. Each volume read alone gives every file that lies inside it;
+            # a file torn at the error is dropped below by its row count.
+            log(f"xjtu: {e}; reading each volume on its own")
+            for v in vols:
+                log(f"xjtu: {v.name}: {_extract_volumes([v], work)} files")
+        for v in vols:
+            v.unlink()
     if not work.exists() or not any(work.rglob("*.csv")):
         for url in XJTU_URLS:
             try:
@@ -455,16 +565,23 @@ def xjtu() -> None:
                 break
             except (SystemExit, subprocess.CalledProcessError) as e:
                 log(f"xjtu: {url} failed: {e}")
-    meta: dict = {"sources": list(XJTU_URLS), "bearings": {}}
+    meta: dict = {"sources": [*XJTU_URLS, XJTU_MEDIAFIRE] if vols else list(XJTU_URLS), "bearings": {}}
     for d in sorted(p for p in work.rglob("Bearing*_*") if p.is_dir() and any(p.glob("*.csv"))):
         files = sorted(d.glob("*.csv"), key=lambda f: int(re.sub(r"\D", "", f.stem) or 0))
-        snaps = [np.loadtxt(f, delimiter=",", skiprows=1, usecols=0, dtype=np.float32) for f in files]
-        n = min(len(s) for s in snaps)
-        np.save(dest / f"{d.name}.npy", np.stack([s[:n] for s in snaps]).astype(np.float16))
-        np.save(dest / f"{d.name}_t.npy", 60.0 * np.arange(len(files)))
-        meta["bearings"][d.name] = {"snapshots": len(files), "hours": round(len(files) / 60, 2),
-                                    "condition": d.parent.name}  # fmt: skip
-        log(f"xjtu {d.name}: {len(files)} snapshots ({d.parent.name})")
+        snaps = [_xjtu_csv(f) for f in files]
+        n = int(
+            np.median([len(s) for s in snaps])
+        )  # 32,768 points; a short file is torn, not a short snapshot
+        keep = [i for i, s in enumerate(snaps) if len(s) >= n]
+        dropped = [f.name for f, s in zip(files, snaps, strict=True) if len(s) < n]
+        minute = np.array([int(re.sub(r"\D", "", files[i].stem)) - 1 for i in keep], dtype=np.float64)
+        np.save(dest / f"{d.name}.npy", np.stack([snaps[i][:n] for i in keep]).astype(np.float16))
+        np.save(dest / f"{d.name}_t.npy", 60.0 * minute)  # file n.csv is minute n-1 of the run
+        meta["bearings"][d.name] = {"snapshots": len(keep), "hours": round(float(minute[-1] + 1) / 60, 2),
+                                    "condition": d.parent.name, "dropped_torn_files": dropped}  # fmt: skip
+        log(
+            f"xjtu {d.name}: {len(keep)} snapshots ({d.parent.name}){f', dropped torn {dropped}' if dropped else ''}"
+        )
     if not meta["bearings"]:
         sys.exit("xjtu: no Bearing*/<n>.csv folders found; download by hand into data/raw/xjtu/work")
     (dest / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
