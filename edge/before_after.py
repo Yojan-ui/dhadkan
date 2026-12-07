@@ -131,7 +131,14 @@ def bearings_section(rec: dict[str, Any], name: str) -> list[str]:
     r, b = rec["chosen_rule"], rec["before_rule"]
     out = [
         f"Record: `docs/runs/{name}`. Rule before: 3-snapshot mean >= {b['level']} held {b['hold_snapshots']} snapshots. "
-        f"Rule after (chosen on calibration bearings only): >= {r['level']} held {r['hold_snapshots']}.",
+        f"Rule after (chosen on calibration bearings only): smoothed over {r.get('smooth_snapshots', 3)} snapshots "
+        f">= {r['level']} held {r['hold_snapshots']}"
+        + (
+            "."
+            if r.get("met_limits", True)
+            else f" (NO rule met both limits: early-alarm share <= {r['limits']['early_alarm_share_max']} and warning on "
+            f">= {r['limits']['warned_share_min']} of the bearings; this is the one with the fewest early alarms)."
+        ),
         "Lead share = (end of run - first alarm) / life. Early-alarm share = alarm on between the healthy start and "
         "half the life (a proxy for false alarms: no set labels when wear began).",
         "",
@@ -163,7 +170,7 @@ def classify_section(rec: dict[str, Any], name: str) -> list[str]:
         f"Record: `docs/runs/{name}`. Trained on {rec['train_clips']} labelled clips of {len(rec['train_machines'])} "
         f"development machines; tested on {rec['test_clips']} clips of {len(rec['test_machines'])} machines none of the "
         f"models ever heard. Pretrained network: {rec['pretrained']}. In %, operating point p >= 0.5 "
-        "(detector: risk >= 1).",
+        "(@fa5: the level 5% of the development machines' normal clips reach; detector: risk >= 1).",
         "",
         "| model | AUC | pAUC | precision | recall | false alarms | F1 | calibration error |",
         "|---|---|---|---|---|---|---|---|",

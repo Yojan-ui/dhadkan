@@ -29,7 +29,10 @@ Protocol (nothing about the test machines is used to fit or choose anything):
     fold that predicts it; the stacker learns from those.
   * TEST: the official evaluation test clips of the 12 UNSEEN machines (IDs 01, 03, 05), with the official
     ground truth. Each unseen machine contributes only its own NORMAL training clips (for its normal scale).
-  * Operating point: probability >= 0.5 (the ensemble is calibrated). The detector alarms at risk >= 1.
+  * Operating points: probability >= 0.5 (the ensemble is calibrated on the development clips, which are
+    mostly faulty, so this point raises many alarms), and "@fa5": the probability only 5% of the development
+    machines' normal clips reach, for a shed where faults are rare. The runtime model alarms at @fa5.
+    The detector alarms at risk >= 1.
   * Measures: AUC, pAUC (DCASE), precision, recall, false-alarm rate, F1, confusion matrix, Brier score and
     expected calibration error (10 bins), per machine type and overall.
 """
@@ -64,6 +67,7 @@ CNN_EPOCHS = 12
 N_FOLDS = 4
 EPS = 1e-4
 RUNTIME_MEMBERS = ("gbm", "detector")
+FA_TARGET = 0.05
 
 
 # ------------------------------------------------------------------------------------- per-machine scale
@@ -264,7 +268,11 @@ def stack(
     Z_dev = np.column_stack([logit(members[n]["oof"]) for n in names])
     Z_new = np.column_stack([logit(members[n]["test"]) for n in names])
     lr = LogisticRegression(C=1.0, max_iter=2000).fit(Z_dev, y_dev)
-    return {"names": names, "model": lr, "test": lr.predict_proba(Z_new)[:, 1],
+    # a second operating point for a shed where faults are rare: the level only 5% of the development
+    # machines' NORMAL clips reach (out-of-fold member outputs; the stacker itself saw them, a mild optimism)
+    p_dev = lr.predict_proba(Z_dev)[:, 1]
+    thr5 = float(np.quantile(p_dev[y_dev == 0], 1 - FA_TARGET))
+    return {"names": names, "model": lr, "test": lr.predict_proba(Z_new)[:, 1], "thr_fa5": round(thr5, 4),
             "weights": dict(zip(names, lr.coef_[0].round(4).tolist(), strict=True)),
             "intercept": round(float(lr.intercept_[0]), 4)}  # fmt: skip
 
@@ -311,8 +319,10 @@ def report(
         "detector": (risk, risk >= 1.0, None),
         "ensemble": (ens["test"], ens["test"] >= 0.5, ens["test"]),
     }
+    scores["ensemble@fa5"] = (ens["test"], ens["test"] >= ens["thr_fa5"], None)
     if runtime is not None:
         scores["runtime"] = (runtime["test"], runtime["test"] >= 0.5, runtime["test"])
+        scores["runtime@fa5"] = (runtime["test"], runtime["test"] >= runtime["thr_fa5"], None)
     for n, m in members.items():
         if n != "detector":
             scores[n] = (m["test"], m["test"] >= 0.5, m["test"])
@@ -358,7 +368,7 @@ def main() -> None:
     if "cnn" in members:
         members["cnn"]["model"].save(OUT / "cnn.keras")
     joblib.dump({"gbm": members["gbm"]["model"], "stacker": rt["model"], "names": rt["names"],
-                 "types": DCASE, "record": None}, OUT / "runtime.joblib")  # fmt: skip
+                 "types": DCASE, "record": None, "alarm_p": rt["thr_fa5"]}, OUT / "runtime.joblib")  # fmt: skip
 
     from .train import _code_hash, _git_rev
 
@@ -369,8 +379,10 @@ def main() -> None:
         "train_machines": sorted(set(tab["unit"][~tab["unseen"]])), "test_machines": sorted(set(tab["unit"][tab["unseen"]])),
         "detector": tab["detector"], "pretrained": emb_name or "not on disk (python -m edge.pretrained fetch)",
         "cnn": "skipped (--no-cnn)" if wins is None else {"epochs": CNN_EPOCHS, "windows_per_clip": int(wins.shape[1])},
-        "ensemble": {"members": ens["names"], "weights_on_logits": ens["weights"], "intercept": ens["intercept"]},
+        "ensemble": {"members": ens["names"], "weights_on_logits": ens["weights"], "intercept": ens["intercept"],
+                     "alarm_p_at_5pct_dev_false_alarms": ens["thr_fa5"]},
         "runtime": {"members": rt["names"], "weights_on_logits": rt["weights"], "intercept": rt["intercept"],
+                    "alarm_p_at_5pct_dev_false_alarms": rt["thr_fa5"],
                     "note": "the model the dashboard and agent use per reading (edge/models/health/runtime.joblib)"},
         "unseen_machines": res, "seconds": round(time.time() - t0, 1),
     }  # fmt: skip
@@ -379,7 +391,7 @@ def main() -> None:
     out.write_text(json.dumps(rec, indent=1), encoding="utf-8")
     bundle = joblib.load(OUT / "runtime.joblib")
     bundle["record"] = f"docs/runs/{out.name}"
-    bundle["unseen"] = res["runtime"]["overall"]
+    bundle["unseen"] = res["runtime@fa5"]["overall"]
     joblib.dump(bundle, OUT / "runtime.joblib")
     print(out)
     print(
@@ -417,7 +429,8 @@ def judge(mtype: str, row: np.ndarray, normal_rows: np.ndarray, risk: float | No
     cols = {"gbm": logit(p_gbm), "detector": logit(detector_p(risk)).reshape(1)}
     p = float(b["stacker"].predict_proba(np.column_stack([cols[n] for n in b["names"]]))[0, 1])
     sure = max(p, 1 - p)
-    return {"p_faulty": round(p, 3), "says": "faulty" if p >= 0.5 else "healthy",
+    alarm = float(b.get("alarm_p", 0.5))  # set where ~5% of normal readings would cross it (faults are rare)
+    return {"p_faulty": round(p, 3), "says": "faulty" if p >= alarm else "healthy", "alarm_p": round(alarm, 3),
             "confidence": "high" if sure >= 0.9 else "medium" if sure >= 0.7 else "low",
             "model": "gradient-boosted trees + this machine's detector, calibrated (edge/classify.py)",
             "record": b.get("record"), "on_unseen_machines": b.get("unseen")}  # fmt: skip
