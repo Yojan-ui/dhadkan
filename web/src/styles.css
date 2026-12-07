@@ -1916,15 +1916,15 @@ body:has(.lite) {
 }
 .scene-hint {
   position: absolute;
-  right: 14px;
-  bottom: 18px;
+  right: 16px;
+  bottom: 50px;
   z-index: 3;
   color: #77726a;
   pointer-events: none;
 }
 .sim-chip {
   position: absolute;
-  top: 18px;
+  bottom: 14px;
   right: 14px;
   z-index: 3;
   display: inline-flex;
@@ -1969,9 +1969,8 @@ body:has(.lite) {
   padding: 4px 9px;
   box-shadow: 0 0 18px rgba(254, 81, 1, 0.35);
 }
-.has-panel .sim-chip,
-.body.with-right .sim-chip {
-  right: 14px;
+.body.with-right .scene-hint {
+  display: none;
 }
 .kpi.wide {
   min-width: 0;

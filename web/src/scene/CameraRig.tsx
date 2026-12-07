@@ -33,6 +33,7 @@ export function CameraRig({ goal, view, reduced }: { goal: Goal; view: View; red
   const phase = useRef(0); // orbit time accumulated while not paused
   const key = useMemo(() => JSON.stringify(view), [view]);
   const intro = useRef(true);
+  const introFrom = useRef(false);
 
   useEffect(() => {
     fly.current = null; // start a flight on the next frame, from wherever the camera is
@@ -77,16 +78,18 @@ export function CameraRig({ goal, view, reduced }: { goal: Goal; view: View; red
       .applyAxisAngle(new THREE.Vector3(0, 1, 0), reduced ? 0 : angle);
     const want = goal.target.clone().add(off);
     if (fly.current === null) {
-      if (intro.current && !reduced) {
-        // start high and off to one side, then swoop down onto the framed view
+      if (intro.current && !introFrom.current && !reduced) {
+        // start high and off to one side, then swoop down onto the framed view (once: a goal that changes
+        // mid-swoop, e.g. the column measuring itself, carries on from where the camera is)
         const off0 = want
           .clone()
           .sub(goal.target)
-          .applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.75);
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.9);
         camera.position
           .copy(goal.target)
-          .addScaledVector(off0, 1.9)
-          .add(new THREE.Vector3(0, 10, 0));
+          .addScaledVector(off0, 1.55)
+          .add(new THREE.Vector3(0, 6, 0));
+        introFrom.current = true;
       }
       fly.current = { t0: now, p0: camera.position.clone(), q0: controls.target.clone() };
     }
