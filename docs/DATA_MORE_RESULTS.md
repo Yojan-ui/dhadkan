@@ -60,32 +60,34 @@ Recall and false alarms at the alarm level (risk >= 1). In %.
 
 ## Early warning on run-to-failure bearings
 
-Record: `docs/runs/bearings_20261207T093858Z.json`. Rule before: 3-snapshot mean >= 1.0 held 6 snapshots. Rule after (chosen on calibration bearings only): >= 1.0 held 3.
+Record: `docs/runs/bearings_20261207T115317Z.json`. Rule before: 3-snapshot mean >= 1.0 held 6 snapshots. Rule after (chosen on calibration bearings only): smoothed over 3 snapshots >= 8.0 held 3.
 Lead share = (end of run - first alarm) / life. Early-alarm share = alarm on between the healthy start and half the life (a proxy for false alarms: no set labels when wear began).
 
 | bearings | n | warned before -> after | median lead (h) | median lead share | early-alarm share |
 |---|---|---|---|---|---|
-| ims_only | 4 | 4 -> 4 | 620.836 -> 620.836 | 0.75 -> 0.75 | 0.4662 -> 0.4662 |
-| calibration | 10 | 10 -> 10 | 5.271 -> 5.398 | 0.812 -> 0.812 | 0.6267 -> 0.6267 |
-| held_out | 26 | 26 -> 26 | 2.949 -> 2.978 | 0.82 -> 0.865 | 0.7736 -> 0.7736 |
-| all | 36 | 36 -> 36 | 3.425 -> 3.542 | 0.82 -> 0.861 | 0.7328 -> 0.7328 |
-| FEMTO-ST PRONOSTIA | 17 | 17 -> 17 | 2.936 -> 2.961 | 0.835 -> 0.862 | 0.7108 -> 0.7108 |
-| NASA IMS | 4 | 4 -> 4 | 620.836 -> 620.836 | 0.75 -> 0.75 | 0.4662 -> 0.4662 |
-| XJTU-SY | 15 | 15 -> 15 | 2.383 -> 2.383 | 0.868 -> 0.869 | 0.8288 -> 0.8288 |
+| ims_only | 4 | 4 -> 4 | 620.836 -> 57.416 | 0.75 -> 0.1 | 0.4662 -> 0.0 |
+| calibration | 10 | 10 -> 10 | 5.271 -> 2.843 | 0.812 -> 0.051 | 0.6267 -> 0.003 |
+| held_out | 26 | 26 -> 25 | 2.949 -> 0.978 | 0.82 -> 0.402 | 0.7736 -> 0.1518 |
+| all | 36 | 36 -> 35 | 3.425 -> 1.617 | 0.82 -> 0.341 | 0.7328 -> 0.1105 |
+| FEMTO-ST PRONOSTIA | 17 | 17 -> 16 | 2.936 -> 0.232 | 0.835 -> 0.141 | 0.7108 -> 0.0384 |
+| NASA IMS | 4 | 4 -> 4 | 620.836 -> 57.416 | 0.75 -> 0.1 | 0.4662 -> 0.0 |
+| XJTU-SY | 15 | 15 -> 15 | 2.383 -> 1.65 | 0.868 -> 0.437 | 0.8288 -> 0.2216 |
 
 IMS test-2 bearings that never failed (every alarm is false), alarm share after the healthy start:
 
-- ims/2nd_test/b2: 36.2% -> 36.2%
-- ims/2nd_test/b3: 85.4% -> 85.4%
-- ims/2nd_test/b4: 45.3% -> 45.3%
+- ims/2nd_test/b2: 36.2% -> 14.6%
+- ims/2nd_test/b3: 85.4% -> 14.3%
+- ims/2nd_test/b4: 45.3% -> 29.0%
 
 ## Healthy or faulty: classifiers on unseen machines
 
-Record: `docs/runs/classify_20261207T114727Z.json`. Trained on 4900 labelled clips of 16 development machines; tested on 3893 clips of 12 machines none of the models ever heard. Pretrained network: yamnet_savedmodel. In %, operating point p >= 0.5 (detector: risk >= 1).
+Record: `docs/runs/classify_20261207T121400Z.json`. Trained on 4900 labelled clips of 16 development machines; tested on 3893 clips of 12 machines none of the models ever heard. Pretrained network: yamnet_savedmodel. In %, operating point p >= 0.5 (@fa5: the level 5% of the development machines' normal clips reach; detector: risk >= 1).
 
 | model | AUC | pAUC | precision | recall | false alarms | F1 | calibration error |
 |---|---|---|---|---|---|---|---|
 | detector | 73.5 | 74.7 | 96.9 | 52.6 | 3.7 | 68.2 | n/a |
+| ensemble@fa5 | 82.7 | 76.1 | 93.9 | 62.2 | 9.0 | 74.8 | n/a |
+| runtime@fa5 | 80.1 | 74.2 | 93.8 | 58.9 | 8.6 | 72.3 | n/a |
 | gbm | 81.8 | 71.2 | 93.5 | 63.0 | 9.7 | 75.3 | 25.0 |
 | yamnet | 64.8 | 54.9 | 80.7 | 45.7 | 24.2 | 58.4 | 32.0 |
 | cnn | 81.2 | 70.9 | 84.0 | 75.6 | 31.9 | 79.6 | 8.3 |
