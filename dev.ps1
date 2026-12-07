@@ -8,7 +8,7 @@
   .\dev.ps1 lint         # ruff, black --check, eslint, prettier --check, tsc -b (zero warnings)
   .\dev.ps1 demo-ims     # Digital Twin + NASA IMS bearing failure + agent (what npm run demo runs)
 
-  Tasks: setup data data-more more-data bearings before-after demo-data train results demo demo-ims serve dev
+  Tasks: setup data data-more more-data bearings before-after classifiers demo-data train results demo demo-ims serve dev
          test lint fmt clean compare rul
          mill mill-pack eval-agent llm-check kb-build
          kb-search demo-agents tunnel live-trial fan-trial voice-models
@@ -111,6 +111,13 @@ switch ($Task) {
     "rul" { Assert-Venv; Invoke-Native $Py @("-m", "edge.rul") }
     "data-more" { Assert-Venv; Invoke-Native $Py @("-m", "data.real", "dcase2020-full", "dcase2020-eval", "femto", "xjtu") }
     "bearings" { Assert-Venv; Invoke-Native $Py @("-m", "edge.bearings") }
+    "classifiers" {
+        Assert-Venv
+        & $Py -m edge.pretrained fetch  # optional: the classifiers run without it and say so
+        Invoke-Native $Py @("-m", "edge.classify")
+        Invoke-Native $Py @("-m", "edge.faultmodels")
+        Invoke-Native $Py @("-m", "edge.before_after")
+    }
     "before-after" { Assert-Venv; Invoke-Native $Py @("-m", "edge.before_after") }
     "more-data" {
         Assert-Venv

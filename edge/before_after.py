@@ -10,6 +10,9 @@ Sections:
      IDs 01/03/05. "Before" is the compare record run with DHADKAN_TRAIN_PER_ID=100 (the 16 Nov amount of
      training data and the 16 Nov autoencoders); "after" is the newest record with no cap.
   4. Early warning on run-to-failure bearings (edge/bearings.py).
+  5. Healthy or faulty on the 12 unseen machines: supervised classifiers and their ensemble vs the
+     detector (edge/classify.py).
+  6. Which bearing fault: the stronger models vs the current random forest, three tests (edge/faultmodels.py).
 """
 
 import argparse
@@ -154,6 +157,68 @@ def bearings_section(rec: dict[str, Any], name: str) -> list[str]:
     return out
 
 
+def classify_section(rec: dict[str, Any], name: str) -> list[str]:
+    res = rec["unseen_machines"]
+    out = [
+        f"Record: `docs/runs/{name}`. Trained on {rec['train_clips']} labelled clips of {len(rec['train_machines'])} "
+        f"development machines; tested on {rec['test_clips']} clips of {len(rec['test_machines'])} machines none of the "
+        f"models ever heard. Pretrained network: {rec['pretrained']}. In %, operating point p >= 0.5 "
+        "(detector: risk >= 1).",
+        "",
+        "| model | AUC | pAUC | precision | recall | false alarms | F1 | calibration error |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    order = [
+        "detector",
+        *[n for n in res if n not in ("detector", "ensemble", "runtime")],
+        "runtime",
+        "ensemble",
+    ]
+    for n in order:
+        if n not in res:
+            continue
+        o = res[n]["overall"]
+        out.append(f"| {n} | {pct(o['auc'])} | {pct(o['pauc'])} | {pct(o['precision'])} | {pct(o['recall'])} "
+                   f"| {pct(o['false_alarm_rate'])} | {pct(o['f1'])} | {pct(o.get('ece'))} |")  # fmt: skip
+    best = "ensemble" if "ensemble" in res else order[-1]
+    out += ["", f"Per machine type ({best} vs detector, AUC %):", ""]
+    for t in ("fan", "pump", "slider", "valve"):
+        if t in res[best] and t in res["detector"]:
+            c = res[best][t]["confusion"]
+            out.append(f"- {t}: {pct(res['detector'][t]['auc'])} -> {pct(res[best][t]['auc'])}; confusion at p >= 0.5: "
+                       f"{c['normal_as_normal']} normal ok, {c['normal_as_faulty']} false alarms, "
+                       f"{c['faulty_as_normal']} missed, {c['faulty_as_faulty']} caught")  # fmt: skip
+    return out
+
+
+def faultmodels_section(rec: dict[str, Any], name: str) -> list[str]:
+    out = [
+        f"Record: `docs/runs/{name}`. Classes: {', '.join(rec['classes'])}. Window-level, pooled over folds. In %.",
+        "",
+    ]
+    for test, title in (("leave_one_load_out", "Unseen load (easy: same damaged bearings at every load)"),
+                        ("leave_one_size_out", "Unseen fault size (hard: a damage never seen in training)")):  # fmt: skip
+        out += [f"**{title}**", "", "| model | accuracy | macro F1 | " + " | ".join(f"{c} recall" for c in rec["classes"]) + " |",
+                "|---" * (3 + len(rec["classes"])) + "|"]  # fmt: skip
+        for m, r in rec[test]["pooled"].items():
+            rc = [pct((r["per_class"].get(c) or {}).get("recall")) for c in rec["classes"]]
+            out.append(f"| {m} | {pct(r['accuracy'])} | {pct(r['macro_f1'])} | " + " | ".join(rc) + " |")
+        out.append("")
+    ims = rec.get("ims_cross_rig")
+    if ims:
+        out += [
+            "**Other rig (NASA IMS, trained on CWRU only)**",
+            "",
+            "| model | accuracy | macro F1 | majority call per bearing (truth in brackets) |",
+            "|---|---|---|---|",
+        ]
+        for m in ("rf_order", "gbm_transfer", "ensemble_transfer"):
+            r = ims[m]
+            calls = "; ".join(f"{w} {v} ({ims['truth'][w]})" for w, v in r["per_bearing_majority"].items())
+            out.append(f"| {m} | {pct(r['accuracy'])} | {pct(r['macro_f1'])} | {calls} |")
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--before-eval", default=DEFAULT_BEFORE_EVAL)
@@ -183,6 +248,17 @@ def main() -> None:
             *bearings_section(_load(bear[-1]), bear[-1].name),
             "",
         ]
+    cl = sorted(RUNS.glob("classify_*.json"))
+    if cl:
+        lines += [
+            "## Healthy or faulty: classifiers on unseen machines",
+            "",
+            *classify_section(_load(cl[-1]), cl[-1].name),
+            "",
+        ]
+    fm = sorted(RUNS.glob("faultmodels_*.json"))
+    if fm:
+        lines += ["## Which bearing fault", "", *faultmodels_section(_load(fm[-1]), fm[-1].name), ""]
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(OUT)
 

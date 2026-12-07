@@ -31,7 +31,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
-from edge import adapt, rul, summary
+from edge import adapt, classify, rul, summary
 from edge.baseline import BaselineStore
 from edge.detectors import AE_COL, WIDTH
 from edge.summary import S
@@ -323,7 +323,16 @@ class Brain:
             state = self.base.operating_state(mid)
         except KeyError:
             state = None
-        return h | {"explanation": ex, "operating_state": state}
+        verdict = None
+        if (
+            v and last and last["risk"] is not None
+        ):  # second opinion: the supervised classifier (edge/classify.py)
+            try:
+                verdict = classify.judge(self.c.machines[mid]["type"], self.base.vectors([last["id"]])[0],
+                                         self.base.vectors(v[0]["reading_ids"]), last["risk"])  # fmt: skip
+            except Exception:  # a missing or incompatible model never breaks the assessment
+                verdict = None
+        return h | {"explanation": ex, "operating_state": state, "classifier": verdict}
 
     def on_tick(self, tick: int, out: dict[str, tuple[np.ndarray, dict[str, Any]]]) -> None:
         with self.lock:
