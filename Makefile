@@ -5,7 +5,7 @@ PYTHON  ?= $(shell command -v python3.12 2>/dev/null || command -v python3 2>/de
 PORT    ?= 8600
 WEB_SRC := $(shell find web/src web/index.html web/public -type f 2>/dev/null) web/package.json web/vite.config.ts
 
-.PHONY: setup data data-more more-data bearings before-after demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models tts-eval wa-web lyzr-setup device-key
+.PHONY: setup data data-more more-data bearings before-after classifiers demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models tts-eval wa-web lyzr-setup device-key
 
 setup:                       ## venv, Python and web dependencies
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 12) else "Python 3.12+ needed: make setup PYTHON=/path/to/python3.12")'
@@ -70,6 +70,12 @@ more-data:                   ## the whole before/after run: capped compare, retr
 	$(PY) -m edge.compare
 	$(PY) -m edge.bearings
 	$(PY) -m edge.results
+	$(PY) -m edge.before_after
+
+classifiers:                 ## supervised healthy/faulty + fault-type models, tested on unseen machines (after more-data)
+	-$(PY) -m edge.pretrained fetch
+	$(PY) -m edge.classify
+	$(PY) -m edge.faultmodels
 	$(PY) -m edge.before_after
 
 rul:                         ## time to maintenance threshold, leave one NASA IMS bearing out

@@ -23,3 +23,32 @@ MATCH_QUANTILE = 0.99  # registry flag = above 99th pct of similarity on held-ou
 PAUC_MAX_FPR = 0.1  # DCASE convention
 
 MACHINE_TYPES = ("pump", "fan", "valve", "slider", "gearbox")
+
+
+def latest_eval(runs: Path = RUNS) -> tuple[dict | None, list[Path]]:
+    """The newest evaluation record of each machine type, merged into one, and the files it came from.
+
+    `edge.train --types X` records only the types it trained (types are retrained as their data lands), so the
+    newest eval_*.json alone can hold a single type. Top-level fields (run_id, code hash, ...) are the newest
+    file's; each type's block is from the newest file that has that type.
+    """
+    import json
+
+    merged: dict | None = None
+    used: list[Path] = []
+    for p in sorted(runs.glob("eval_*.json"), reverse=True):
+        rec = json.loads(p.read_text(encoding="utf-8"))
+        new = {t: r for t, r in rec.get("types", {}).items() if merged is None or t not in merged["types"]}
+        if not new:
+            continue
+        if merged is None:
+            merged = {**rec, "types": {}}
+        merged["types"].update(new)
+        used.append(p)
+    if merged is not None:
+        order = [t for t in MACHINE_TYPES if t in merged["types"]] + [
+            t for t in merged["types"] if t not in MACHINE_TYPES
+        ]
+        merged["types"] = {t: merged["types"][t] for t in order}
+        merged["merged_from"] = [p.name for p in used]
+    return merged, used

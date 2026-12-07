@@ -162,3 +162,24 @@ def test_xjtu_drops_a_torn_file_and_keeps_minutes(tmp_path, monkeypatch):
     assert list(t) == [0, 60, 180, 240]
     meta = json.loads((tmp_path / "xjtu" / "meta.json").read_text(encoding="utf-8"))
     assert meta["bearings"]["Bearing3_4"]["dropped_torn_files"] == ["3.csv"]
+
+
+def test_latest_eval_takes_the_newest_record_of_each_type(tmp_path):
+    import json
+
+    from edge.config import latest_eval
+
+    def rec(name, run_id, types):
+        body = {"run_id": run_id, "code_sha256": "x" * 12, "types": {t: {"tag": run_id} for t in types}}
+        (tmp_path / name).write_text(json.dumps(body), encoding="utf-8")
+
+    rec("eval_20261116T080746Z.json", "old", ["pump", "fan", "valve", "slider", "gearbox"])
+    rec("eval_20261207T093901Z.json", "a", ["pump", "gearbox"])
+    rec("eval_20261207T101916Z.json", "b", ["valve"])
+    ev, used = latest_eval(tmp_path)
+    assert ev["run_id"] == "b" and list(ev["types"]) == ["pump", "fan", "valve", "slider", "gearbox"]
+    assert {t: r["tag"] for t, r in ev["types"].items()} == {
+        "pump": "a", "fan": "old", "valve": "b", "slider": "old", "gearbox": "a"}  # fmt: skip
+    assert [p.name for p in used] == ["eval_20261207T101916Z.json", "eval_20261207T093901Z.json",
+                                      "eval_20261116T080746Z.json"]  # fmt: skip
+    assert latest_eval(tmp_path / "none") == (None, [])

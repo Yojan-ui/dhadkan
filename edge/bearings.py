@@ -35,9 +35,11 @@ from .config import RAW, RUNS
 
 BASELINE_FRAC = 0.10
 EARLY_MAX = 0.05
-LEVELS = (1.0, 1.5, 2.0, 3.0, 5.0)
-HOLDS = (3, 6, 12)
-BEFORE = (1.0, 6)
+LEVELS = (1.0, 1.5, 2.0, 3.0, 5.0, 8.0, 12.0, 20.0)
+HOLDS = (3, 12)
+SMOOTH = (3, 15, 60)  # rolling median over this many snapshots (causal), before the level test
+BEFORE = (1.0, 6, 3)  # the dashboard's rule until now: 3-snapshot mean >= 1.0 for 6 snapshots
+MIN_WARNED = 0.8
 N_BANDS = 32
 
 
@@ -68,8 +70,18 @@ def rolling3(r: np.ndarray) -> np.ndarray:
     return np.convolve(r, np.ones(3) / 3, mode="full")[: len(r)]
 
 
-def first_alarm(r: np.ndarray, level: float, hold: int) -> int | None:
-    above = rolling3(r) >= level
+def smooth(r: np.ndarray, k: int) -> np.ndarray:
+    """k = 3: the dashboard's 3-snapshot mean. Larger k: causal rolling median (past k snapshots only)."""
+    if k <= 3:
+        return rolling3(r)
+    from numpy.lib.stride_tricks import sliding_window_view
+
+    padded = np.concatenate([np.full(k - 1, r[0]), r])
+    return np.median(sliding_window_view(padded, k), axis=1)
+
+
+def first_alarm(r: np.ndarray, level: float, hold: int, k: int = 3) -> int | None:
+    above = smooth(r, k) >= level
     start = max(10, int(len(r) * BASELINE_FRAC))
     run = 0
     for i in range(start, len(r)):
@@ -79,12 +91,12 @@ def first_alarm(r: np.ndarray, level: float, hold: int) -> int | None:
     return None
 
 
-def judge(t_h: np.ndarray, r: np.ndarray, level: float, hold: int) -> dict[str, Any]:
+def judge(t_h: np.ndarray, r: np.ndarray, level: float, hold: int, k: int = 3) -> dict[str, Any]:
     life = float(t_h[-1] - t_h[0])
-    i = first_alarm(r, level, hold)
+    i = first_alarm(r, level, hold, k)
     n0 = max(10, int(len(r) * BASELINE_FRAC))
     half = int(np.searchsorted(t_h, t_h[0] + life / 2))
-    early = rolling3(r)[n0:half] >= level
+    early = smooth(r, k)[n0:half] >= level
     out: dict[str, Any] = {
         "life_h": round(life, 3),
         "early_alarm_share": round(float(early.mean()), 4) if len(early) else None,
@@ -163,23 +175,33 @@ def evaluate() -> dict[str, Any]:
     held = [s for s in series if s["group"] == "held_out"]
 
     grid = {}
-    for level, hold in itertools.product(LEVELS, HOLDS):
-        grid[f"{level}x{hold}"] = summarise([judge(s["t_h"], s["r"], level, hold) for s in cal])
+    for level, hold, k in itertools.product(LEVELS, HOLDS, SMOOTH):
+        grid[f"{level}x{hold}m{k}"] = summarise([judge(s["t_h"], s["r"], level, hold, k) for s in cal])
 
-    def key(k: str) -> tuple:
-        g = grid[k]
-        ok = (g["mean_early_alarm_share"] or 0) <= EARLY_MAX
-        return (ok, g["warned_share"], g["median_lead_share"] or 0, -(g["mean_early_alarm_share"] or 0))
+    def key(name: str) -> tuple:
+        g = grid[name]
+        early = g["mean_early_alarm_share"] or 0
+        ok = early <= EARLY_MAX and g["warned_share"] >= MIN_WARNED
+        # a rule that meets both limits wins on warnings and lead; otherwise the fewest early alarms among
+        # rules that still warn on at least MIN_WARNED of the bearings
+        return (
+            ok,
+            g["warned_share"] >= MIN_WARNED,
+            g["warned_share"] if ok else -early,
+            g["median_lead_share"] or 0,
+        )
 
     chosen = max(grid, key=key)
-    level, hold = float(chosen.split("x")[0]), int(chosen.split("x")[1])
+    lv, rest = chosen.split("x")
+    level, hold, k = float(lv), int(rest.split("m")[0]), int(rest.split("m")[1])
+    met = key(chosen)[0]
 
     per: dict[str, Any] = {}
     for s in series:
         per[s["name"]] = {"set": s["set"], "group": s["group"], "fault": s.get("fault"),
                           "snapshots": len(s["r"]),
                           "before": judge(s["t_h"], s["r"], *BEFORE),
-                          "after": judge(s["t_h"], s["r"], level, hold)}  # fmt: skip
+                          "after": judge(s["t_h"], s["r"], level, hold, k)}  # fmt: skip
 
     def agg(names: list[str], which: str) -> dict[str, Any]:
         return summarise([per[n][which] for n in names])
@@ -198,14 +220,21 @@ def evaluate() -> dict[str, Any]:
         n0 = max(10, int(len(r) * BASELINE_FRAC))
         healthy[name] = {
             "before_alarm_share": round(float((rolling3(r)[n0:] >= BEFORE[0]).mean()), 4),
-            "after_alarm_share": round(float((rolling3(r)[n0:] >= level).mean()), 4),
+            "after_alarm_share": round(float((smooth(r, k)[n0:] >= level).mean()), 4),
             "before_warned": first_alarm(r, *BEFORE) is not None,
-            "after_warned": first_alarm(r, level, hold) is not None,
+            "after_warned": first_alarm(r, level, hold, k) is not None,
             "note": "did not fail (shares a shaft with 2nd_test/b1, which did): every alarm here is false",
         }
     return {
-        "chosen_rule": {"level": level, "hold_snapshots": hold, "key": chosen},
-        "before_rule": {"level": BEFORE[0], "hold_snapshots": BEFORE[1]},
+        "chosen_rule": {
+            "level": level,
+            "hold_snapshots": hold,
+            "smooth_snapshots": k,
+            "key": chosen,
+            "met_limits": met,
+            "limits": {"early_alarm_share_max": EARLY_MAX, "warned_share_min": MIN_WARNED},
+        },
+        "before_rule": {"level": BEFORE[0], "hold_snapshots": BEFORE[1], "smooth_snapshots": BEFORE[2]},
         "grid_on_calibration": grid,
         "summary": {
             g: {"before": agg(n, "before"), "after": agg(n, "after")} for g, n in {**groups, **by_set}.items()

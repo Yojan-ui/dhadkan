@@ -402,12 +402,19 @@ class ToolBox:
         if not h:
             return {"status": "no_signal", "summary": "no assessed reading for this machine yet"}
         keep = ("status", "urgency", "severity", "trend", "confidence", "confidence_reasons", "evidence",
-                "recent_risk", "time_to_threshold", "next_inspection", "note")  # fmt: skip
+                "recent_risk", "time_to_threshold", "next_inspection", "note", "classifier")  # fmt: skip
         out = {k: h.get(k) for k in keep}
+        if not out.get("classifier"):
+            out.pop("classifier", None)
         out["evidence"] = (out.get("evidence") or [])[:5]
         tt = out.get("time_to_threshold") or {}
         out["summary"] = (f"{h.get('status')} ({h.get('urgency')}, {h.get('confidence')} confidence); "
                           f"time to threshold: {tt.get('status', 'unknown')}")  # fmt: skip
+        if out.get("classifier"):
+            c = out["classifier"]
+            out[
+                "summary"
+            ] += f"; classifier says {c['says']} (p faulty {c['p_faulty']}, {c['confidence']} confidence)"
         return out
 
     def t_get_spectrogram(self, machine_id: str) -> dict[str, Any]:
