@@ -66,6 +66,27 @@ def test_femto_csv_both_delimiters(tmp_path):
         assert np.allclose(x, [0, 0.1, 0.2, 0.3, 0.4])
 
 
+def test_extract_volumes_writes_into_work_and_refuses_escapes(tmp_path):
+    import zipfile
+
+    import pytest
+
+    ok = tmp_path / "ok.zip"
+    with zipfile.ZipFile(ok, "w") as z:
+        z.writestr(
+            "35Hz12kN/Bearing1_1/1.csv", "Horizontal_vibration_signals,Vertical_vibration_signals\n0.1,0.2\n"
+        )
+    work = tmp_path / "work"
+    assert real._extract_volumes([ok], work) == 1
+    assert (work / "35Hz12kN" / "Bearing1_1" / "1.csv").exists()
+    bad = tmp_path / "bad.zip"
+    with zipfile.ZipFile(bad, "w") as z:
+        z.writestr("../escape.csv", "x")
+    with pytest.raises(RuntimeError):
+        real._extract_volumes([bad], tmp_path / "work2")
+    assert not (tmp_path / "escape.csv").exists()
+
+
 def _wearing_bearing(n: int = 400, fs: float = 25_600, pts: int = 2560, seed: int = 0) -> np.ndarray:
     """Healthy noise, then a growing tone from 70% of the life (a stand-in for wear, for the test only)."""
     rng = np.random.default_rng(seed)
@@ -109,3 +130,35 @@ def test_evaluate_chooses_on_calibration_and_reports_held_out(tmp_path, monkeypa
     assert (
         rec["grid_on_calibration"][rec["chosen_rule"]["key"]]["mean_early_alarm_share"] <= bearings.EARLY_MAX
     )
+
+
+def test_femto_times_midnight_and_out_of_order_stamps():
+    day = 86_400
+    # 23:59:50 -> 00:00:10 is a real midnight crossing
+    assert list(real._femto_times([day - 10, day - 0, 10, 20])) == [0, 10, 20, 30]
+    # two stamps from the morning inside an afternoon run (FEMTO Bearing1_1): not a new day
+    afternoon = 15.5 * 3600
+    secs = [afternoon, afternoon + 10, 9.6 * 3600, 9.6 * 3600, afternoon + 40, afternoon + 50]
+    assert list(real._femto_times(secs)) == [0, 10, 20, 30, 40, 50]
+
+
+def test_xjtu_drops_a_torn_file_and_keeps_minutes(tmp_path, monkeypatch):
+    import json
+
+    monkeypatch.setattr(real, "RAW", tmp_path)
+    monkeypatch.setattr(real, "LOG", tmp_path / "log.txt")
+    d = tmp_path / "xjtu" / "work" / "40Hz10kN" / "Bearing3_4"
+    d.mkdir(parents=True)
+    head = "Horizontal_vibration_signals,Vertical_vibration_signals\n"
+    for k in range(1, 6):
+        body = head + "".join(f"{k}.0,0\n" for _ in range(8))
+        if k == 3:  # torn at a volume boundary: cut short, then NUL-padded to full size
+            body = body[: len(head) + 9] + "\x00" * 30
+        (d / f"{k}.csv").write_text(body, encoding="utf-8")
+    real.xjtu()
+    x = np.load(tmp_path / "xjtu" / "Bearing3_4.npy")
+    t = np.load(tmp_path / "xjtu" / "Bearing3_4_t.npy")
+    assert x.shape == (4, 8) and list(x[:, 0]) == [1, 2, 4, 5]
+    assert list(t) == [0, 60, 180, 240]
+    meta = json.loads((tmp_path / "xjtu" / "meta.json").read_text(encoding="utf-8"))
+    assert meta["bearings"]["Bearing3_4"]["dropped_torn_files"] == ["3.csv"]
