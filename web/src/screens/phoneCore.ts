@@ -150,6 +150,15 @@ export const P = {
   },
   sentWa: { en: "Sending on WhatsApp to", hi: "WhatsApp पर भेज रहे हैं:" },
   waStatus: { en: "WhatsApp", hi: "WhatsApp" },
+  whySound: { en: "What changed:", hi: "क्या बदला:" },
+  vsNormal: { en: "vs its normal", hi: "सामान्य से" },
+  whyDetector: { en: "Detector (this machine's own normal):", hi: "डिटेक्टर (इसी मशीन की सामान्य आवाज़ से):" },
+  whyClassifier: {
+    en: "Classifier (trained on real machine faults):",
+    hi: "क्लासिफ़ायर (असली मशीन खराबियों पर सीखा):",
+  },
+  clfFaulty: { en: "faulty", hi: "खराब" },
+  clfHealthy: { en: "healthy", hi: "ठीक" },
   waDry: {
     en: "WhatsApp message written but not sent: WhatsApp is not set up on this server (dry run).",
     hi: "WhatsApp संदेश बना, पर भेजा नहीं: इस सर्वर पर WhatsApp सेट नहीं है (ड्राई रन)।",

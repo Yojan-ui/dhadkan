@@ -80,7 +80,10 @@ function Main() {
     return m ? { kind: "machine", id: m } : { kind: "cluster" };
   });
   const [hover, setHover] = useState<string | null>(null);
-  const [drawer, setDrawer] = useState<DrawerName>(null);
+  // ?panel=record opens "Record with phone" (the QR on the panel leads a phone here, inside the whole app)
+  const [drawer, setDrawer] = useState<DrawerName>(() =>
+    new URLSearchParams(location.search).get("panel") === "record" ? "phone" : null,
+  );
 
   const selId = view.kind === "machine" ? view.id : null;
   const tick = state?.tick ?? -1;
@@ -279,7 +282,7 @@ function Main() {
       </Drawer>
     ) : drawer === "phone" ? (
       <Drawer title="Record with phone" onClose={() => setDrawer(null)} reduced={reduced}>
-        <PhonePanel />
+        <PhonePanel phone={phone} />
       </Drawer>
     ) : drawer === "keys" ? (
       <Drawer title="How to read this" onClose={() => setDrawer(null)} reduced={reduced}>

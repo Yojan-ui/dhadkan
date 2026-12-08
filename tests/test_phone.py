@@ -234,6 +234,10 @@ def test_every_check_says_in_plain_words_what_it_found(world):
     bad = check(c, 5, clip(rng, fault=True)).json()["verdict"]
     assert ok["kind"] == "normal" and "sounds normal" in ok["text"]
     assert bad["kind"] == "off" and "sounds off" in bad["text"] and "mechanic" in bad["text"]
+    # why, in numbers: the band that moved (dB against this machine's normal), the detector, the classifier
+    assert bad["why"]["risk"] == bad["risk"] and "detector" in bad["why_text"]
+    if bad["change"]:
+        assert bad["change"]["db"] is not None and "Hz" in bad["why_text"] and " dB" in bad["why_text"]
     if bad["likely"]:  # a guess from the changed band, named from server/faults.yaml, said to be a guess
         assert "not confirmed" in bad["text"] and set(bad["likely"]) <= set(phone.diagnosis.load()["faults"])
 
@@ -270,7 +274,7 @@ def test_record_with_phone_panel_gives_the_https_link_and_qr(world, monkeypatch)
     assert none["url"] is None and none["qr_svg"] is None and "tunnel" in none["how"]
     monkeypatch.setattr(phone, "tunnel_url", lambda: "https://abc.ngrok-free.dev")
     got = c.get(f"/api/phone/link?machine={MID}").json()
-    assert got["https"] and got["url"].startswith(f"https://abc.ngrok-free.dev/record?m={MID}#t=")
+    assert got["https"] and got["url"].startswith(f"https://abc.ngrok-free.dev/?panel=record&rm={MID}#t=")
     assert got["qr_svg"].startswith("<svg") and got["machine"] == MID and got["machines"]
 
 
