@@ -25,6 +25,12 @@
 # voice_intro: the greeting a voice note opens with (a fixed line, like every other string here).
 
 ta:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: சத்தம் சாதாரணமாக உள்ளது, வழக்கமான சத்தம் போலவே. எதுவும் செய்ய வேண்டாம்."
+    sounds_off: "{m}: சத்தம் சரியில்லை, வழக்கமான சத்தத்திலிருந்து வேறுபட்டுள்ளது."
+    likely: "சாத்தியம்: {fault} (சத்தத்தை வைத்து ஊகம், உறுதி இல்லை)."
+    learning: "{m}: இதன் வழக்கமான சத்தத்தைக் கற்றுக்கொள்கிறோம், {target}-இல் {done} பதிவுகள் சேமிக்கப்பட்டன. {target}-க்குப் பிறகு ஒவ்வொரு பதிவுக்கும் முடிவு கிடைக்கும்."
+    mechanic: "மெக்கானிக்கிடம் சோதிக்கச் சொல்லுங்கள்."
   name: Tamil
   native: தமிழ்
   group: official
@@ -118,6 +124,12 @@ ta:
     when: {today: "இன்று ", tomorrow: "நாளை ", day_after: "நாளை மறுநாள் "}
 
 te:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: శబ్దం సాధారణంగా ఉంది, ఎప్పటిలాగే. ఏమీ చేయనవసరం లేదు."
+    sounds_off: "{m}: శబ్దం సరిగా లేదు, ఎప్పటి శబ్దానికి భిన్నంగా ఉంది."
+    likely: "అవకాశం: {fault} (శబ్దం నుండి అంచనా, ఖచ్చితం కాదు)."
+    learning: "{m}: దీని సాధారణ శబ్దాన్ని నేర్చుకుంటున్నాం, {target}లో {done} రికార్డింగ్‌లు సేవ్ అయ్యాయి. {target} తర్వాత ప్రతి రికార్డింగ్‌కు ఫలితం వస్తుంది."
+    mechanic: "మెకానిక్‌తో తనిఖీ చేయించండి."
   name: Telugu
   native: తెలుగు
   group: official
@@ -211,6 +223,12 @@ te:
     when: {today: "ఈరోజు ", tomorrow: "రేపు ", day_after: "ఎల్లుండి "}
 
 kn:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: ಶಬ್ದ ಸಾಮಾನ್ಯವಾಗಿದೆ, ಯಾವಾಗಿನಂತೆಯೇ. ಏನೂ ಮಾಡಬೇಕಿಲ್ಲ."
+    sounds_off: "{m}: ಶಬ್ದ ಸರಿಯಿಲ್ಲ, ಯಾವಾಗಿನ ಶಬ್ದಕ್ಕಿಂತ ಬೇರೆಯಾಗಿದೆ."
+    likely: "ಸಂಭವನೀಯ: {fault} (ಶಬ್ದದಿಂದ ಊಹೆ, ಖಚಿತವಲ್ಲ)."
+    learning: "{m}: ಇದರ ಸಾಮಾನ್ಯ ಶಬ್ದವನ್ನು ಕಲಿಯುತ್ತಿದ್ದೇವೆ, {target}ರಲ್ಲಿ {done} ರೆಕಾರ್ಡಿಂಗ್ ಉಳಿಸಲಾಗಿದೆ. {target} ನಂತರ ಪ್ರತಿ ರೆಕಾರ್ಡಿಂಗ್‌ಗೆ ಫಲಿತಾಂಶ ಸಿಗುತ್ತದೆ."
+    mechanic: "ಮೆಕ್ಯಾನಿಕ್‌ನಿಂದ ಪರಿಶೀಲಿಸಿ."
   name: Kannada
   native: ಕನ್ನಡ
   group: official
@@ -304,6 +322,12 @@ kn:
     when: {today: "ಇವತ್ತು ", tomorrow: "ನಾಳೆ ", day_after: "ನಾಡಿದ್ದು "}
 
 ml:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: ശബ്ദം സാധാരണമാണ്, പതിവുപോലെ. ഒന്നും ചെയ്യേണ്ടതില്ല."
+    sounds_off: "{m}: ശബ്ദം ശരിയല്ല, പതിവ് ശബ്ദത്തിൽ നിന്ന് വ്യത്യസ്തമാണ്."
+    likely: "സാധ്യത: {fault} (ശബ്ദത്തിൽ നിന്നുള്ള ഊഹം, ഉറപ്പില്ല)."
+    learning: "{m}: ഇതിന്റെ സാധാരണ ശബ്ദം പഠിക്കുന്നു, {target}-ൽ {done} റെക്കോർഡിംഗ് സേവ് ചെയ്തു. {target} കഴിഞ്ഞാൽ ഓരോ റെക്കോർഡിംഗിനും ഫലം ലഭിക്കും."
+    mechanic: "മെക്കാനിക്കിനെക്കൊണ്ട് പരിശോധിപ്പിക്കുക."
   name: Malayalam
   native: മലയാളം
   group: official
@@ -397,6 +421,12 @@ ml:
     when: {today: "ഇന്ന് ", tomorrow: "നാളെ ", day_after: "മറ്റന്നാൾ "}
 
 bn:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: আওয়াজ স্বাভাবিক, রোজকার মতোই। কিছু করার দরকার নেই।"
+    sounds_off: "{m}: আওয়াজ ঠিক নেই, রোজকার আওয়াজ থেকে আলাদা।"
+    likely: "সম্ভাব্য: {fault} (আওয়াজ থেকে অনুমান, নিশ্চিত নয়)।"
+    learning: "{m}: এর স্বাভাবিক আওয়াজ শিখছি, {target}টির মধ্যে {done}টি রেকর্ডিং সেভ হয়েছে। {target}টির পরে প্রতিটি রেকর্ডিংয়ের ফল পাবেন।"
+    mechanic: "মিস্ত্রিকে দিয়ে পরীক্ষা করান।"
   name: Bengali
   native: বাংলা
   group: official
@@ -490,6 +520,12 @@ bn:
     when: {today: "আজ ", tomorrow: "কাল ", day_after: "পরশু "}
 
 pa:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: ਆਵਾਜ਼ ਠੀਕ ਹੈ, ਰੋਜ਼ ਵਰਗੀ। ਕੁਝ ਕਰਨ ਦੀ ਲੋੜ ਨਹੀਂ।"
+    sounds_off: "{m}: ਆਵਾਜ਼ ਠੀਕ ਨਹੀਂ, ਰੋਜ਼ ਦੀ ਆਵਾਜ਼ ਤੋਂ ਵੱਖਰੀ ਹੈ।"
+    likely: "ਸੰਭਾਵਿਤ: {fault} (ਆਵਾਜ਼ ਤੋਂ ਅੰਦਾਜ਼ਾ, ਪੱਕਾ ਨਹੀਂ)।"
+    learning: "{m}: ਇਸਦੀ ਆਮ ਆਵਾਜ਼ ਸਿੱਖ ਰਹੇ ਹਾਂ, {target} ਵਿੱਚੋਂ {done} ਰਿਕਾਰਡਿੰਗ ਸੇਵ। {target} ਤੋਂ ਬਾਅਦ ਹਰ ਰਿਕਾਰਡਿੰਗ ਦਾ ਨਤੀਜਾ ਮਿਲੇਗਾ।"
+    mechanic: "ਮਿਸਤਰੀ ਤੋਂ ਜਾਂਚ ਕਰਵਾਓ।"
   name: Punjabi
   native: ਪੰਜਾਬੀ
   group: official
@@ -583,6 +619,12 @@ pa:
     when: {today: "ਅੱਜ ", tomorrow: "ਕੱਲ੍ਹ ", day_after: "ਪਰਸੋਂ "}
 
 or:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: ଶବ୍ଦ ସାଧାରଣ ଅଛି, ସବୁଦିନ ଭଳି। କିଛି କରିବା ଦରକାର ନାହିଁ।"
+    sounds_off: "{m}: ଶବ୍ଦ ଠିକ୍ ନାହିଁ, ସବୁଦିନର ଶବ୍ଦଠାରୁ ଅଲଗା।"
+    likely: "ସମ୍ଭାବ୍ୟ: {fault} (ଶବ୍ଦରୁ ଅନୁମାନ, ନିଶ୍ଚିତ ନୁହେଁ)।"
+    learning: "{m}: ଏହାର ସାଧାରଣ ଶବ୍ଦ ଶିଖୁଛୁ, {target}ରୁ {done}ଟି ରେକର୍ଡିଂ ସେଭ୍ ହେଲା। {target} ପରେ ପ୍ରତ୍ୟେକ ରେକର୍ଡିଂର ଫଳାଫଳ ମିଳିବ।"
+    mechanic: "ମିସ୍ତ୍ରୀଙ୍କ ଦ୍ୱାରା ଯାଞ୍ଚ କରାନ୍ତୁ।"
   name: Odia
   native: ଓଡ଼ିଆ
   group: official
@@ -680,6 +722,12 @@ or:
 # buttons, the reply words, the severity labels) and take the fault names from their `fallback` language.
 
 as:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: শব্দ স্বাভাৱিক, সদায় যেনেকুৱা। একো কৰিব নালাগে।"
+    sounds_off: "{m}: শব্দ ঠিক নাই, সদায়ৰ শব্দতকৈ বেলেগ।"
+    likely: "সম্ভাৱ্য: {fault} (শব্দৰ পৰা অনুমান, নিশ্চিত নহয়)।"
+    learning: "{m}: ইয়াৰ স্বাভাৱিক শব্দ শিকি আছোঁ, {target}টাৰ ভিতৰত {done}টা ৰেকৰ্ডিং ছেভ হ'ল। {target}টাৰ পিছত প্ৰতিটো ৰেকৰ্ডিঙৰ ফলাফল পাব।"
+    mechanic: "মিস্ত্ৰীৰ দ্বাৰা পৰীক্ষা কৰাওক।"
   name: Assamese
   native: অসমীয়া
   group: official
@@ -784,6 +832,12 @@ ks:
     choices: {book: ["اَنِو", "مستری"], later: ["پتہٕ", "نہٕ"], details: ["تفصیل"], claim: ["کلیم", "بیمہ"]}
 
 kok:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: आवाज सामान्य आसा, सदांच्या भशेन. कांयच करपाची गरज ना."
+    sounds_off: "{m}: आवाज बरो ना, सदांच्या आवाजापरस वेगळो."
+    likely: "शक्यताय: {fault} (आवाजा वयल्यान अदमास, नक्की ना)."
+    learning: "{m}: हाचो सामान्य आवाज शिकतात, {target} भितर {done} रेकॉर्डिंग सेव जाली. {target} उपरांत दर रेकॉर्डिंगाचो निकाल मेळटलो."
+    mechanic: "मेस्त्रीकडल्यान तपासून घेयात."
   name: Konkani
   native: कोंकणी
   group: official
@@ -808,6 +862,12 @@ kok:
     choices: {book: ["आपयात", "हय"], later: ["मागीर", "फाल्यां"], details: ["म्हायती"], claim: ["क्लेम", "विमो"]}
 
 mai:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: आवाज सामान्य अछि, रोज जकाँ। किछु करबाक जरूरत नहि।"
+    sounds_off: "{m}: आवाज ठीक नहि अछि, रोजक आवाजसँ अलग।"
+    likely: "संभावित: {fault} (आवाजसँ अनुमान, पक्का नहि)।"
+    learning: "{m}: एकर सामान्य आवाज सीखि रहल छी, {target} मे सँ {done} रिकॉर्डिंग सेव भेल। {target} के बाद सब रिकॉर्डिंग पर नतीजा भेटत।"
+    mechanic: "मिस्त्रीसँ जाँच कराउ।"
   name: Maithili
   native: मैथिली
   group: official
@@ -856,6 +916,12 @@ mni:
     choices: {book: ["ꯀꯧꯔꯣ", "ꯍꯣꯏ", "ꯃꯤꯁ꯭ꯇ꯭ꯔꯤ"], later: ["ꯃꯇꯨꯡꯗ", "ꯅꯠꯇꯦ", "ꯍꯌꯦꯡ"], details: ["ꯄꯥꯎ", "ꯃꯄꯨꯡ"], claim: ["ꯀ꯭ꯂꯦꯝ", "ꯕꯤꯃꯥ"]}
 
 ne:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: आवाज सामान्य छ, सधैं जस्तै। केही गर्नु पर्दैन।"
+    sounds_off: "{m}: आवाज ठीक छैन, सधैंको आवाजभन्दा फरक छ।"
+    likely: "सम्भावित: {fault} (आवाजबाट अनुमान, पक्का होइन)।"
+    learning: "{m}: यसको सामान्य आवाज सिक्दैछौं, {target} मध्ये {done} रेकर्डिङ सेभ भयो। {target} पछि हरेक रेकर्डिङको नतिजा आउनेछ।"
+    mechanic: "मिस्त्रीबाट जाँच गराउनुहोस्।"
   name: Nepali
   native: नेपाली
   group: official
@@ -935,6 +1001,12 @@ sat:
     choices: {book: ["ᱦᱚᱦᱚ", "ᱦᱮᱸ", "ᱢᱤᱥᱛᱨᱤ"], later: ["ᱛᱟᱭᱚᱢ", "ᱵᱟᱝ", "ᱜᱟᱯᱟ"], details: ["ᱠᱷᱚᱵᱚᱨ", "ᱡᱚᱛᱚ"], claim: ["ᱠᱞᱮᱢ", "ᱵᱤᱢᱟ"]}
 
 sd:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: آواز ٺيڪ آهي، روز جهڙو. ڪجهه ڪرڻ جي ضرورت ناهي."
+    sounds_off: "{m}: آواز ٺيڪ ناهي، روز جي آواز کان مختلف آهي."
+    likely: "ممڪن: {fault} (آواز مان اندازو، پڪو ناهي)."
+    learning: "{m}: ان جو عام آواز سکي رهيا آهيون، {target} مان {done} رڪارڊنگ محفوظ. {target} کان پوءِ هر رڪارڊنگ جو نتيجو ملندو."
+    mechanic: "مستري کان چيڪ ڪرايو."
   name: Sindhi
   native: سنڌي
   group: official
@@ -960,6 +1032,12 @@ sd:
     choices: {book: ["گهرايو", "ها", "مستري"], later: ["پوءِ", "نه", "سڀاڻي"], details: ["ڄاڻ", "تفصيل"], claim: ["ڪليم", "بيمو"]}
 
 ur:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: آواز ٹھیک ہے، روز جیسی۔ کچھ کرنے کی ضرورت نہیں۔"
+    sounds_off: "{m}: آواز ٹھیک نہیں، روز کی آواز سے مختلف ہے۔"
+    likely: "ممکنہ: {fault} (آواز سے اندازہ، پکا نہیں)۔"
+    learning: "{m}: اس کی عام آواز سیکھ رہے ہیں، {target} میں سے {done} ریکارڈنگ محفوظ۔ {target} کے بعد ہر ریکارڈنگ کا نتیجہ ملے گا۔"
+    mechanic: "مستری سے چیک کروائیں۔"
   name: Urdu
   native: اردو
   group: official
@@ -1057,6 +1135,12 @@ ur:
 # language its owners most often also read (Hindi, Kannada for Tulu, English for Khasi and Mizo).
 
 bho:
+  phone:  # server/phone.py: what one phone check says
+    normal: "{m}: आवाज ठीक बा, रोज जइसन। कुछु करे के जरूरत नइखे।"
+    sounds_off: "{m}: आवाज ठीक नइखे, रोज के आवाज से अलग बा।"
+    likely: "शायद: {fault} (आवाज से अंदाजा, पक्का नइखे)।"
+    learning: "{m}: एकर सामान्य आवाज सीखत बानी, {target} में से {done} रिकॉर्डिंग सेव भइल। {target} के बाद हर रिकॉर्डिंग पर नतीजा मिली।"
+    mechanic: "मिस्त्री से जाँच करवाईं।"
   name: Bhojpuri
   native: भोजपुरी
   group: regional
