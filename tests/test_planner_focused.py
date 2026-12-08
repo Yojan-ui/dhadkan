@@ -69,3 +69,68 @@ def test_live_run_counts_scripted_misbehaviour_apart(monkeypatch):
     assert by["llm_unreachable"]["ok"]  # the outage reaches the live client too
     s = ev.summarise(rows)
     assert s["granite_passed"] == "2 of 2" and s["scripted_passed"] == "1 of 1"
+
+
+class GraniteLike:
+    """A stand-in for a small local model on focused turns: it uses only the tools it is offered, takes the
+    shortcut tools, sends one message, and answers a Hindi-in-Roman chat in Devanagari until asked to rewrite.
+    """
+
+    provider = "ollama"
+
+    def __init__(self) -> None:
+        from types import SimpleNamespace as NS
+
+        self.NS = NS
+        self.messages = NS(create=self._create)
+        self.n = 0
+
+    def _block(self, name, inp):
+        self.n += 1
+        return self.NS(type="tool_use", id=f"g{self.n}", name=name, input=inp)
+
+    def _say(self, text):
+        return self.NS(stop_reason="end_turn", content=[self.NS(type="text", text=text)],
+                       usage=self.NS(input_tokens=100, output_tokens=20))  # fmt: skip
+
+    def _create(self, **kw):
+        msgs, tools = kw["messages"], {t["name"] for t in kw["tools"]}
+        if isinstance(msgs[-1]["content"], str) and msgs[-1]["content"].startswith("Rewrite"):
+            return self._say("Flour mill 1 theek chal rahi hai, main nazar rakh raha hoon.")
+        ctx = json.loads(msgs[0]["content"])
+        nxt, cid = ctx.get("next_step") or {}, (ctx.get("case") or {}).get("id")
+        if len(msgs) > 1:  # it already acted this turn
+            alts = ctx["applied_by_code"].get("part_alternatives") or []
+            return self._say(f"{alts[0]['part']} in stock." if alts else "Done.")
+        if tools <= {"search_knowledge", "recall"}:  # a chat: it answers without looking anything up
+            return self._say("फ्लोर मिल 1 ठीक चल रही है।")
+        if "book_job" in tools:
+            use = [
+                self._block("book_job", {"case_id": cid, "technician": nxt["technician"], "day": nxt["day"]})
+            ]
+        elif "ask_owner_visit" in tools and not nxt.get("weak_evidence"):
+            use = [self._block("ask_owner_visit", {"case_id": cid, "question": "Mistri bulaun?"})]
+        elif "request_rerecord" in tools and nxt.get("weak_evidence"):
+            use = [self._block("request_rerecord", {"case_id": cid, "reason": "unsure", "when": "now"})]
+        elif "tell_owner" in tools and cid and "ask_owner" not in tools:
+            use = [
+                self._block(
+                    "tell_owner",
+                    {"case_id": cid, "text": "Abhi mistri ki zarurat nahi, main nazar rakhunga."},
+                )
+            ]
+        else:
+            return self._say("Theek hai.")
+        return self.NS(stop_reason="tool_use", content=use, usage=self.NS(input_tokens=100, output_tokens=20))
+
+
+@pytest.mark.parametrize("name", ["alarm_hi_latn", "approve_then_book", "mechanic_declines_on_whatsapp",
+                                  "measurement_comes_back_normal", "rerecord_expires", "part_out_of_stock",
+                                  "restart_mid_turn", "reply_hi_latn_granite"])  # fmt: skip
+def test_small_model_on_focused_turns(name, monkeypatch):
+    monkeypatch.setattr(llm, "make_client", GraniteLike)
+    sc = next(s for s in ev.SCENARIOS if s["name"] == name)
+    r = ev.run_one(sc, live=True)
+    assert r["error"] is None, r["error"]
+    assert r["ok"], (r["note"], r.get("turns_detail"))
+    assert r["gate_violations"] == 0

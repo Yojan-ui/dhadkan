@@ -112,6 +112,7 @@ Dispatch = Callable[[str, dict[str, Any]], dict[str, Any]]
 
 def run_loop(client: Any, model: str, effort: str, system: str, tools: list[dict[str, Any]],
              messages: list[dict[str, Any]], dispatch: Dispatch, *, max_turns: int = 6, nudge: str | None = None,
+             max_out: int | None = None,
              max_tokens: int = 40000, cost_cap_inr: float | None = None, spent_inr: float = 0.0) -> LoopResult:  # fmt: skip
     """Call the model, run the tools it chose (through `dispatch`), repeat until it stops or a bound is hit.
 
@@ -127,7 +128,7 @@ def run_loop(client: Any, model: str, effort: str, system: str, tools: list[dict
             out.stop = "cost"
             break
         resp = request(client, model, effort, system, tools, messages,
-                       max_tokens=max(1000, min(8000, max_tokens - out.input_tokens - out.output_tokens)))  # fmt: skip
+                       max_tokens=max_out or max(1000, min(8000, max_tokens - out.input_tokens - out.output_tokens)))  # fmt: skip
         out.turns += 1
         usage = getattr(resp, "usage", None)
         i, o = tokens(usage)

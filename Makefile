@@ -5,7 +5,7 @@ PYTHON  ?= $(shell command -v python3.12 2>/dev/null || command -v python3 2>/de
 PORT    ?= 8600
 WEB_SRC := $(shell find web/src web/index.html web/public -type f 2>/dev/null) web/package.json web/vite.config.ts
 
-.PHONY: setup data data-more more-data bearings before-after classifiers false-alarms demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples tts-eval wa-web lyzr-setup device-key
+.PHONY: setup data data-more more-data bearings before-after classifiers false-alarms demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples voice-reply-eval tts-eval wa-web lyzr-setup device-key
 
 setup:                       ## venv, Python and web dependencies
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 12) else "Python 3.12+ needed: make setup PYTHON=/path/to/python3.12")'
@@ -104,6 +104,9 @@ voice-models:                ## optional voice notes: CPU torch, Indic Parler-TT
 
 voice-samples:               ## the alert voice note in every owner language -> data/tts/samples, docs/runs/voice_<UTC>.json
 	$(PY) -m scripts.voice_samples $(ARGS)
+
+voice-reply-eval:            ## owners' voice-note replies, synthetic round trip (TTS -> STT -> intent) -> docs/runs/voice_reply_<UTC>.json
+	$(PY) -m scripts.voice_reply_eval $(ARGS)
 
 tts-eval:                    ## compare the TTS engines on this machine -> docs/runs/tts_<UTC>.json
 	$(PY) -m scripts.tts_eval
