@@ -938,6 +938,8 @@ class Live:
             hold=False,
             phase="replaying NASA IMS test 2",
             machine=mid,
+            lang=lang
+            or self.alerts.owner_lang(mid),  # shown on the panel: the language every message goes in
             alerted=False,
             readings=src.readings,
             at=0,
@@ -1876,9 +1878,18 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         path.write_bytes(raw)
         try:
             heard = await asyncio.to_thread(stt.transcribe, path, lang)
+            u = voice_reply.understand(heard["text"], lang, heard["heard"])
+            if u["intent"] in ("unclear", "none"):  # the same second hearing a WhatsApp voice note gets
+                again = await asyncio.to_thread(stt.second_opinion, path, lang)
+                u2 = (
+                    voice_reply.understand(again["text"], lang, again["heard"])
+                    if again and again["text"]
+                    else None
+                )
+                if u2 and u2["intent"] not in ("unclear", "none"):
+                    heard, u = again, u2
         finally:
             path.unlink(missing_ok=True)  # a try is not kept
-        u = voice_reply.understand(heard["text"], lang, heard["heard"])
         return {
             **u,
             "heard_by": heard["engine"],
