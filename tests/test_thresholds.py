@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from edge import scoring
-from edge.config import MODELS, RUNS, THRESHOLD_QUANTILE
+from edge.config import MODELS, RUNS, THRESHOLD_QUANTILE, latest_eval
 from edge.runtime import EdgeModel
 
 EVALS = sorted(RUNS.glob("eval_*.json"))
@@ -17,7 +17,7 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def ev():
-    return json.loads(EVALS[-1].read_text(encoding="utf-8"))
+    return latest_eval()[0]  # the newest record of each machine type, merged (types are retrained one by one)
 
 
 @pytest.mark.parametrize("mtype", ["pump", "fan", "gearbox"])

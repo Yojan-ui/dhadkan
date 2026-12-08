@@ -164,8 +164,12 @@ mixing rates unnoticed would hand the classifier a shortcut.
 
 ## 3. Run-to-failure (NASA IMS bearings)
 
-Record: `docs/runs/ims_20261116T064406Z.json`. Health score per bearing from its own first 10% of snapshots
-(1.0 = the 95th percentile of that healthy start). Remaining time = the dashboard's trend estimator
+Record: `docs/runs/ims_20261208T043325Z.json`. Health score per bearing from its own first 10% of snapshots
+(score v2 since 8 Dec 2026: median/MAD with a spread floor, 1.0 = the level edge/bearings.py chose
+on its calibration bearings; a bearing keeps its alarm only while it is at least half the loudest on its
+shaft). The v2 alarm is strict: it comes 0.5-4.9 days before the end instead of 3-35 days with the
+old v1 score, which also alarmed on 33-83% of the readings of the healthy test-2 bearings
+(docs/BEARING_FALSE_ALARMS.md). Remaining time = the dashboard's trend estimator
 on log10(score). The failure level, trend window and range calibration all come from the OTHER
 failed bearings (leave one out). **Raw** = the estimator's own 10-90% bootstrap range; **calibrated**
 = mid x the 10th-90th percentile of real/estimated ratios on the other bearings (the range the
@@ -173,17 +177,17 @@ dashboard shows). A well-calibrated 10-90% range holds the real remaining time ~
 
 | bearing | fault (IMS readme) | days run | first alarm (day) | alarm before end | estimates | raw range held truth | calibrated range held truth | calibrated range width | classifier on last 5% |
 |---|---|---|---|---|---|---|---|---|---|
-| 1st_test/b3 | inner race | 34.48 | 8.52 | 25.97 d | 113 | 6/113 (5.3%) | 56/113 (49.6%) | x0.32 to x3.39 of mid | ball ✗ |
-| 1st_test/b4 | ball | 34.48 | 8.52 | 25.97 d | 163 | 22/163 (13.5%) | 142/163 (87.1%) | x0.20 to x3.68 of mid | ball ✓ |
-| 2nd_test/b1 | outer race | 6.83 | 3.7 | 3.13 d | 106 | 5/106 (4.7%) | 68/106 (64.2%) | x0.15 to x2.96 of mid | outer race ✓ |
-| 3rd_test/b3 | outer race | 44.72 | 9.45 | 35.27 d | 158 | 30/158 (19.0%) | 135/158 (85.4%) | x0.11 to x2.24 of mid | inner race ✗ |
+| 1st_test/b3 | inner race | 34.48 | 34.01 | 0.47 d | 6 | 0/6 (0.0%) | 0/6 (0.0%) | x0.36 to x3.18 of mid | ball ✗ |
+| 1st_test/b4 | ball | 34.48 | 29.62 | 4.87 d | 80 | 3/80 (3.7%) | 68/80 (85.0%) | x0.34 to x4.55 of mid | ball ✓ |
+| 2nd_test/b1 | outer race | 6.83 | 4.87 | 1.96 d | 42 | 1/42 (2.4%) | 3/42 (7.1%) | x0.13 to x3.99 of mid | outer race ✓ |
+| 3rd_test/b3 | outer race | 44.72 | 42.3 | 2.42 d | 13 | 1/13 (7.7%) | 13/13 (100.0%) | x0.06 to x1.73 of mid | inner race ✗ |
 
 Bearings that did NOT fail (test 2, same shaft as the failing bearing 1): share of readings at
-or above the alarm after the baseline, and when the alarm first held for an hour:
+or above the alarm after the baseline, and when the alarm first held:
 
-- 2nd_test/b2: 33.1% of readings (first alarm day 4.88)
-- 2nd_test/b3: 82.7% of readings (first alarm day 1.2)
-- 2nd_test/b4: 45.4% of readings (first alarm day 4.19)
+- 2nd_test/b2: 0.2% of readings (first alarm day –)
+- 2nd_test/b3: 0.2% of readings (first alarm day –)
+- 2nd_test/b4: 3.7% of readings (first alarm day 6.22)
 
 ## 3b. Time to the maintenance threshold (uncertainty-aware RUL)
 

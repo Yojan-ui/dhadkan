@@ -1,8 +1,8 @@
 # Dhadkan: six-slide pitch script, one owner's story
 
 **The story:** Sunil Shinde runs a small loom shed in Bhosari. He is the demo's invented owner of
-"Loom 1" (`data/sim/cluster.json`, labelled demo data), not a real person or a real interview. Every
-slide follows his loom: what a breakdown costs him, how Dhadkan hears it coming, the WhatsApp alert he
+"Loom 4" (`data/sim/cluster.json`, labelled demo data), not a real person or a real interview. Every
+slide follows his loom: what a breakdown costs him, how Dhadkan notices it changing, the WhatsApp alert he
 gets, the mechanic he books, and the re-record that proves the repair worked.
 
 About 3 minutes. Every number is either from a logged run in `docs/runs/`, from a source cited in
@@ -36,14 +36,15 @@ census exists; the Ministry is still preparing a new baseline survey.
   `server/costs.breakdown`. We found no published per-loom downtime figure. Say "assumed", and
   invite the judge to plug in their own number.
 
-## 2. Insight: the machine tells you days before, and the owner already has a phone and WhatsApp
+## 2. Insight: a failing machine changes before it stops, and the owner already has a phone and WhatsApp
 
 **On screen:** the health-score curve of the real IMS bearing, flat for days, then rising.
 
 **Say:**
-> "Bearings don't fail at random. They get louder for days first. You don't need a vibration lab
-> to hear it: a model that knows what *this* machine sounds like when healthy notices when it
-> drifts. And the owner doesn't need a dashboard. They need one WhatsApp message in Hindi or
+> "Bearings don't fail at random. On 36 real bearings run to destruction, the vibration changed before the
+> end: with our strict rule, the NASA failures were flagged half a day to five days early, and the healthy
+> bearings next to them stayed quiet. A model that knows what *this* machine is like when healthy notices
+> when it drifts. And the owner doesn't need a dashboard. They need one WhatsApp message in Hindi or
 > Marathi that says what is wrong, what it costs to fix today, and what it costs to wait."
 
 Three ideas, one line each:
@@ -58,7 +59,7 @@ Three ideas, one line each:
 **Do:**
 1. Before you start, put the judge's number into **Demo mode**. On a Meta test number, that number
    must already be registered. On the Twilio sandbox, the judge sends the join code first.
-2. Press **Start Demo mode**. Loom 1 now replays NASA IMS test 2, bearing 1: a real bearing run to
+2. Press **Start Demo mode**. Loom 4 now replays NASA IMS test 2, bearing 1: a real bearing run to
    destruction in February 2004.
 3. Watch the ring brighten. Point at the score climbing and at the days range shrinking.
 4. At the alarm, the diagnosis card opens: bearing wear, with part, ₹, labour, warranty and the
@@ -75,7 +76,7 @@ Three ideas, one line each:
 
 **Say:**
 > "This isn't an animation. It is the vibration of a real bearing that failed on a test rig in
-> Cincinnati, replayed as Loom 1. Our model flags it as bearing wear, and the owner gets this, in
+> Cincinnati, replayed as Loom 4. Our model flags it as bearing wear, and the owner gets this, in
 > Hindi, with the sound before and now. Watch the classifier: it guesses inner race at first, then
 > settles on outer race, which is what really failed. We show its mistakes too. Sunil replies 1. That's
 > the only thing that books a mechanic, and nothing here can switch a machine off. After the repair, a
@@ -97,13 +98,13 @@ pretend a message went out. Show the built message in the Log drawer instead.
 | gearbox (MIMII DUE, source domain) | AUC 66.2% · pAUC 50.6% | – |
 | fault type, CWRU bearing load never seen in training | accuracy 93.0% (mean of 4 loads) | 4 classes |
 | fault type, CWRU fault size never seen (0.028 in) | accuracy 48.0% | failure case |
-| NASA IMS 1st_test/b3 (inner race) | alarm 25.97 days before the end; 56/113 calibrated day ranges held the real remaining time | classifier said ball |
-| NASA IMS 1st_test/b4 (ball) | alarm 25.97 days before the end; 142/163 calibrated day ranges held the real remaining time | classifier said ball |
-| NASA IMS 2nd_test/b1 (outer race) | alarm 3.13 days before the end; 68/106 calibrated day ranges held the real remaining time | classifier said outer race |
-| NASA IMS 3rd_test/b3 (outer race) | alarm 35.27 days before the end; 135/158 calibrated day ranges held the real remaining time | classifier said inner race |
-| NASA IMS 2nd_test/b2 (did not fail) | 33.1% of readings at alarm | false alarms |
-| NASA IMS 2nd_test/b3 (did not fail) | 82.7% of readings at alarm | false alarms |
-| NASA IMS 2nd_test/b4 (did not fail) | 45.4% of readings at alarm | false alarms |
+| NASA IMS 1st_test/b3 (inner race) | alarm 0.47 days before the end; 0/6 calibrated day ranges held the real remaining time | classifier said ball |
+| NASA IMS 1st_test/b4 (ball) | alarm 4.87 days before the end; 68/80 calibrated day ranges held the real remaining time | classifier said ball |
+| NASA IMS 2nd_test/b1 (outer race) | alarm 1.96 days before the end; 3/42 calibrated day ranges held the real remaining time | classifier said outer race |
+| NASA IMS 3rd_test/b3 (outer race) | alarm 2.42 days before the end; 13/13 calibrated day ranges held the real remaining time | classifier said inner race |
+| NASA IMS 2nd_test/b2 (did not fail) | 0.2% of readings at alarm | false alarms |
+| NASA IMS 2nd_test/b3 (did not fail) | 0.2% of readings at alarm | false alarms |
+| NASA IMS 2nd_test/b4 (did not fail) | 3.7% of readings at alarm | false alarms |
 
 *Generated by `python -m edge.results`; details and sources in docs/RESULTS.md.*
 <!-- results:end -->

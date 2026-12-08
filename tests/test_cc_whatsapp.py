@@ -11,6 +11,7 @@ import pytest
 from server import cc_whatsapp
 from server import whatsapp as wa
 
+from .conftest import needs_recordings
 from .test_command_centre import LEARN, app_for, step
 
 OWNER_C, MECH_C, SUP_C = "+91 90000 33333", "+91 90000 44444", "+91 90000 55555"
@@ -55,6 +56,7 @@ def test_parse_replies():
     assert cc_whatsapp.parse("what is this?") == (None, None)
 
 
+@needs_recordings
 def test_booking_question_goes_to_the_owner_and_1_books_the_mechanic(learned, monkeypatch):
     c, _ = learned
     sent = _on(monkeypatch)
@@ -80,6 +82,7 @@ def test_booking_question_goes_to_the_owner_and_1_books_the_mechanic(learned, mo
     assert brain.wa.inbound(OWNER_C, "1") is None  # already decided: nothing left to answer
 
 
+@needs_recordings
 def test_twilio_webhook_routes_a_signed_reply_to_the_agent(learned, monkeypatch):
     c, _ = learned
     _on(monkeypatch)
@@ -95,6 +98,7 @@ def test_twilio_webhook_routes_a_signed_reply_to_the_agent(learned, monkeypatch)
     assert c.app.state.brain.store.approval(aid)["status"] == "rejected"
 
 
+@needs_recordings
 def test_off_by_default_and_capped(learned, monkeypatch):
     c, _ = learned
     sent = _on(monkeypatch)

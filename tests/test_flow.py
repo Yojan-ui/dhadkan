@@ -127,7 +127,9 @@ def test_bad_signature_is_refused(world):
 @needs_ims
 def test_reminder_after_no_reply(world, monkeypatch):
     _, _, live, _ = world
-    live.flow.send("A-G1", "owner", "[Owner] test decision " + wa_agent.OPTIONS, stage="repair_soon")
+    live.flow.send(
+        "A-G1", "owner", "[Owner] test decision " + wa_agent.OPTIONS, stage="repair_soon", expects="decision"
+    )  # opens its own question (it used to lean on one left by the replay)
     monkeypatch.setattr(flow_mod, "REMIND_AFTER_S", -1)
     assert live.flow.tick() and "Yaad dila rahe hain" in out_msgs(live, "owner")[-1]["text"]
     assert live.flow.tick() == []  # only one reminder
