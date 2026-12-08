@@ -25,7 +25,7 @@ Settings (.env; defaults in brackets):
     OLLAMA_URL            [http://127.0.0.1:11434]
     DHADKAN_MODEL         [ibm/granite4.2:8b-q3_K_M]   the chat / tool-calling model
     DHADKAN_EMBED_MODEL   [granite-embedding]          the knowledge-base embedder (server/kb)
-    DHADKAN_NUM_CTX       [8192]                       context window asked of Ollama
+    DHADKAN_NUM_CTX       [16384]                      context window asked of Ollama (8192 cut the planner prompt)
     DHADKAN_LLM_TIMEOUT_S [180]                        one call; a CPU-only laptop is slow
     DHADKAN_LLM=0         rules only, never call a model
 """
@@ -236,7 +236,7 @@ class _Messages:
         oc = output_config or {}
         body: dict[str, Any] = {"model": model, "messages": to_ollama(system, messages), "stream": False,
                                 "options": {"temperature": 0, "num_predict": int(max_tokens),
-                                            "num_ctx": int(env.get("DHADKAN_NUM_CTX") or 8192)}}  # fmt: skip
+                                            "num_ctx": int(env.get("DHADKAN_NUM_CTX") or 16384)}}  # fmt: skip
         if tools:
             body["tools"] = to_ollama_tools(tools)
         fmt = oc.get("format") or {}
