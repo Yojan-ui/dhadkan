@@ -17,6 +17,7 @@ import librosa
 import numpy as np
 
 from edge.config import N_MELS, SR
+from edge.confirm import CHOSEN, Policy
 
 ASSUMPTIONS = {
     "recent": 3,  # readings that decide persistence
@@ -25,7 +26,10 @@ ASSUMPTIONS = {
     "severe": 4.0,  # ... and for a severe one
     "rul_inspect_days": 7.0,  # time to threshold (low end) under this: inspect
     "rul_urgent_days": 2.0,  # under this: urgent
-    "min_baseline_readings": 20,  # fewer in the active baseline: confidence at most medium
+    "min_baseline_readings": 20,
+    # alarm only when sure (edge/confirm.py, docs/FALSE_ALARMS.md): used when the readings carry the cross-check
+    # agreement (BaselineStore stores it); older histories without it keep the rule above
+    "policy": CHOSEN,  # fewer in the active baseline: confidence at most medium
     "routine_days": {"powerloom": 14, "flour_mill": 14, "pump_set": 30, "machine_shop": 30},
 }
 URGENCY = ("none", "monitor", "measure_again", "inspect", "maintenance", "urgent_owner_attention")
@@ -109,6 +113,17 @@ def assess(
     above = sum(r >= 1.0 for r in recent)
     med = float(np.median(recent))
     persistent = above >= a["persistent_min"]
+    policy: Policy = a["policy"]
+    agrees = [h.get("agree") for h in scored]
+    decision = None
+    if any(x is not None for x in agrees[-policy.n :]):
+        decision = policy.decide([float(h["risk"]) for h in scored], agrees)
+        persistent = decision["decision"] == "alarm"
+        if persistent:  # severity from the readings that confirmed it
+            strong = [
+                float(h["risk"]) for h in scored[-policy.n :] if policy.strong(h["risk"], h.get("agree"))
+            ]
+            med = float(np.median(strong))
     severity = ("none" if not persistent else "severe" if med >= a["severe"] else "marked" if med >= a["marked"]
                 else "mild")  # fmt: skip
     status_rul = (rul or {}).get("status")
@@ -124,7 +139,10 @@ def assess(
 
     # urgency: what the agent should do next (it never stops a machine)
     if not persistent:
-        urgency = "measure_again" if above else "none"
+        if decision is not None:  # unsure -> a fresh recording (request_rerecord), never an alarm
+            urgency = "measure_again" if decision["decision"] == "rerecord" else "none"
+        else:
+            urgency = "measure_again" if above else "none"
     elif trend == "at_threshold" or (
         severity == "severe" and low is not None and low <= a["rul_urgent_days"]
     ):
@@ -133,6 +151,8 @@ def assess(
         urgency = "maintenance"
     elif severity == "marked" or trend == "rising" or (low is not None and low <= a["rul_inspect_days"]):
         urgency = "inspect"
+    elif decision is not None:
+        urgency = "inspect"  # confirmed by the cross-check and persistence: worth a look
     else:
         urgency = "monitor"
 
@@ -156,6 +176,7 @@ def assess(
         urgency = "measure_again"  # check the reading before sending anyone
 
     evidence = [f"{above} of the last {len(recent)} readings at or above its alarm level (median {med:.2f} x)",
+                *([f"Cross-check: {decision['reason']}"] if decision is not None and decision["decision"] != "ok" else []),
                 *(explain_text(explanation) if above else [])]  # fmt: skip
     if (last.get("excluded") or "").startswith("idle"):
         evidence.append("Last reading: running idle or slower (quieter than its learned normal), so it was not "
