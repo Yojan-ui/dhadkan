@@ -100,7 +100,8 @@ def _wearing_bearing(n: int = 400, fs: float = 25_600, pts: int = 2560, seed: in
 def test_health_and_alarm_on_a_wearing_bearing():
     x = _wearing_bearing()
     r = bearings.health(x, 25_600)
-    assert abs(np.percentile(r[:40], 95) - 1.0) < 1e-5
+    assert np.percentile(r[:40], 95) <= 1.0 + 1e-5  # v2: 1.0, or less when the healthy start is very quiet
+    assert abs(np.percentile(bearings.health(x, 25_600, "v1")[:40], 95) - 1.0) < 1e-5
     t_h = np.arange(len(r)) * 10 / 3600
     j = bearings.judge(t_h, r, 2.0, 6)
     assert j["warned"] and j["first_alarm_h"] >= 0.69 * j["life_h"]
@@ -110,6 +111,40 @@ def test_health_and_alarm_on_a_wearing_bearing():
 def test_noise_only_bearing_rarely_warns_with_a_held_rule():
     r = bearings.health(np.random.default_rng(1).normal(0, 1, (400, 2560)).astype(np.float32), 25_600)
     assert bearings.first_alarm(r, 3.0, 12) is None
+
+
+def test_v2_score_ignores_a_small_change_after_a_too_quiet_start():
+    """v1 divides by the healthy start's spread; a band that sat still for 12 snapshots makes a +5% energy
+    change look like damage. v2's spread floor does not; real wear (x4 energy) still scores high in both."""
+    rng = np.random.default_rng(3)
+    e = np.full((120, 32), 2.0) + rng.normal(0, 0.002, (120, 32))  # log10 band energies, almost constant
+    e[60:90] += np.log10(1.05)  # harmless: +5% energy
+    e[90:] += np.log10(4.0)  # wear: x4 energy
+    v1, v2 = bearings.score_bands(e, "v1"), bearings.score_bands(e, "v2")
+    assert np.median(v1[60:90]) > 50  # v1: a false alarm at any level the rule grid offers
+    assert np.median(v2[60:90]) < 3
+    assert np.median(v2[90:]) > 20 and np.median(v1[90:]) > 20
+
+
+def test_same_shaft_blames_the_loudest_bearing_only():
+    n = 300
+    quiet = np.ones(n)
+    loud = np.ones(n)
+    loud[200:] = np.linspace(2, 60, n - 200)  # the failing bearing
+    neighbour = quiet.copy()
+    neighbour[200:] = 0.3 * loud[200:]  # shaken by it through the shaft
+    assert bearings.first_alarm(neighbour, 8.0, 3) is not None  # alone, it would alarm
+    assert bearings.first_alarm(neighbour, 8.0, 3, mates=[loud]) is None
+    assert bearings.first_alarm(loud, 8.0, 3, mates=[neighbour]) == bearings.first_alarm(loud, 8.0, 3)
+    twin = loud * 0.8  # two bearings failing together both keep their alarm
+    assert bearings.first_alarm(twin, 8.0, 3, mates=[loud]) is not None
+
+
+def test_rms_onset():
+    v = np.ones(200)
+    v[150:] = 2.0
+    assert 150 <= bearings.rms_onset(v) <= 160
+    assert bearings.rms_onset(np.ones(200)) == 200
 
 
 def test_evaluate_chooses_on_calibration_and_reports_held_out(tmp_path, monkeypatch):
@@ -127,6 +162,8 @@ def test_evaluate_chooses_on_calibration_and_reports_held_out(tmp_path, monkeypa
     assert rec["summary"]["calibration"]["after"]["bearings"] == 2
     assert rec["summary"]["held_out"]["after"]["bearings"] == 2
     assert rec["summary"]["held_out"]["after"]["warned"] == 2
+    assert {"before", "pr51", "after"} <= set(rec["summary"]["held_out"])
+    assert rec["chosen_rule"]["recipe"] == "v2" and rec["pr51_rule"]["recipe"] == "v1"
     assert (
         rec["grid_on_calibration"][rec["chosen_rule"]["key"]]["mean_early_alarm_share"] <= bearings.EARLY_MAX
     )

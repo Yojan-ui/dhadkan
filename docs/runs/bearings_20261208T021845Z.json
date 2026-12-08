@@ -1,0 +1,2503 @@
+{
+ "run_id": "20261208T021845Z",
+ "git_rev": "4a469e4",
+ "code_sha256": "c8499a10448b14a033f603ab64d7ea36d9e88c038d681068535f9b9fb9481372",
+ "protocol": "(the rule is chosen on some bearings and reported on the others):\n  * CALIBRATION bearings: NASA IMS (4) + FEMTO Learning_set (6). Every candidate rule is scored on them.\n    Chosen: the rule that warns on the most bearings before the end of the run while the mean early-alarm\n    share stays at or under EARLY_MAX; ties go to the longer median lead time (as a share of the life).\n  * HELD-OUT bearings: FEMTO test bearings (11, full runs) + XJTU-SY (15). Scored once with the chosen rule.\n  * Three systems on the same bearings: \"before\" = v1 with the dashboard's old rule (level 1.0, held for 6),\n    \"pr51\" = v1 with the rule chosen by this protocol (what PR #51 shipped), \"after\" = v2 + same shaft with\n    the rule chosen by this protocol. SD_FLOOR and SHAFT_RATIO were fixed by hand, not by a search; the\n    variants tried while choosing them are listed in docs/BEARING_FALSE_ALARMS.md, held-out numbers included.",
+ "early_max": 0.05,
+ "chosen_rule": {
+  "level": 8.0,
+  "hold_snapshots": 3,
+  "smooth_snapshots": 3,
+  "recipe": "v2",
+  "same_shaft": true,
+  "key": "8.0x3m3",
+  "met_limits": true,
+  "limits": {
+   "early_alarm_share_max": 0.05,
+   "warned_share_min": 0.8
+  }
+ },
+ "pr51_rule": {
+  "level": 8.0,
+  "hold_snapshots": 3,
+  "smooth_snapshots": 3,
+  "recipe": "v1",
+  "same_shaft": false,
+  "met_limits": true
+ },
+ "before_rule": {
+  "level": 1.0,
+  "hold_snapshots": 6,
+  "smooth_snapshots": 3,
+  "recipe": "v1",
+  "same_shaft": false
+ },
+ "constants": {
+  "sd_floor_log10": 0.05,
+  "shaft_ratio": 0.5,
+  "onset_rms": 1.5,
+  "onset_smooth": 15,
+  "baseline_frac": 0.1
+ },
+ "grid_on_calibration": {
+  "1.0x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.278,
+   "median_lead_share": 0.75,
+   "mean_early_alarm_share": 0.518
+  },
+  "1.0x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.271,
+   "median_lead_share": 0.749,
+   "mean_early_alarm_share": 0.511
+  },
+  "1.0x3m60": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.167,
+   "median_lead_share": 0.739,
+   "mean_early_alarm_share": 0.4775
+  },
+  "1.0x12m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.214,
+   "median_lead_share": 0.732,
+   "mean_early_alarm_share": 0.518
+  },
+  "1.0x12m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.261,
+   "median_lead_share": 0.745,
+   "mean_early_alarm_share": 0.511
+  },
+  "1.0x12m60": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.167,
+   "median_lead_share": 0.739,
+   "mean_early_alarm_share": 0.4775
+  },
+  "1.5x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.607,
+   "median_lead_share": 0.7,
+   "mean_early_alarm_share": 0.3107
+  },
+  "1.5x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.561,
+   "median_lead_share": 0.692,
+   "mean_early_alarm_share": 0.2978
+  },
+  "1.5x3m60": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 2.036,
+   "median_lead_share": 0.418,
+   "mean_early_alarm_share": 0.2659
+  },
+  "1.5x12m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.962,
+   "median_lead_share": 0.368,
+   "mean_early_alarm_share": 0.3107
+  },
+  "1.5x12m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.007,
+   "median_lead_share": 0.565,
+   "mean_early_alarm_share": 0.2978
+  },
+  "1.5x12m60": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 2.036,
+   "median_lead_share": 0.418,
+   "mean_early_alarm_share": 0.2659
+  },
+  "2.0x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.849,
+   "median_lead_share": 0.312,
+   "mean_early_alarm_share": 0.2728
+  },
+  "2.0x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.831,
+   "median_lead_share": 0.304,
+   "mean_early_alarm_share": 0.2666
+  },
+  "2.0x3m60": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 2.011,
+   "median_lead_share": 0.396,
+   "mean_early_alarm_share": 0.2389
+  },
+  "2.0x12m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.76,
+   "median_lead_share": 0.305,
+   "mean_early_alarm_share": 0.2728
+  },
+  "2.0x12m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.784,
+   "median_lead_share": 0.304,
+   "mean_early_alarm_share": 0.2666
+  },
+  "2.0x12m60": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 2.011,
+   "median_lead_share": 0.396,
+   "mean_early_alarm_share": 0.2389
+  },
+  "3.0x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.517,
+   "median_lead_share": 0.271,
+   "mean_early_alarm_share": 0.1736
+  },
+  "3.0x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.276,
+   "median_lead_share": 0.267,
+   "mean_early_alarm_share": 0.1684
+  },
+  "3.0x3m60": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 1.847,
+   "median_lead_share": 0.355,
+   "mean_early_alarm_share": 0.1497
+  },
+  "3.0x12m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.24,
+   "median_lead_share": 0.271,
+   "mean_early_alarm_share": 0.1736
+  },
+  "3.0x12m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.276,
+   "median_lead_share": 0.267,
+   "mean_early_alarm_share": 0.1684
+  },
+  "3.0x12m60": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 1.847,
+   "median_lead_share": 0.355,
+   "mean_early_alarm_share": 0.1497
+  },
+  "5.0x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 2.466,
+   "median_lead_share": 0.05,
+   "mean_early_alarm_share": 0.0602
+  },
+  "5.0x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 2.416,
+   "median_lead_share": 0.045,
+   "mean_early_alarm_share": 0.0587
+  },
+  "5.0x3m60": {
+   "bearings": 10,
+   "warned": 7,
+   "warned_share": 0.7,
+   "median_lead_h": 3.7,
+   "median_lead_share": 0.141,
+   "mean_early_alarm_share": 0.0471
+  },
+  "5.0x12m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 2.316,
+   "median_lead_share": 0.05,
+   "mean_early_alarm_share": 0.0602
+  },
+  "5.0x12m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 2.386,
+   "median_lead_share": 0.045,
+   "mean_early_alarm_share": 0.0587
+  },
+  "5.0x12m60": {
+   "bearings": 10,
+   "warned": 5,
+   "warned_share": 0.5,
+   "median_lead_h": 51.167,
+   "median_lead_share": 0.312,
+   "mean_early_alarm_share": 0.0471
+  },
+  "8.0x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 1.511,
+   "median_lead_share": 0.045,
+   "mean_early_alarm_share": 0.0
+  },
+  "8.0x3m15": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 2.806,
+   "median_lead_share": 0.029,
+   "mean_early_alarm_share": 0.0
+  },
+  "8.0x3m60": {
+   "bearings": 10,
+   "warned": 4,
+   "warned_share": 0.4,
+   "median_lead_h": 45.666,
+   "median_lead_share": 0.196,
+   "mean_early_alarm_share": 0.0
+  },
+  "8.0x12m3": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 2.592,
+   "median_lead_share": 0.045,
+   "mean_early_alarm_share": 0.0
+  },
+  "8.0x12m15": {
+   "bearings": 10,
+   "warned": 7,
+   "warned_share": 0.7,
+   "median_lead_h": 9.707,
+   "median_lead_share": 0.049,
+   "mean_early_alarm_share": 0.0
+  },
+  "8.0x12m60": {
+   "bearings": 10,
+   "warned": 4,
+   "warned_share": 0.4,
+   "median_lead_h": 39.916,
+   "median_lead_share": 0.196,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x3m3": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 1.767,
+   "median_lead_share": 0.045,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x3m15": {
+   "bearings": 10,
+   "warned": 8,
+   "warned_share": 0.8,
+   "median_lead_h": 5.397,
+   "median_lead_share": 0.027,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x3m60": {
+   "bearings": 10,
+   "warned": 4,
+   "warned_share": 0.4,
+   "median_lead_h": 32.75,
+   "median_lead_share": 0.145,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x12m3": {
+   "bearings": 10,
+   "warned": 7,
+   "warned_share": 0.7,
+   "median_lead_h": 10.373,
+   "median_lead_share": 0.045,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x12m15": {
+   "bearings": 10,
+   "warned": 6,
+   "warned_share": 0.6,
+   "median_lead_h": 18.187,
+   "median_lead_share": 0.08,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x12m60": {
+   "bearings": 10,
+   "warned": 4,
+   "warned_share": 0.4,
+   "median_lead_h": 32.75,
+   "median_lead_share": 0.145,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x3m3": {
+   "bearings": 10,
+   "warned": 7,
+   "warned_share": 0.7,
+   "median_lead_h": 0.443,
+   "median_lead_share": 0.046,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x3m15": {
+   "bearings": 10,
+   "warned": 6,
+   "warned_share": 0.6,
+   "median_lead_h": 12.984,
+   "median_lead_share": 0.027,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x3m60": {
+   "bearings": 10,
+   "warned": 4,
+   "warned_share": 0.4,
+   "median_lead_h": 32.0,
+   "median_lead_share": 0.065,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x12m3": {
+   "bearings": 10,
+   "warned": 6,
+   "warned_share": 0.6,
+   "median_lead_h": 13.491,
+   "median_lead_share": 0.033,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x12m15": {
+   "bearings": 10,
+   "warned": 5,
+   "warned_share": 0.5,
+   "median_lead_h": 25.833,
+   "median_lead_share": 0.029,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x12m60": {
+   "bearings": 10,
+   "warned": 4,
+   "warned_share": 0.4,
+   "median_lead_h": 32.0,
+   "median_lead_share": 0.065,
+   "mean_early_alarm_share": 0.0
+  }
+ },
+ "grid_on_calibration_pr51": {
+  "1.0x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.398,
+   "median_lead_share": 0.812,
+   "mean_early_alarm_share": 0.6267
+  },
+  "1.0x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.272,
+   "median_lead_share": 0.77,
+   "mean_early_alarm_share": 0.5712
+  },
+  "1.0x3m60": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.213,
+   "median_lead_share": 0.759,
+   "mean_early_alarm_share": 0.5415
+  },
+  "1.0x12m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.236,
+   "median_lead_share": 0.748,
+   "mean_early_alarm_share": 0.6267
+  },
+  "1.0x12m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.272,
+   "median_lead_share": 0.769,
+   "mean_early_alarm_share": 0.5712
+  },
+  "1.0x12m60": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 5.213,
+   "median_lead_share": 0.759,
+   "mean_early_alarm_share": 0.5415
+  },
+  "1.5x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.854,
+   "median_lead_share": 0.717,
+   "mean_early_alarm_share": 0.3663
+  },
+  "1.5x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.824,
+   "median_lead_share": 0.685,
+   "mean_early_alarm_share": 0.3446
+  },
+  "1.5x3m60": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.208,
+   "median_lead_share": 0.549,
+   "mean_early_alarm_share": 0.3147
+  },
+  "1.5x12m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.835,
+   "median_lead_share": 0.689,
+   "mean_early_alarm_share": 0.3663
+  },
+  "1.5x12m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.824,
+   "median_lead_share": 0.685,
+   "mean_early_alarm_share": 0.3446
+  },
+  "1.5x12m60": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.208,
+   "median_lead_share": 0.549,
+   "mean_early_alarm_share": 0.3147
+  },
+  "2.0x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.089,
+   "median_lead_share": 0.449,
+   "mean_early_alarm_share": 0.2837
+  },
+  "2.0x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.074,
+   "median_lead_share": 0.374,
+   "mean_early_alarm_share": 0.2767
+  },
+  "2.0x3m60": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.007,
+   "median_lead_share": 0.352,
+   "mean_early_alarm_share": 0.2502
+  },
+  "2.0x12m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.089,
+   "median_lead_share": 0.368,
+   "mean_early_alarm_share": 0.2837
+  },
+  "2.0x12m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.074,
+   "median_lead_share": 0.364,
+   "mean_early_alarm_share": 0.2767
+  },
+  "2.0x12m60": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 4.007,
+   "median_lead_share": 0.301,
+   "mean_early_alarm_share": 0.2502
+  },
+  "3.0x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.851,
+   "median_lead_share": 0.296,
+   "mean_early_alarm_share": 0.2368
+  },
+  "3.0x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.788,
+   "median_lead_share": 0.286,
+   "mean_early_alarm_share": 0.232
+  },
+  "3.0x3m60": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.708,
+   "median_lead_share": 0.275,
+   "mean_early_alarm_share": 0.2044
+  },
+  "3.0x12m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.736,
+   "median_lead_share": 0.289,
+   "mean_early_alarm_share": 0.2368
+  },
+  "3.0x12m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.788,
+   "median_lead_share": 0.286,
+   "mean_early_alarm_share": 0.232
+  },
+  "3.0x12m60": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.708,
+   "median_lead_share": 0.275,
+   "mean_early_alarm_share": 0.2044
+  },
+  "5.0x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.332,
+   "median_lead_share": 0.136,
+   "mean_early_alarm_share": 0.1491
+  },
+  "5.0x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.319,
+   "median_lead_share": 0.121,
+   "mean_early_alarm_share": 0.1479
+  },
+  "5.0x3m60": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.144,
+   "median_lead_share": 0.098,
+   "mean_early_alarm_share": 0.1348
+  },
+  "5.0x12m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.188,
+   "median_lead_share": 0.103,
+   "mean_early_alarm_share": 0.1491
+  },
+  "5.0x12m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 3.319,
+   "median_lead_share": 0.121,
+   "mean_early_alarm_share": 0.1479
+  },
+  "5.0x12m60": {
+   "bearings": 10,
+   "warned": 8,
+   "warned_share": 0.8,
+   "median_lead_h": 21.31,
+   "median_lead_share": 0.245,
+   "mean_early_alarm_share": 0.1348
+  },
+  "8.0x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 2.843,
+   "median_lead_share": 0.051,
+   "mean_early_alarm_share": 0.003
+  },
+  "8.0x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 1.906,
+   "median_lead_share": 0.035,
+   "mean_early_alarm_share": 0.0
+  },
+  "8.0x3m60": {
+   "bearings": 10,
+   "warned": 7,
+   "warned_share": 0.7,
+   "median_lead_h": 8.04,
+   "median_lead_share": 0.051,
+   "mean_early_alarm_share": 0.0
+  },
+  "8.0x12m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 1.859,
+   "median_lead_share": 0.045,
+   "mean_early_alarm_share": 0.003
+  },
+  "8.0x12m15": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 3.719,
+   "median_lead_share": 0.039,
+   "mean_early_alarm_share": 0.0
+  },
+  "8.0x12m60": {
+   "bearings": 10,
+   "warned": 5,
+   "warned_share": 0.5,
+   "median_lead_h": 51.0,
+   "median_lead_share": 0.138,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x3m3": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 1.722,
+   "median_lead_share": 0.045,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x3m15": {
+   "bearings": 10,
+   "warned": 10,
+   "warned_share": 1.0,
+   "median_lead_h": 1.492,
+   "median_lead_share": 0.022,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x3m60": {
+   "bearings": 10,
+   "warned": 5,
+   "warned_share": 0.5,
+   "median_lead_h": 42.667,
+   "median_lead_share": 0.123,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x12m3": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 2.892,
+   "median_lead_share": 0.045,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x12m15": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 2.922,
+   "median_lead_share": 0.029,
+   "mean_early_alarm_share": 0.0
+  },
+  "12.0x12m60": {
+   "bearings": 10,
+   "warned": 4,
+   "warned_share": 0.4,
+   "median_lead_h": 46.667,
+   "median_lead_share": 0.192,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x3m3": {
+   "bearings": 10,
+   "warned": 9,
+   "warned_share": 0.9,
+   "median_lead_h": 1.767,
+   "median_lead_share": 0.045,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x3m15": {
+   "bearings": 10,
+   "warned": 7,
+   "warned_share": 0.7,
+   "median_lead_h": 9.207,
+   "median_lead_share": 0.029,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x3m60": {
+   "bearings": 10,
+   "warned": 4,
+   "warned_share": 0.4,
+   "median_lead_h": 32.666,
+   "median_lead_share": 0.137,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x12m3": {
+   "bearings": 10,
+   "warned": 7,
+   "warned_share": 0.7,
+   "median_lead_h": 10.373,
+   "median_lead_share": 0.045,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x12m15": {
+   "bearings": 10,
+   "warned": 6,
+   "warned_share": 0.6,
+   "median_lead_h": 18.187,
+   "median_lead_share": 0.073,
+   "mean_early_alarm_share": 0.0
+  },
+  "20.0x12m60": {
+   "bearings": 10,
+   "warned": 4,
+   "warned_share": 0.4,
+   "median_lead_h": 32.666,
+   "median_lead_share": 0.137,
+   "mean_early_alarm_share": 0.0
+  }
+ },
+ "summary": {
+  "ims_only": {
+   "before": {
+    "bearings": 4,
+    "warned": 4,
+    "warned_share": 1.0,
+    "median_lead_h": 620.836,
+    "median_lead_share": 0.75,
+    "mean_early_alarm_share": 0.4662,
+    "mean_quiet_alarm_share": 0.4662,
+    "bearings_with_quiet_alarms": 4
+   },
+   "pr51": {
+    "bearings": 4,
+    "warned": 4,
+    "warned_share": 1.0,
+    "median_lead_h": 57.416,
+    "median_lead_share": 0.1,
+    "mean_early_alarm_share": 0.0,
+    "mean_quiet_alarm_share": 0.0,
+    "bearings_with_quiet_alarms": 0
+   },
+   "after": {
+    "bearings": 4,
+    "warned": 4,
+    "warned_share": 1.0,
+    "median_lead_h": 52.5,
+    "median_lead_share": 0.098,
+    "mean_early_alarm_share": 0.0,
+    "mean_quiet_alarm_share": 0.0,
+    "bearings_with_quiet_alarms": 0
+   }
+  },
+  "calibration": {
+   "before": {
+    "bearings": 10,
+    "warned": 10,
+    "warned_share": 1.0,
+    "median_lead_h": 5.271,
+    "median_lead_share": 0.812,
+    "mean_early_alarm_share": 0.6267,
+    "mean_quiet_alarm_share": 0.5959,
+    "bearings_with_quiet_alarms": 10
+   },
+   "pr51": {
+    "bearings": 10,
+    "warned": 10,
+    "warned_share": 1.0,
+    "median_lead_h": 2.843,
+    "median_lead_share": 0.051,
+    "mean_early_alarm_share": 0.003,
+    "mean_quiet_alarm_share": 0.0046,
+    "bearings_with_quiet_alarms": 1
+   },
+   "after": {
+    "bearings": 10,
+    "warned": 10,
+    "warned_share": 1.0,
+    "median_lead_h": 1.511,
+    "median_lead_share": 0.045,
+    "mean_early_alarm_share": 0.0,
+    "mean_quiet_alarm_share": 0.0,
+    "bearings_with_quiet_alarms": 0
+   }
+  },
+  "held_out": {
+   "before": {
+    "bearings": 26,
+    "warned": 26,
+    "warned_share": 1.0,
+    "median_lead_h": 2.949,
+    "median_lead_share": 0.82,
+    "mean_early_alarm_share": 0.7736,
+    "mean_quiet_alarm_share": 0.7411,
+    "bearings_with_quiet_alarms": 25
+   },
+   "pr51": {
+    "bearings": 26,
+    "warned": 25,
+    "warned_share": 0.962,
+    "median_lead_h": 0.978,
+    "median_lead_share": 0.402,
+    "mean_early_alarm_share": 0.1518,
+    "mean_quiet_alarm_share": 0.1063,
+    "bearings_with_quiet_alarms": 8
+   },
+   "after": {
+    "bearings": 26,
+    "warned": 25,
+    "warned_share": 0.962,
+    "median_lead_h": 0.858,
+    "median_lead_share": 0.304,
+    "mean_early_alarm_share": 0.092,
+    "mean_quiet_alarm_share": 0.0527,
+    "bearings_with_quiet_alarms": 5
+   }
+  },
+  "all": {
+   "before": {
+    "bearings": 36,
+    "warned": 36,
+    "warned_share": 1.0,
+    "median_lead_h": 3.425,
+    "median_lead_share": 0.82,
+    "mean_early_alarm_share": 0.7328,
+    "mean_quiet_alarm_share": 0.7008,
+    "bearings_with_quiet_alarms": 35
+   },
+   "pr51": {
+    "bearings": 36,
+    "warned": 35,
+    "warned_share": 0.972,
+    "median_lead_h": 1.617,
+    "median_lead_share": 0.341,
+    "mean_early_alarm_share": 0.1105,
+    "mean_quiet_alarm_share": 0.078,
+    "bearings_with_quiet_alarms": 9
+   },
+   "after": {
+    "bearings": 36,
+    "warned": 35,
+    "warned_share": 0.972,
+    "median_lead_h": 0.858,
+    "median_lead_share": 0.216,
+    "mean_early_alarm_share": 0.0664,
+    "mean_quiet_alarm_share": 0.0381,
+    "bearings_with_quiet_alarms": 5
+   }
+  },
+  "FEMTO-ST PRONOSTIA": {
+   "before": {
+    "bearings": 17,
+    "warned": 17,
+    "warned_share": 1.0,
+    "median_lead_h": 2.936,
+    "median_lead_share": 0.835,
+    "mean_early_alarm_share": 0.7108,
+    "mean_quiet_alarm_share": 0.648,
+    "bearings_with_quiet_alarms": 16
+   },
+   "pr51": {
+    "bearings": 17,
+    "warned": 16,
+    "warned_share": 0.941,
+    "median_lead_h": 0.232,
+    "median_lead_share": 0.141,
+    "mean_early_alarm_share": 0.0384,
+    "mean_quiet_alarm_share": 0.0424,
+    "bearings_with_quiet_alarms": 3
+   },
+   "after": {
+    "bearings": 17,
+    "warned": 16,
+    "warned_share": 0.941,
+    "median_lead_h": 0.05,
+    "median_lead_share": 0.032,
+    "mean_early_alarm_share": 0.0002,
+    "mean_quiet_alarm_share": 0.0,
+    "bearings_with_quiet_alarms": 0
+   }
+  },
+  "NASA IMS": {
+   "before": {
+    "bearings": 4,
+    "warned": 4,
+    "warned_share": 1.0,
+    "median_lead_h": 620.836,
+    "median_lead_share": 0.75,
+    "mean_early_alarm_share": 0.4662,
+    "mean_quiet_alarm_share": 0.4662,
+    "bearings_with_quiet_alarms": 4
+   },
+   "pr51": {
+    "bearings": 4,
+    "warned": 4,
+    "warned_share": 1.0,
+    "median_lead_h": 57.416,
+    "median_lead_share": 0.1,
+    "mean_early_alarm_share": 0.0,
+    "mean_quiet_alarm_share": 0.0,
+    "bearings_with_quiet_alarms": 0
+   },
+   "after": {
+    "bearings": 4,
+    "warned": 4,
+    "warned_share": 1.0,
+    "median_lead_h": 52.5,
+    "median_lead_share": 0.098,
+    "mean_early_alarm_share": 0.0,
+    "mean_quiet_alarm_share": 0.0,
+    "bearings_with_quiet_alarms": 0
+   }
+  },
+  "XJTU-SY": {
+   "before": {
+    "bearings": 15,
+    "warned": 15,
+    "warned_share": 1.0,
+    "median_lead_h": 2.383,
+    "median_lead_share": 0.868,
+    "mean_early_alarm_share": 0.8288,
+    "mean_quiet_alarm_share": 0.8231,
+    "bearings_with_quiet_alarms": 15
+   },
+   "pr51": {
+    "bearings": 15,
+    "warned": 15,
+    "warned_share": 1.0,
+    "median_lead_h": 1.65,
+    "median_lead_share": 0.437,
+    "mean_early_alarm_share": 0.2216,
+    "mean_quiet_alarm_share": 0.1392,
+    "bearings_with_quiet_alarms": 6
+   },
+   "after": {
+    "bearings": 15,
+    "warned": 15,
+    "warned_share": 1.0,
+    "median_lead_h": 1.617,
+    "median_lead_share": 0.339,
+    "mean_early_alarm_share": 0.1593,
+    "mean_quiet_alarm_share": 0.0914,
+    "bearings_with_quiet_alarms": 5
+   }
+  }
+ },
+ "healthy_ims": {
+  "ims/2nd_test/b2": {
+   "before_alarm_share": 0.3623,
+   "before_warned": true,
+   "pr51_alarm_share": 0.1456,
+   "pr51_warned": true,
+   "after_alarm_share": 0.0023,
+   "after_warned": false,
+   "note": "did not fail (shares a shaft with 2nd_test/b1, which did): every alarm here is false"
+  },
+  "ims/2nd_test/b3": {
+   "before_alarm_share": 0.8544,
+   "before_warned": true,
+   "pr51_alarm_share": 0.1433,
+   "pr51_warned": true,
+   "after_alarm_share": 0.0023,
+   "after_warned": false,
+   "note": "did not fail (shares a shaft with 2nd_test/b1, which did): every alarm here is false"
+  },
+  "ims/2nd_test/b4": {
+   "before_alarm_share": 0.4526,
+   "before_warned": true,
+   "pr51_alarm_share": 0.2901,
+   "pr51_warned": true,
+   "after_alarm_share": 0.0372,
+   "after_warned": true,
+   "note": "did not fail (shares a shaft with 2nd_test/b1, which did): every alarm here is false"
+  }
+ },
+ "per_bearing": {
+  "ims/1st_test/b3": {
+   "set": "NASA IMS",
+   "group": "calibration",
+   "fault": "inner_race",
+   "snapshots": 2156,
+   "rms_onset_share": 0.986,
+   "before": {
+    "life_h": 827.559,
+    "early_alarm_share": 0.7566,
+    "warned": true,
+    "quiet_snapshots": 419,
+    "quiet_alarm_share": 0.7566,
+    "first_alarm_h": 204.223,
+    "lead_h": 623.336,
+    "lead_share": 0.7532
+   },
+   "pr51": {
+    "life_h": 827.559,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 419,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 814.852,
+    "lead_h": 12.707,
+    "lead_share": 0.0154
+   },
+   "after": {
+    "life_h": 827.559,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 419,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 816.186,
+    "lead_h": 11.373,
+    "lead_share": 0.0137
+   }
+  },
+  "ims/1st_test/b4": {
+   "set": "NASA IMS",
+   "group": "calibration",
+   "fault": "ball",
+   "snapshots": 2156,
+   "rms_onset_share": 0.779,
+   "before": {
+    "life_h": 827.559,
+    "early_alarm_share": 0.8425,
+    "warned": true,
+    "quiet_snapshots": 419,
+    "quiet_alarm_share": 0.8425,
+    "first_alarm_h": 209.223,
+    "lead_h": 618.336,
+    "lead_share": 0.7472
+   },
+   "pr51": {
+    "life_h": 827.559,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 419,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 707.794,
+    "lead_h": 119.765,
+    "lead_share": 0.1447
+   },
+   "after": {
+    "life_h": 827.559,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 419,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 710.794,
+    "lead_h": 116.765,
+    "lead_share": 0.1411
+   }
+  },
+  "ims/2nd_test/b1": {
+   "set": "NASA IMS",
+   "group": "calibration",
+   "fault": "outer_race",
+   "snapshots": 984,
+   "rms_onset_share": 0.72,
+   "before": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.1396,
+    "warned": true,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.1396,
+    "first_alarm_h": 65.833,
+    "lead_h": 98.0,
+    "lead_share": 0.5982
+   },
+   "pr51": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 108.0,
+    "lead_h": 55.833,
+    "lead_share": 0.3408
+   },
+   "after": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 116.833,
+    "lead_h": 47.0,
+    "lead_share": 0.2869
+   }
+  },
+  "ims/3rd_test/b3": {
+   "set": "NASA IMS",
+   "group": "calibration",
+   "fault": "outer_race",
+   "snapshots": 6324,
+   "rms_onset_share": 0.975,
+   "before": {
+    "life_h": 1073.253,
+    "early_alarm_share": 0.1262,
+    "warned": true,
+    "quiet_snapshots": 2520,
+    "quiet_alarm_share": 0.1262,
+    "first_alarm_h": 226.75,
+    "lead_h": 846.503,
+    "lead_share": 0.7887
+   },
+   "pr51": {
+    "life_h": 1073.253,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 2520,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 1014.252,
+    "lead_h": 59.0,
+    "lead_share": 0.055
+   },
+   "after": {
+    "life_h": 1073.253,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 2520,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 1015.253,
+    "lead_h": 58.0,
+    "lead_share": 0.054
+   }
+  },
+  "ims/2nd_test/b2": {
+   "set": "NASA IMS",
+   "group": "never_failed",
+   "fault": null,
+   "snapshots": 984,
+   "rms_onset_share": 0.985,
+   "before": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.0102,
+    "warned": true,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.0102,
+    "first_alarm_h": 115.5,
+    "lead_h": 48.333,
+    "lead_share": 0.295
+   },
+   "pr51": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 142.5,
+    "lead_h": 21.333,
+    "lead_share": 0.1302
+   },
+   "after": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.0,
+    "warned": false,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.0
+   }
+  },
+  "ims/2nd_test/b3": {
+   "set": "NASA IMS",
+   "group": "never_failed",
+   "fault": null,
+   "snapshots": 984,
+   "rms_onset_share": 0.987,
+   "before": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.6777,
+    "warned": true,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.6777,
+    "first_alarm_h": 28.833,
+    "lead_h": 135.0,
+    "lead_share": 0.824
+   },
+   "pr51": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 142.833,
+    "lead_h": 21.0,
+    "lead_share": 0.1282
+   },
+   "after": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.0,
+    "warned": false,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.0
+   }
+  },
+  "ims/2nd_test/b4": {
+   "set": "NASA IMS",
+   "group": "never_failed",
+   "fault": null,
+   "snapshots": 984,
+   "rms_onset_share": 0.957,
+   "before": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.0025,
+    "warned": true,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.0025,
+    "first_alarm_h": 100.667,
+    "lead_h": 63.167,
+    "lead_share": 0.3856
+   },
+   "pr51": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 117.333,
+    "lead_h": 46.5,
+    "lead_share": 0.2838
+   },
+   "after": {
+    "life_h": 163.833,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 394,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 149.167,
+    "lead_h": 14.667,
+    "lead_share": 0.0895
+   }
+  },
+  "femto/Bearing1_1": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "calibration",
+   "fault": null,
+   "snapshots": 2803,
+   "rms_onset_share": 0.584,
+   "before": {
+    "life_h": 7.783,
+    "early_alarm_share": 0.893,
+    "warned": true,
+    "quiet_snapshots": 1121,
+    "quiet_alarm_share": 0.893,
+    "first_alarm_h": 1.131,
+    "lead_h": 6.653,
+    "lead_share": 0.8547
+   },
+   "pr51": {
+    "life_h": 7.783,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 1121,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 3.933,
+    "lead_h": 3.85,
+    "lead_share": 0.4946
+   },
+   "after": {
+    "life_h": 7.783,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 1121,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 4.969,
+    "lead_h": 2.814,
+    "lead_share": 0.3615
+   }
+  },
+  "femto/Bearing1_2": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "calibration",
+   "fault": null,
+   "snapshots": 871,
+   "rms_onset_share": 0.956,
+   "before": {
+    "life_h": 2.417,
+    "early_alarm_share": 0.296,
+    "warned": true,
+    "quiet_snapshots": 348,
+    "quiet_alarm_share": 0.296,
+    "first_alarm_h": 0.4,
+    "lead_h": 2.017,
+    "lead_share": 0.8345
+   },
+   "pr51": {
+    "life_h": 2.417,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 348,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 2.306,
+    "lead_h": 0.111,
+    "lead_share": 0.046
+   },
+   "after": {
+    "life_h": 2.417,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 348,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 2.411,
+    "lead_h": 0.006,
+    "lead_share": 0.0023
+   }
+  },
+  "femto/Bearing1_3": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 2375,
+   "rms_onset_share": 0.638,
+   "before": {
+    "life_h": 6.594,
+    "early_alarm_share": 0.6642,
+    "warned": true,
+    "quiet_snapshots": 950,
+    "quiet_alarm_share": 0.6642,
+    "first_alarm_h": 1.269,
+    "lead_h": 5.325,
+    "lead_share": 0.8075
+   },
+   "pr51": {
+    "life_h": 6.594,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 950,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 3.883,
+    "lead_h": 2.711,
+    "lead_share": 0.4111
+   },
+   "after": {
+    "life_h": 6.594,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 950,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 3.961,
+    "lead_h": 2.633,
+    "lead_share": 0.3993
+   }
+  },
+  "femto/Bearing1_4": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 1428,
+   "rms_onset_share": 0.767,
+   "before": {
+    "life_h": 3.964,
+    "early_alarm_share": 0.6031,
+    "warned": true,
+    "quiet_snapshots": 572,
+    "quiet_alarm_share": 0.6031,
+    "first_alarm_h": 1.003,
+    "lead_h": 2.961,
+    "lead_share": 0.747
+   },
+   "pr51": {
+    "life_h": 3.964,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 572,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 3.028,
+    "lead_h": 0.936,
+    "lead_share": 0.2362
+   },
+   "after": {
+    "life_h": 3.964,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 572,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 3.106,
+    "lead_h": 0.858,
+    "lead_share": 0.2165
+   }
+  },
+  "femto/Bearing1_5": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 2463,
+   "rms_onset_share": 0.995,
+   "before": {
+    "life_h": 6.839,
+    "early_alarm_share": 0.6244,
+    "warned": true,
+    "quiet_snapshots": 985,
+    "quiet_alarm_share": 0.6244,
+    "first_alarm_h": 1.672,
+    "lead_h": 5.167,
+    "lead_share": 0.7555
+   },
+   "pr51": {
+    "life_h": 6.839,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 985,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 6.792,
+    "lead_h": 0.047,
+    "lead_share": 0.0069
+   },
+   "after": {
+    "life_h": 6.839,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 985,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 6.806,
+    "lead_h": 0.033,
+    "lead_share": 0.0049
+   }
+  },
+  "femto/Bearing1_6": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 2448,
+   "rms_onset_share": 0.67,
+   "before": {
+    "life_h": 6.797,
+    "early_alarm_share": 0.8112,
+    "warned": true,
+    "quiet_snapshots": 980,
+    "quiet_alarm_share": 0.8112,
+    "first_alarm_h": 1.203,
+    "lead_h": 5.594,
+    "lead_share": 0.823
+   },
+   "pr51": {
+    "life_h": 6.797,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 980,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 4.417,
+    "lead_h": 2.381,
+    "lead_share": 0.3502
+   },
+   "after": {
+    "life_h": 6.797,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 980,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 4.536,
+    "lead_h": 2.261,
+    "lead_share": 0.3327
+   }
+  },
+  "femto/Bearing1_7": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 2259,
+   "rms_onset_share": 0.982,
+   "before": {
+    "life_h": 6.272,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 904,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 3.336,
+    "lead_h": 2.936,
+    "lead_share": 0.4681
+   },
+   "pr51": {
+    "life_h": 6.272,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 904,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 6.194,
+    "lead_h": 0.078,
+    "lead_share": 0.0124
+   },
+   "after": {
+    "life_h": 6.272,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 904,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 6.247,
+    "lead_h": 0.025,
+    "lead_share": 0.004
+   }
+  },
+  "femto/Bearing2_1": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "calibration",
+   "fault": null,
+   "snapshots": 911,
+   "rms_onset_share": 0.315,
+   "before": {
+    "life_h": 2.528,
+    "early_alarm_share": 0.9176,
+    "warned": true,
+    "quiet_snapshots": 196,
+    "quiet_alarm_share": 0.8469,
+    "first_alarm_h": 0.328,
+    "lead_h": 2.2,
+    "lead_share": 0.8703
+   },
+   "pr51": {
+    "life_h": 2.528,
+    "early_alarm_share": 0.0302,
+    "warned": true,
+    "quiet_snapshots": 196,
+    "quiet_alarm_share": 0.0459,
+    "first_alarm_h": 0.692,
+    "lead_h": 1.836,
+    "lead_share": 0.7264
+   },
+   "after": {
+    "life_h": 2.528,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 196,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 2.492,
+    "lead_h": 0.036,
+    "lead_share": 0.0143
+   }
+  },
+  "femto/Bearing2_2": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "calibration",
+   "fault": null,
+   "snapshots": 797,
+   "rms_onset_share": 0.36,
+   "before": {
+    "life_h": 2.211,
+    "early_alarm_share": 0.5549,
+    "warned": true,
+    "quiet_snapshots": 208,
+    "quiet_alarm_share": 0.3173,
+    "first_alarm_h": 0.614,
+    "lead_h": 1.597,
+    "lead_share": 0.7224
+   },
+   "pr51": {
+    "life_h": 2.211,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 208,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 2.178,
+    "lead_h": 0.033,
+    "lead_share": 0.0151
+   },
+   "after": {
+    "life_h": 2.211,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 208,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 2.178,
+    "lead_h": 0.033,
+    "lead_share": 0.0151
+   }
+  },
+  "femto/Bearing2_3": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 1955,
+   "rms_onset_share": 0.14,
+   "before": {
+    "life_h": 5.428,
+    "early_alarm_share": 0.9105,
+    "warned": true,
+    "quiet_snapshots": 79,
+    "quiet_alarm_share": 0.1519,
+    "first_alarm_h": 0.728,
+    "lead_h": 4.7,
+    "lead_share": 0.8659
+   },
+   "pr51": {
+    "life_h": 5.428,
+    "early_alarm_share": 0.0371,
+    "warned": true,
+    "quiet_snapshots": 79,
+    "quiet_alarm_share": 0.0886,
+    "first_alarm_h": 0.742,
+    "lead_h": 4.686,
+    "lead_share": 0.8634
+   },
+   "after": {
+    "life_h": 5.428,
+    "early_alarm_share": 0.0026,
+    "warned": true,
+    "quiet_snapshots": 79,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 5.406,
+    "lead_h": 0.022,
+    "lead_share": 0.0041
+   }
+  },
+  "femto/Bearing2_4": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 751,
+   "rms_onset_share": 0.999,
+   "before": {
+    "life_h": 2.083,
+    "early_alarm_share": 0.4533,
+    "warned": true,
+    "quiet_snapshots": 300,
+    "quiet_alarm_share": 0.4533,
+    "first_alarm_h": 0.644,
+    "lead_h": 1.439,
+    "lead_share": 0.6907
+   },
+   "pr51": {
+    "life_h": 2.083,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 300,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 2.064,
+    "lead_h": 0.019,
+    "lead_share": 0.0093
+   },
+   "after": {
+    "life_h": 2.083,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 300,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 2.067,
+    "lead_h": 0.017,
+    "lead_share": 0.008
+   }
+  },
+  "femto/Bearing2_5": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 2311,
+   "rms_onset_share": 1.0,
+   "before": {
+    "life_h": 6.417,
+    "early_alarm_share": 0.9275,
+    "warned": true,
+    "quiet_snapshots": 924,
+    "quiet_alarm_share": 0.9275,
+    "first_alarm_h": 0.828,
+    "lead_h": 5.589,
+    "lead_share": 0.871
+   },
+   "pr51": {
+    "life_h": 6.417,
+    "early_alarm_share": 0.0,
+    "warned": false,
+    "quiet_snapshots": 924,
+    "quiet_alarm_share": 0.0
+   },
+   "after": {
+    "life_h": 6.417,
+    "early_alarm_share": 0.0,
+    "warned": false,
+    "quiet_snapshots": 924,
+    "quiet_alarm_share": 0.0
+   }
+  },
+  "femto/Bearing2_6": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 701,
+   "rms_onset_share": 0.99,
+   "before": {
+    "life_h": 1.944,
+    "early_alarm_share": 0.875,
+    "warned": true,
+    "quiet_snapshots": 280,
+    "quiet_alarm_share": 0.875,
+    "first_alarm_h": 0.214,
+    "lead_h": 1.731,
+    "lead_share": 0.89
+   },
+   "pr51": {
+    "life_h": 1.944,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 280,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 1.908,
+    "lead_h": 0.036,
+    "lead_share": 0.0186
+   },
+   "after": {
+    "life_h": 1.944,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 280,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 1.908,
+    "lead_h": 0.036,
+    "lead_share": 0.0186
+   }
+  },
+  "femto/Bearing2_7": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 230,
+   "rms_onset_share": 1.0,
+   "before": {
+    "life_h": 0.636,
+    "early_alarm_share": 0.8696,
+    "warned": true,
+    "quiet_snapshots": 92,
+    "quiet_alarm_share": 0.8696,
+    "first_alarm_h": 0.117,
+    "lead_h": 0.519,
+    "lead_share": 0.8166
+   },
+   "pr51": {
+    "life_h": 0.636,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 92,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 0.381,
+    "lead_h": 0.256,
+    "lead_share": 0.4017
+   },
+   "after": {
+    "life_h": 0.636,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 92,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 0.381,
+    "lead_h": 0.256,
+    "lead_share": 0.4017
+   }
+  },
+  "femto/Bearing3_1": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "calibration",
+   "fault": null,
+   "snapshots": 515,
+   "rms_onset_share": 0.971,
+   "before": {
+    "life_h": 1.428,
+    "early_alarm_share": 1.0,
+    "warned": true,
+    "quiet_snapshots": 206,
+    "quiet_alarm_share": 1.0,
+    "first_alarm_h": 0.142,
+    "lead_h": 1.286,
+    "lead_share": 0.9008
+   },
+   "pr51": {
+    "life_h": 1.428,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 206,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 1.364,
+    "lead_h": 0.064,
+    "lead_share": 0.0447
+   },
+   "after": {
+    "life_h": 1.428,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 206,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 1.364,
+    "lead_h": 0.064,
+    "lead_share": 0.0447
+   }
+  },
+  "femto/Bearing3_2": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "calibration",
+   "fault": null,
+   "snapshots": 1637,
+   "rms_onset_share": 0.988,
+   "before": {
+    "life_h": 4.544,
+    "early_alarm_share": 0.7405,
+    "warned": true,
+    "quiet_snapshots": 655,
+    "quiet_alarm_share": 0.7405,
+    "first_alarm_h": 0.656,
+    "lead_h": 3.889,
+    "lead_share": 0.8557
+   },
+   "pr51": {
+    "life_h": 4.544,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 655,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 4.336,
+    "lead_h": 0.208,
+    "lead_share": 0.0458
+   },
+   "after": {
+    "life_h": 4.544,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 655,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 4.336,
+    "lead_h": 0.208,
+    "lead_share": 0.0458
+   }
+  },
+  "femto/Bearing3_3": {
+   "set": "FEMTO-ST PRONOSTIA",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 434,
+   "rms_onset_share": 0.8,
+   "before": {
+    "life_h": 1.203,
+    "early_alarm_share": 0.9425,
+    "warned": true,
+    "quiet_snapshots": 174,
+    "quiet_alarm_share": 0.9425,
+    "first_alarm_h": 0.164,
+    "lead_h": 1.039,
+    "lead_share": 0.8637
+   },
+   "pr51": {
+    "life_h": 1.203,
+    "early_alarm_share": 0.5862,
+    "warned": true,
+    "quiet_snapshots": 174,
+    "quiet_alarm_share": 0.5862,
+    "first_alarm_h": 0.225,
+    "lead_h": 0.978,
+    "lead_share": 0.8129
+   },
+   "after": {
+    "life_h": 1.203,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 174,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 0.864,
+    "lead_h": 0.339,
+    "lead_share": 0.2818
+   }
+  },
+  "xjtu/Bearing1_1": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 123,
+   "rms_onset_share": 0.659,
+   "before": {
+    "life_h": 2.033,
+    "early_alarm_share": 0.9796,
+    "warned": true,
+    "quiet_snapshots": 49,
+    "quiet_alarm_share": 0.9796,
+    "first_alarm_h": 0.217,
+    "lead_h": 1.817,
+    "lead_share": 0.8934
+   },
+   "pr51": {
+    "life_h": 2.033,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 49,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 1.1,
+    "lead_h": 0.933,
+    "lead_share": 0.459
+   },
+   "after": {
+    "life_h": 2.033,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 49,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 1.167,
+    "lead_h": 0.867,
+    "lead_share": 0.4262
+   }
+  },
+  "xjtu/Bearing1_2": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 161,
+   "rms_onset_share": 0.354,
+   "before": {
+    "life_h": 2.667,
+    "early_alarm_share": 0.8594,
+    "warned": true,
+    "quiet_snapshots": 41,
+    "quiet_alarm_share": 0.7805,
+    "first_alarm_h": 0.5,
+    "lead_h": 2.167,
+    "lead_share": 0.8125
+   },
+   "pr51": {
+    "life_h": 2.667,
+    "early_alarm_share": 0.7656,
+    "warned": true,
+    "quiet_snapshots": 41,
+    "quiet_alarm_share": 0.6341,
+    "first_alarm_h": 0.517,
+    "lead_h": 2.15,
+    "lead_share": 0.8063
+   },
+   "after": {
+    "life_h": 2.667,
+    "early_alarm_share": 0.7656,
+    "warned": true,
+    "quiet_snapshots": 41,
+    "quiet_alarm_share": 0.6341,
+    "first_alarm_h": 0.517,
+    "lead_h": 2.15,
+    "lead_share": 0.8063
+   }
+  },
+  "xjtu/Bearing1_3": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 158,
+   "rms_onset_share": 0.601,
+   "before": {
+    "life_h": 2.617,
+    "early_alarm_share": 0.9844,
+    "warned": true,
+    "quiet_snapshots": 64,
+    "quiet_alarm_share": 0.9844,
+    "first_alarm_h": 0.267,
+    "lead_h": 2.35,
+    "lead_share": 0.8981
+   },
+   "pr51": {
+    "life_h": 2.617,
+    "early_alarm_share": 0.3281,
+    "warned": true,
+    "quiet_snapshots": 64,
+    "quiet_alarm_share": 0.3281,
+    "first_alarm_h": 0.967,
+    "lead_h": 1.65,
+    "lead_share": 0.6306
+   },
+   "after": {
+    "life_h": 2.617,
+    "early_alarm_share": 0.2969,
+    "warned": true,
+    "quiet_snapshots": 64,
+    "quiet_alarm_share": 0.2969,
+    "first_alarm_h": 1.0,
+    "lead_h": 1.617,
+    "lead_share": 0.6178
+   }
+  },
+  "xjtu/Bearing1_4": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 122,
+   "rms_onset_share": 1.0,
+   "before": {
+    "life_h": 2.017,
+    "early_alarm_share": 0.9388,
+    "warned": true,
+    "quiet_snapshots": 49,
+    "quiet_alarm_share": 0.9388,
+    "first_alarm_h": 0.25,
+    "lead_h": 1.767,
+    "lead_share": 0.876
+   },
+   "pr51": {
+    "life_h": 2.017,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 49,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 1.183,
+    "lead_h": 0.833,
+    "lead_share": 0.4132
+   },
+   "after": {
+    "life_h": 2.017,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 49,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 1.333,
+    "lead_h": 0.683,
+    "lead_share": 0.3388
+   }
+  },
+  "xjtu/Bearing1_5": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 52,
+   "rms_onset_share": 0.808,
+   "before": {
+    "life_h": 0.85,
+    "early_alarm_share": 0.9375,
+    "warned": true,
+    "quiet_snapshots": 16,
+    "quiet_alarm_share": 0.9375,
+    "first_alarm_h": 0.183,
+    "lead_h": 0.667,
+    "lead_share": 0.7843
+   },
+   "pr51": {
+    "life_h": 0.85,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 16,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 0.517,
+    "lead_h": 0.333,
+    "lead_share": 0.3922
+   },
+   "after": {
+    "life_h": 0.85,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 16,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 0.583,
+    "lead_h": 0.267,
+    "lead_share": 0.3137
+   }
+  },
+  "xjtu/Bearing2_1": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 491,
+   "rms_onset_share": 0.939,
+   "before": {
+    "life_h": 8.167,
+    "early_alarm_share": 0.7398,
+    "warned": true,
+    "quiet_snapshots": 196,
+    "quiet_alarm_share": 0.7398,
+    "first_alarm_h": 1.667,
+    "lead_h": 6.5,
+    "lead_share": 0.7959
+   },
+   "pr51": {
+    "life_h": 8.167,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 196,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 7.55,
+    "lead_h": 0.617,
+    "lead_share": 0.0755
+   },
+   "after": {
+    "life_h": 8.167,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 196,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 7.567,
+    "lead_h": 0.6,
+    "lead_share": 0.0735
+   }
+  },
+  "xjtu/Bearing2_2": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 161,
+   "rms_onset_share": 0.373,
+   "before": {
+    "life_h": 2.667,
+    "early_alarm_share": 0.9844,
+    "warned": true,
+    "quiet_snapshots": 44,
+    "quiet_alarm_share": 0.9773,
+    "first_alarm_h": 0.283,
+    "lead_h": 2.383,
+    "lead_share": 0.8938
+   },
+   "pr51": {
+    "life_h": 2.667,
+    "early_alarm_share": 0.5312,
+    "warned": true,
+    "quiet_snapshots": 44,
+    "quiet_alarm_share": 0.3182,
+    "first_alarm_h": 0.767,
+    "lead_h": 1.9,
+    "lead_share": 0.7125
+   },
+   "after": {
+    "life_h": 2.667,
+    "early_alarm_share": 0.5312,
+    "warned": true,
+    "quiet_snapshots": 44,
+    "quiet_alarm_share": 0.3182,
+    "first_alarm_h": 0.767,
+    "lead_h": 1.9,
+    "lead_share": 0.7125
+   }
+  },
+  "xjtu/Bearing2_3": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 533,
+   "rms_onset_share": 0.591,
+   "before": {
+    "life_h": 8.867,
+    "early_alarm_share": 0.9296,
+    "warned": true,
+    "quiet_snapshots": 213,
+    "quiet_alarm_share": 0.9296,
+    "first_alarm_h": 1.167,
+    "lead_h": 7.7,
+    "lead_share": 0.8684
+   },
+   "pr51": {
+    "life_h": 8.867,
+    "early_alarm_share": 0.6432,
+    "warned": true,
+    "quiet_snapshots": 213,
+    "quiet_alarm_share": 0.6432,
+    "first_alarm_h": 2.15,
+    "lead_h": 6.717,
+    "lead_share": 0.7575
+   },
+   "after": {
+    "life_h": 8.867,
+    "early_alarm_share": 0.0845,
+    "warned": true,
+    "quiet_snapshots": 213,
+    "quiet_alarm_share": 0.0845,
+    "first_alarm_h": 4.133,
+    "lead_h": 4.733,
+    "lead_share": 0.5338
+   }
+  },
+  "xjtu/Bearing2_4": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 42,
+   "rms_onset_share": 0.881,
+   "before": {
+    "life_h": 0.683,
+    "early_alarm_share": 0.9091,
+    "warned": true,
+    "quiet_snapshots": 11,
+    "quiet_alarm_share": 0.9091,
+    "first_alarm_h": 0.183,
+    "lead_h": 0.5,
+    "lead_share": 0.7317
+   },
+   "pr51": {
+    "life_h": 0.683,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 11,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 0.5,
+    "lead_h": 0.183,
+    "lead_share": 0.2683
+   },
+   "after": {
+    "life_h": 0.683,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 11,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 0.5,
+    "lead_h": 0.183,
+    "lead_share": 0.2683
+   }
+  },
+  "xjtu/Bearing2_5": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 339,
+   "rms_onset_share": 0.504,
+   "before": {
+    "life_h": 5.633,
+    "early_alarm_share": 0.9706,
+    "warned": true,
+    "quiet_snapshots": 136,
+    "quiet_alarm_share": 0.9706,
+    "first_alarm_h": 0.617,
+    "lead_h": 5.017,
+    "lead_share": 0.8905
+   },
+   "pr51": {
+    "life_h": 5.633,
+    "early_alarm_share": 0.1618,
+    "warned": true,
+    "quiet_snapshots": 136,
+    "quiet_alarm_share": 0.1618,
+    "first_alarm_h": 2.45,
+    "lead_h": 3.183,
+    "lead_share": 0.5651
+   },
+   "after": {
+    "life_h": 5.633,
+    "early_alarm_share": 0.0368,
+    "warned": true,
+    "quiet_snapshots": 136,
+    "quiet_alarm_share": 0.0368,
+    "first_alarm_h": 2.733,
+    "lead_h": 2.9,
+    "lead_share": 0.5148
+   }
+  },
+  "xjtu/Bearing3_1": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 2538,
+   "rms_onset_share": 0.946,
+   "before": {
+    "life_h": 42.283,
+    "early_alarm_share": 0.6319,
+    "warned": true,
+    "quiet_snapshots": 1016,
+    "quiet_alarm_share": 0.6319,
+    "first_alarm_h": 10.35,
+    "lead_h": 31.933,
+    "lead_share": 0.7552
+   },
+   "pr51": {
+    "life_h": 42.283,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 1016,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 39.633,
+    "lead_h": 2.65,
+    "lead_share": 0.0627
+   },
+   "after": {
+    "life_h": 42.283,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 1016,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 39.817,
+    "lead_h": 2.467,
+    "lead_share": 0.0583
+   }
+  },
+  "xjtu/Bearing3_2": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 2496,
+   "rms_onset_share": 0.768,
+   "before": {
+    "life_h": 41.583,
+    "early_alarm_share": 0.025,
+    "warned": true,
+    "quiet_snapshots": 999,
+    "quiet_alarm_share": 0.025,
+    "first_alarm_h": 20.517,
+    "lead_h": 21.067,
+    "lead_share": 0.5066
+   },
+   "pr51": {
+    "life_h": 41.583,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 999,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 37.0,
+    "lead_h": 4.583,
+    "lead_share": 0.1102
+   },
+   "after": {
+    "life_h": 41.583,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 999,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 37.017,
+    "lead_h": 4.567,
+    "lead_share": 0.1098
+   }
+  },
+  "xjtu/Bearing3_3": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 371,
+   "rms_onset_share": 0.943,
+   "before": {
+    "life_h": 6.167,
+    "early_alarm_share": 0.6149,
+    "warned": true,
+    "quiet_snapshots": 148,
+    "quiet_alarm_share": 0.6149,
+    "first_alarm_h": 1.633,
+    "lead_h": 4.533,
+    "lead_share": 0.7351
+   },
+   "pr51": {
+    "life_h": 6.167,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 148,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 5.7,
+    "lead_h": 0.467,
+    "lead_share": 0.0757
+   },
+   "after": {
+    "life_h": 6.167,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 148,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 5.717,
+    "lead_h": 0.45,
+    "lead_share": 0.073
+   }
+  },
+  "xjtu/Bearing3_4": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 1514,
+   "rms_onset_share": 0.941,
+   "before": {
+    "life_h": 25.233,
+    "early_alarm_share": 0.9274,
+    "warned": true,
+    "quiet_snapshots": 606,
+    "quiet_alarm_share": 0.9274,
+    "first_alarm_h": 3.333,
+    "lead_h": 21.9,
+    "lead_share": 0.8679
+   },
+   "pr51": {
+    "life_h": 25.233,
+    "early_alarm_share": 0.0033,
+    "warned": true,
+    "quiet_snapshots": 606,
+    "quiet_alarm_share": 0.0033,
+    "first_alarm_h": 14.217,
+    "lead_h": 11.017,
+    "lead_share": 0.4366
+   },
+   "after": {
+    "life_h": 25.233,
+    "early_alarm_share": 0.0,
+    "warned": true,
+    "quiet_snapshots": 606,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 17.567,
+    "lead_h": 7.667,
+    "lead_share": 0.3038
+   }
+  },
+  "xjtu/Bearing3_5": {
+   "set": "XJTU-SY",
+   "group": "held_out",
+   "fault": null,
+   "snapshots": 114,
+   "rms_onset_share": 0.14,
+   "before": {
+    "life_h": 1.883,
+    "early_alarm_share": 1.0,
+    "warned": true,
+    "quiet_snapshots": 5,
+    "quiet_alarm_share": 1.0,
+    "first_alarm_h": 0.183,
+    "lead_h": 1.7,
+    "lead_share": 0.9027
+   },
+   "pr51": {
+    "life_h": 1.883,
+    "early_alarm_share": 0.8913,
+    "warned": true,
+    "quiet_snapshots": 5,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 0.267,
+    "lead_h": 1.617,
+    "lead_share": 0.8584
+   },
+   "after": {
+    "life_h": 1.883,
+    "early_alarm_share": 0.6739,
+    "warned": true,
+    "quiet_snapshots": 5,
+    "quiet_alarm_share": 0.0,
+    "first_alarm_h": 0.433,
+    "lead_h": 1.45,
+    "lead_share": 0.7699
+   }
+  }
+ },
+ "seconds": 11.6
+}
