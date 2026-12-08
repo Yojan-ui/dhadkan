@@ -26,6 +26,7 @@ os.environ["DHADKAN_LLM"] = "0"
 os.environ["DHADKAN_A2A_PREFETCH"] = "0"
 # no voice notes unless a test turns them on with a fake engine (tests/test_voice.py): no models load in CI
 os.environ["DHADKAN_VOICE"] = "0"
+os.environ["DHADKAN_STT_INDIC"] = "0"  # no IndicConformer download in tests (server/stt.py)
 
 # Tests never read the real .env (it may hold live Twilio / Anthropic keys) and never send anything.
 _env._dotenv = dict  # type: ignore[assignment]

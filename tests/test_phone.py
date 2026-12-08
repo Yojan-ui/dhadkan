@@ -29,6 +29,12 @@ MID = "A-F1"
 STILL = {"available": True, "rate_hz": 60.2, "n": 602, "rms": 0.02, "moved": False}
 
 
+@pytest.fixture(autouse=True)
+def no_tunnel(monkeypatch):
+    """An ngrok tunnel running on the developer's computer must not leak into these tests."""
+    monkeypatch.setattr(phone, "tunnel_url", lambda: None)
+
+
 @pytest.fixture()
 def world(tmp_path):
     app = app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
@@ -213,3 +219,77 @@ def test_fan_trial_file_is_blank_until_run_and_filled_from_checks_only(world, tm
     md = fan_trial.render(s, "test")
     assert s["coin"]["n"] == 0 and "**Catch rate** (coin checks flagged) | **_not run yet_**" in md
     assert f"| **False alarms** (healthy checks flagged) | **{s['false_alarms']}** |" in md
+
+
+def test_every_check_says_in_plain_words_what_it_found(world):
+    _, c = world
+    rng = np.random.default_rng(9)
+    outs = learn(c, rng)
+    assert [o["verdict"]["kind"] for o in outs] == ["learning"] * 3  # the 3rd check completes the normal
+    assert outs[2]["verdict"]["left"] == 0
+    first = outs[0]["verdict"]
+    assert first["left"] == 2 and "1 of 3 recordings saved" in first["text"]  # honest about baseline learning
+    assert "सीख" in outs[0]["verdict_hi"]["text"]
+    ok = check(c, 4, clip(rng)).json()["verdict"]
+    bad = check(c, 5, clip(rng, fault=True)).json()["verdict"]
+    assert ok["kind"] == "normal" and "sounds normal" in ok["text"]
+    assert bad["kind"] == "off" and "sounds off" in bad["text"] and "mechanic" in bad["text"]
+    # why, in numbers: the band that moved (dB against this machine's normal), the detector, the classifier
+    assert bad["why"]["risk"] == bad["risk"] and "detector" in bad["why_text"]
+    if bad["change"]:
+        assert bad["change"]["db"] is not None and "Hz" in bad["why_text"] and " dB" in bad["why_text"]
+    if bad["likely"]:  # a guess from the changed band, named from server/faults.yaml, said to be a guess
+        assert "not confirmed" in bad["text"] and set(bad["likely"]) <= set(phone.diagnosis.load()["faults"])
+
+
+def test_the_verdict_goes_to_whatsapp_in_the_chosen_language(world):
+    app, c = world
+    rng = np.random.default_rng(10)
+    assert c.post("/api/phone/alert-to", json={"to": "+91 90000 00001", "lang": "ta"}).json()["set_here"]
+    assert c.post("/api/phone/alert-to", json={"to": "+91 9", "lang": "xx"}).status_code == 422
+    outs = learn(c, rng)
+    sent = [o["whatsapp"] for o in outs]
+    assert all(s and s["to"] == "+91 90000 00001" and s["lang"] == "ta" for s in sent)
+    assert "LIVE (phone)" in sent[0]["body"] and "கற்றுக்கொள்கிறோம்" in sent[0]["body"]
+    bad = check(c, 5, clip(rng, fault=True)).json()
+    assert bad["flagged"] and "சரியில்லை" in bad["whatsapp"]["body"]
+    rows = app.state.brain.live.alerts.notifier.db.execute(
+        "SELECT kind, lang FROM alerts WHERE kind='phone_check'").fetchall()  # fmt: skip
+    assert len(rows) == 4 and {r[1] for r in rows} == {"ta"}
+
+
+def test_without_a_number_only_a_check_that_sounds_off_is_sent(world):
+    _, c = world
+    rng = np.random.default_rng(11)
+    outs = learn(c, rng)
+    assert all(o["whatsapp"] is None for o in outs)
+    assert check(c, 4, clip(rng)).json()["whatsapp"] is None
+    bad = check(c, 5, clip(rng, fault=True)).json()
+    assert bad["whatsapp"] is not None  # to the owner on file (or logged as no_contact)
+
+
+def test_record_with_phone_panel_gives_the_https_link_and_qr(world, monkeypatch):
+    _, c = world
+    none = c.get("/api/phone/link").json()
+    assert none["url"] is None and none["qr_svg"] is None and "tunnel" in none["how"]
+    monkeypatch.setattr(phone, "tunnel_url", lambda: "https://abc.ngrok-free.dev")
+    got = c.get(f"/api/phone/link?machine={MID}").json()
+    assert got["https"] and got["url"].startswith(f"https://abc.ngrok-free.dev/?panel=record&rm={MID}#t=")
+    assert got["qr_svg"].startswith("<svg") and got["machine"] == MID and got["machines"]
+
+
+def test_phone_verdict_texts_cover_every_language():
+    for table in (
+        phone.SAY_OK,
+        phone.SAY_OFF,
+        phone.SAY_LIKELY,
+        phone.SAY_LEARNING,
+        phone.SHOW_MECHANIC,
+        phone.SAY_MECHANIC,
+    ):
+        for code in phone.diagnosis.LANGS:
+            assert table[code]
+    assert phone.SAY_OK["ta"] != phone.SAY_OK["en"] and phone.SAY_OK["ur"] != phone.SAY_OK["hi"]
+    for code in phone.diagnosis.LANGS:
+        phone.SAY_LEARNING[code].format(m="x", done=1, target=3)
+        phone.SAY_LIKELY[code].format(fault="y")

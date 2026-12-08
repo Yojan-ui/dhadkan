@@ -354,13 +354,27 @@ def parse_meta(payload: dict[str, Any]) -> list[dict[str, str]]:
     return out
 
 
+WAWEB_AUDIO_B64_MAX = 7_000_000  # chars of base64, ~5 MB of audio (tools/wa-web caps at the same size)
+
+
 def parse_waweb(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    """tools/wa-web forwards each text the owner sends: {"from": "91...", "text": "1", "id": "..."}."""
+    """tools/wa-web forwards each text the owner sends: {"from": "91...", "text": "1", "id": "..."}, and each
+    voice note as {"from": ..., "audio": {"data": <base64>, "mime": "audio/ogg; codecs=opus"}, "id": ...}."""
     who = "".join(c for c in str(payload.get("from", "")) if c.isdigit())
-    text = payload.get("text")
-    if len(who) < 10 or not isinstance(text, str) or not text.strip():
+    if len(who) < 10:
         return []
-    return [{"from": "+" + who, "text": text.strip()[:600], "id": str(payload.get("id", ""))}]
+    row: dict[str, Any] = {"from": "+" + who, "text": None, "id": str(payload.get("id", ""))}
+    audio, text = payload.get("audio"), payload.get("text")
+    if isinstance(audio, dict) and isinstance(audio.get("data"), str) and audio["data"]:
+        if len(audio["data"]) > WAWEB_AUDIO_B64_MAX:
+            return []
+        mime = str(audio.get("mime") or "audio/ogg")[:60]
+        if not mime.startswith("audio/"):
+            return []
+        return [{**row, "audio": {"data": audio["data"], "mime": mime}}]
+    if not isinstance(text, str) or not text.strip():
+        return []
+    return [{**row, "text": text.strip()[:600]}]
 
 
 def parse_twilio(form: dict[str, str]) -> list[dict[str, Any]]:

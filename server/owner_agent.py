@@ -74,9 +74,16 @@ def ist(dt: datetime) -> str:
 SCRIPTS = [("ta", r"[஀-௿]"), ("kn", r"[ಀ-೿]"), ("te", r"[ఀ-౿]"), ("ml", r"[ഀ-ൿ]"), ("as", r"[ৰৱ]"),
            ("bn", r"[ঀ-৿]"), ("pa", r"[਀-੿]"), ("or", r"[଀-୿]"), ("gu", r"[઀-૿]"), ("ur", r"[؀-ۿݐ-ݿ]"),
            ("sat", r"[᱐-᱿]"), ("mni", r"[ꯀ-꯿]"), ("dev", r"[ऀ-ॿ]")]  # Assamese: ৰ / ৱ, which Bengali lacks  # fmt: skip
-MARATHI_WORDS = {"आहे", "का", "नाही", "काय", "झाला", "झाली", "आवाज", "मशीनचा", "कशामुळे", "बदलला"}
+MARATHI_WORDS = {"आहे", "का", "नाही", "काय", "झाला", "झाली", "आवाज", "मशीनचा", "कशामुळे", "बदलला", "आहेत", "तुमच्या",
+                 "मी", "ठेवतो", "आत्ता", "नंतर", "बोलावू", "होईल", "चा", "ची", "चे"}  # fmt: skip
+# Hindi words Marathi does not use: "का" alone is Hindi's "of" as often as Marathi's question word
+HINDI_WORDS = {"है", "हैं", "नहीं", "की", "के", "में", "को", "से", "रहा", "रही", "था", "थी", "क्या", "मैं", "हूँ",
+               "हूं", "आपके", "बुलाऊँ", "बुलाऊं", "अभी", "रखूँगा", "क्यों", "गया", "गई", "गयी", "कैसी", "कैसा"}  # fmt: skip
 HINGLISH_WORDS = {"kyun", "kyon", "kya", "hai", "nahi", "awaaz", "aawaz", "badal", "gayi", "gaya", "kaisa", "mein",
-                  "theek", "kab", "kitna", "bulao", "machine ki", "ki", "ka", "ho"}  # fmt: skip
+                  "theek", "kab", "kitna", "bulao", "machine ki", "ki", "ka", "ho", "hain", "ko", "se", "aap", "aapka",
+                  "aapke", "abhi", "mistri", "bulaun", "bulayein", "zarurat", "chahiye", "raha", "rahi", "rakhunga",
+                  "haan", "baad", "karein", "karo", "chal", "kal", "aaj", "maine", "kar", "di", "diya", "mat", "band",
+                  "kijiye", "lagenge", "lagega", "milega", "hoga"}  # fmt: skip
 
 
 def detect_lang(text: str) -> str:
@@ -84,7 +91,7 @@ def detect_lang(text: str) -> str:
         if re.search(rx, text):
             if code == "dev":
                 words = set(re.findall(r"[ऀ-ॿ]+", text))
-                return "mr" if words & MARATHI_WORDS else "hi"
+                return "mr" if len(words & MARATHI_WORDS) > len(words & HINDI_WORDS) else "hi"
             return code
     words = set(re.findall(r"[a-z]+", text.lower()))
     return "hi_latn" if len(words & HINGLISH_WORDS) >= 2 else "en"
@@ -144,6 +151,23 @@ T: dict[str, dict[str, str]] = {
         "kn": "{d} ದಿನ ಕಾದರೆ ಕೆಟ್ಟುಹೋಗುವ ಸಾಧ್ಯತೆ {p}% (~{cost}).", "te": "{d} రోజులు ఆగితే పాడయ్యే అవకాశం {p}% (~{cost}).",
     },
 }  # fmt: skip
+
+
+def _more_langs() -> None:
+    """The reply lines in the owner languages T does not carry itself (server/agent_reply_langs.yaml), so a
+    Bengali or Bodo owner (or a judge who picked one in Demo mode) is answered in that language, not Hinglish.
+    """
+    import yaml
+
+    from .config import ROOT
+
+    extra = yaml.safe_load((ROOT / "server" / "agent_reply_langs.yaml").read_text(encoding="utf-8"))
+    for lang, lines in extra.items():
+        for key, text in lines.items():
+            T[key].setdefault(lang, text)
+
+
+_more_langs()
 
 
 def _t(key: str, lang: str, **kw: Any) -> str:
@@ -530,8 +554,10 @@ def on_alarm(live: Any, mid: str, alert: bool = False) -> dict[str, Any]:
     decision of the trace), then the planner (Granite, or the rules without it) takes the next step.
     """
     f = live.c.machines[mid]["factory"]
-    lang = live.alerts.owner_lang(mid)
-    lang = lang if lang in T["why"] else "hi_latn"
+    lang = live.alerts.owner_lang(
+        mid
+    )  # Demo mode's choice first: every one of the 31 languages has its lines
+    lang = lang if lang in T["why"] else "en"
     brain = getattr(live, "brain", None)
     if brain is None:  # no planner attached (some tests): the fixed plan alerts and the rules reply
         if alert:

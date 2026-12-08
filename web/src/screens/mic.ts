@@ -46,6 +46,19 @@ export class Mic {
     return to16k(all, rate);
   }
 
+  /** Everything heard since start() (or the last take), at 16 kHz: a recording of any length. */
+  async take(): Promise<Float32Array | null> {
+    if (!this.ctx || !this.chunks.length) return null;
+    const all = new Float32Array(this.chunks.reduce((n, c) => n + c.length, 0));
+    let o = 0;
+    for (const c of this.chunks) {
+      all.set(c, o);
+      o += c.length;
+    }
+    this.chunks = [];
+    return to16k(all, this.ctx.sampleRate);
+  }
+
   stop() {
     this.node?.disconnect();
     this.stream?.getTracks().forEach((tr) => tr.stop());
@@ -68,5 +81,22 @@ export async function to16k(x: Float32Array, rate: number): Promise<Float32Array
     return (await off.startRendering()).getChannelData(0).slice();
   } catch {
     return resample(x, rate);
+  }
+}
+
+/** An uploaded recording (any format the phone's browser can play: m4a, mp3, ogg, wav, webm), mono, 16 kHz. */
+export async function decodeAudioFile(file: Blob): Promise<Float32Array> {
+  const data = await file.arrayBuffer();
+  const ctx = new AudioContext();
+  try {
+    const buf = await ctx.decodeAudioData(data);
+    const mono = new Float32Array(buf.length);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const x = buf.getChannelData(ch);
+      for (let i = 0; i < x.length; i++) mono[i] += x[i] / buf.numberOfChannels;
+    }
+    return await to16k(mono, buf.sampleRate);
+  } finally {
+    void ctx.close();
   }
 }

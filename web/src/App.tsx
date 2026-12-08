@@ -17,6 +17,7 @@ import { fmtClock, fmtT, inr, twinState, usePhone, useReducedMotion, useTouch } 
 import { ApprovalBar } from "./ui/ApprovalBar";
 import { Attention } from "./ui/Attention";
 import { DemoMode } from "./ui/DemoMode";
+import { PhonePanel } from "./ui/PhonePanel";
 import { Drawer, Evaluation, Log, Operator } from "./ui/Drawers";
 import { useExplain, useHistory } from "./ui/hooks";
 import { MachinePanel, type TM } from "./ui/MachinePanel";
@@ -28,7 +29,7 @@ import { BootSkeleton } from "./ui/Skeleton";
 const sceneChunk = window.matchMedia("(max-width: 767px)").matches ? null : import("./scene/Scene");
 const Scene = lazy(() => sceneChunk ?? import("./scene/Scene"));
 
-type DrawerName = "operator" | "eval" | "log" | "keys" | "demo" | null;
+type DrawerName = "operator" | "eval" | "log" | "keys" | "demo" | "phone" | null;
 
 export default function App() {
   const q = new URLSearchParams(location.search);
@@ -79,7 +80,10 @@ function Main() {
     return m ? { kind: "machine", id: m } : { kind: "cluster" };
   });
   const [hover, setHover] = useState<string | null>(null);
-  const [drawer, setDrawer] = useState<DrawerName>(null);
+  // ?panel=record opens "Record with phone" (the QR on the panel leads a phone here, inside the whole app)
+  const [drawer, setDrawer] = useState<DrawerName>(() =>
+    new URLSearchParams(location.search).get("panel") === "record" ? "phone" : null,
+  );
 
   const selId = view.kind === "machine" ? view.id : null;
   const tick = state?.tick ?? -1;
@@ -275,6 +279,10 @@ function Main() {
     ) : drawer === "demo" ? (
       <Drawer title="Demo mode" onClose={() => setDrawer(null)} reduced={reduced}>
         <DemoMode state={state} />
+      </Drawer>
+    ) : drawer === "phone" ? (
+      <Drawer title="Record with phone" onClose={() => setDrawer(null)} reduced={reduced}>
+        <PhonePanel phone={phone} />
       </Drawer>
     ) : drawer === "keys" ? (
       <Drawer title="How to read this" onClose={() => setDrawer(null)} reduced={reduced}>
@@ -488,6 +496,13 @@ function TopBar({
         </div>
       )}
       <div className="row gap controls">
+        <button
+          className={`btn yes ${drawer === "phone" ? "on" : ""}`}
+          onClick={() => toggle("phone")}
+          title="Check a machine's sound with a phone: QR code, upload, verdict on WhatsApp"
+        >
+          Record with phone
+        </button>
         <button
           className={`btn ${state.demo.on ? "yes" : "ghost"} ${drawer === "demo" ? "on" : ""}`}
           onClick={() => toggle("demo")}

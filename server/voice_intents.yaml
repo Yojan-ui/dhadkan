@@ -1,0 +1,316 @@
+# What an owner SAYS back to an alert, per language (server/voice_reply.py). Spoken replies are longer and freer
+# than typed ones ("haan, kal bulao", "abhi mat bulao, parso dekhenge"), so these lists are separate from the
+# typed reply words in server/notify/service.py (which are merged in too).
+#
+# Fields (all optional): yes, call (call / send / book a mechanic), no, later, today, tomorrow, day_after, stop
+# (the owner wants the machine stopped: Dhadkan only explains, it cannot stop a machine), details, claim.
+# ("machine band ho gayi" is news, not an order, so "machine band" alone is not a stop entry.)
+# Matching: an entry of 3+ letters also matches a longer word that starts with it (bula -> bulao, bulaiye);
+# an entry starting with "=" matches only the whole word; an entry with a space is a phrase.
+#
+# review: "draft" = written by Claude, not checked by a native speaker; "thin" = a few words only, the voice
+# reply falls back to asking again. See docs/VOICE_REPLIES.md for the honest per-language table.
+
+en:
+  review: draft
+  yes: ["yes", "yeah", "yep", "=ok", "okay", "sure", "fine", "go ahead", "do it", "alright", "right"]
+  call: ["call", "send", "book", "bring"]
+  no: ["=no", "nope", "=not", "don't", "dont", "do not", "never"]
+  later: ["later", "wait", "not now", "afterwards", "hold on"]
+  today: ["today", "=now", "right now", "immediately", "right away", "asap"]
+  tomorrow: ["tomorrow"]
+  day_after: ["day after tomorrow"]
+  stop: ["stop", "shut down", "shut it", "switch off", "switch it off", "turn off", "turn it off"]
+  details: ["details", "detail", "more info", "information", "explain", "tell me more"]
+  claim: ["claim", "warranty", "insurance"]
+
+hi_latn:   # Hindi as Whisper (or a Roman-script owner) writes it
+  review: draft
+  yes: ["haan", "=haa", "=han", "=ha", "=ji", "jee", "theek", "thik", "bilkul", "zaroor", "jaroor", "jarur", "chalega",
+        "=ok", "okay", "haanji", "hanji"]
+  call: ["bula", "bulva", "bhej", "book", "mistri bula", "mistri bhej"]
+  no: ["nahi", "nahin", "=nhi", "=na", "=mat", "naa"]
+  later: ["baad", "ruko", "rukiye", "rukna", "intezaar", "intjar", "abhi nahi", "abhi mat"]
+  today: ["aaj", "abhi", "turant", "fauran", "jaldi"]
+  tomorrow: ["=kal", "kal subah", "kal shaam"]
+  day_after: ["parso", "parson"]
+  stop: ["band karo", "band kar do", "band kardo", "band kar dijiye", "rok do", "rokdo", "band kar"]
+  details: ["jaankari", "jankari", "details", "poori baat", "vistaar", "samjhao"]
+  claim: ["claim", "warranty", "bima", "beema"]
+
+hi:
+  review: draft
+  yes: ["हाँ", "हां", "=हा", "=जी", "ठीक", "बिल्कुल", "बिलकुल", "ज़रूर", "जरूर", "चलेगा", "ओके", "हांजी", "हाँजी"]
+  call: ["बुला", "बुलवा", "भेज", "बुक"]
+  no: ["नहीं", "नही", "=ना", "=मत"]
+  later: ["बाद", "रुको", "रुकिए", "रुकना", "इंतज़ार", "इंतजार", "अभी नहीं", "अभी मत"]
+  today: ["आज", "अभी", "तुरंत", "फ़ौरन", "फौरन", "जल्दी"]
+  tomorrow: ["=कल", "कल सुबह", "कल शाम"]
+  day_after: ["परसों", "परसो"]
+  stop: ["बंद करो", "बंद कर दो", "बंद कर दीजिए", "बंद कीजिए", "रोक दो", "बंद कर"]
+  details: ["जानकारी", "विस्तार", "पूरी बात", "समझाओ", "समझाइए"]
+  claim: ["क्लेम", "वारंटी", "बीमा", "दावा"]
+
+ur:   # Urdu, and Hindi speech that Whisper writes in Urdu script
+  review: draft
+  yes: ["ہاں", "=جی", "ٹھیک", "بالکل", "ضرور", "چلے گا"]
+  call: ["بلا", "بلوا", "بھیج", "بک"]
+  no: ["نہیں", "=نا", "=مت"]
+  later: ["بعد", "رکو", "رکیے", "انتظار", "ابھی نہیں"]
+  today: ["آج", "ابھی", "فوراً", "فورا", "جلدی"]
+  tomorrow: ["=کل"]
+  day_after: ["پرسوں"]
+  stop: ["بند کرو", "بند کر دو", "بند کریں", "بند کیجیے", "روک دو"]
+  details: ["تفصیل", "معلومات"]
+  claim: ["کلیم", "وارنٹی", "بیمہ"]
+
+mr:
+  review: draft
+  yes: ["=हो", "होय", "=हां", "हाँ", "ठीक", "बरं", "चालेल", "नक्की", "ओके"]
+  call: ["बोलव", "बोलाव", "पाठव", "बुक"]
+  no: ["नाही", "नको", "नका", "=ना"]
+  later: ["नंतर", "थांबा", "आत्ता नको", "आत्ता नाही"]
+  today: ["आज", "आत्ता", "लगेच", "ताबडतोब"]
+  tomorrow: ["उद्या"]
+  day_after: ["परवा"]
+  stop: ["बंद करा", "बंद कर", "थांबवा"]
+  details: ["माहिती", "सविस्तर"]
+  claim: ["क्लेम", "वॉरंटी", "विमा"]
+
+gu:
+  review: draft
+  yes: ["=હા", "હાં", "બરાબર", "ચાલશે", "ઠીક", "ઓકે", "જરૂર"]
+  call: ["બોલાવ", "મોકલ", "બુક"]
+  no: ["=ના", "નહીં", "નથી", "નહિ"]
+  later: ["પછી", "થોભો", "હમણાં નહીં", "હમણાં ના"]
+  today: ["આજે", "હમણાં", "તરત"]
+  tomorrow: ["કાલે", "=કાલ"]
+  day_after: ["પરમ દિવસે", "પરમદિવસે", "પરમ દિવસ"]
+  stop: ["બંધ કરો", "બંધ કરી દો", "બંધ કર"]
+  details: ["માહિતી", "વિગત"]
+  claim: ["ક્લેમ", "વોરંટી", "વીમો", "વીમા"]
+
+ta:
+  review: draft
+  yes: ["ஆம்", "ஆமா", "ஆமாம்", "சரி", "ஓகே"]
+  call: ["கூப்பிடு", "கூப்பிட", "அழை", "அனுப்பு", "அனுப்ப", "புக்"]
+  no: ["இல்லை", "இல்ல", "வேண்டாம்", "வேணாம்", "=வேண்டா"]
+  later: ["பிறகு", "அப்புறம்", "அப்றம்", "இப்போ வேண்டாம்", "இப்ப வேண்டாம்"]
+  today: ["இன்று", "இன்னைக்கு", "இப்போது", "இப்போ", "உடனே"]
+  tomorrow: ["நாளை", "நாளைக்கு"]
+  day_after: ["நாளை மறுநாள்", "நாளன்னைக்கு"]
+  stop: ["நிறுத்து", "நிறுத்த", "நிறுத்துங்க"]
+  details: ["விவரம்", "விவரங்கள்", "தகவல்"]
+  claim: ["க்ளெய்ம்", "க்ளைம்", "வாரண்டி", "காப்பீடு"]
+
+te:
+  review: draft
+  yes: ["అవును", "ఔను", "సరే", "ఓకే", "తప్పకుండా"]
+  call: ["పిలవ", "పిలువ", "పిలిపించ", "పంప", "బుక్"]
+  no: ["వద్దు", "కాదు", "లేదు"]
+  later: ["తర్వాత", "తరువాత", "ఇప్పుడు వద్దు"]
+  today: ["ఈరోజు", "ఈ రోజు", "ఇవాళ", "ఇప్పుడే", "వెంటనే"]
+  tomorrow: ["రేపు"]
+  day_after: ["ఎల్లుండి"]
+  stop: ["ఆపండి", "ఆపేయ", "ఆపు", "నిలిపివేయ"]
+  details: ["వివరాలు", "వివరం", "సమాచారం"]
+  claim: ["క్లెయిమ్", "వారంటీ", "బీమా"]
+
+kn:
+  review: draft
+  yes: ["ಹೌದು", "ಸರಿ", "ಆಯ್ತು", "ಓಕೆ", "ಖಂಡಿತ"]
+  call: ["ಕರೆಯಿರಿ", "ಕರೆಸಿ", "ಕರೆಸು", "=ಕರೆ", "ಕಳುಹಿಸ", "ಬುಕ್"]
+  no: ["ಬೇಡ", "ಇಲ್ಲ"]
+  later: ["ನಂತರ", "ಆಮೇಲೆ", "ಈಗ ಬೇಡ"]
+  today: ["ಇವತ್ತು", "ಇಂದು", "ಈಗಲೇ", "ತಕ್ಷಣ"]
+  tomorrow: ["ನಾಳೆ"]
+  day_after: ["ನಾಡಿದ್ದು"]
+  stop: ["ನಿಲ್ಲಿಸ", "ಬಂದ್ ಮಾಡಿ", "ಆಫ್ ಮಾಡಿ"]
+  details: ["ವಿವರ", "ಮಾಹಿತಿ"]
+  claim: ["ಕ್ಲೈಮ್", "ವಾರಂಟಿ", "ವಿಮೆ"]
+
+ml:
+  review: draft
+  yes: ["അതെ", "ശരി", "ഉവ്വ്", "ഓക്കേ", "തീർച്ചയായും"]
+  call: ["വിളിക്ക", "വിളിപ്പിക്ക", "വരട്ടെ", "അയക്ക", "ബുക്ക്"]
+  no: ["വേണ്ട", "ഇല്ല", "അല്ല"]
+  later: ["പിന്നീട്", "പിന്നെ", "ഇപ്പോൾ വേണ്ട"]
+  today: ["ഇന്ന്", "ഇപ്പോൾ", "ഉടനെ"]
+  tomorrow: ["നാളെ"]
+  day_after: ["മറ്റന്നാൾ"]
+  stop: ["നിർത്ത", "ഓഫ് ചെയ്യ"]
+  details: ["വിവരം", "വിവരങ്ങൾ"]
+  claim: ["ക്ലെയിം", "വാറന്റി", "ഇൻഷുറൻസ്"]
+
+bn:
+  review: draft
+  yes: ["হ্যাঁ", "হাঁ", "আচ্ছা", "ঠিক আছে", "=ঠিক", "অবশ্যই", "ওকে"]
+  call: ["ডাকুন", "ডাকো", "=ডাক", "ডেকে", "পাঠান", "পাঠাও", "বুক"]
+  no: ["=না", "নাহ", "নয়", "নয়"]
+  later: ["পরে", "এখন না", "এখন নয়"]
+  today: ["আজ", "আজকে", "এখন", "এখনই", "তাড়াতাড়ি"]
+  tomorrow: ["কাল", "কালকে", "আগামীকাল"]
+  day_after: ["পরশু"]
+  stop: ["বন্ধ করুন", "বন্ধ করো", "বন্ধ কর", "থামান", "থামাও"]
+  details: ["বিস্তারিত", "তথ্য"]
+  claim: ["ক্লেম", "ওয়ারেন্টি", "বিমা"]
+
+as:
+  review: thin
+  yes: ["হয়", "হয়", "ঠিক আছে", "বাৰু"]
+  call: ["মাতি আন", "মাতক", "পঠিয়াই দিয়ক", "পঠিয়াওক"]
+  no: ["নহয়", "নহয়", "নালাগে", "=নাই"]
+  later: ["পিছত", "পাছত"]
+  today: ["আজি", "এতিয়া"]
+  tomorrow: ["কাইলৈ", "=কালি"]
+  day_after: ["পৰহিলৈ"]
+  stop: ["বন্ধ কৰক", "বন্ধ কৰা"]
+
+pa:
+  review: draft
+  yes: ["ਹਾਂ", "ਹਾਂਜੀ", "ਠੀਕ", "=ਜੀ", "ਜ਼ਰੂਰ", "ਓਕੇ"]
+  call: ["ਬੁਲਾ", "ਭੇਜ", "ਬੁੱਕ"]
+  no: ["ਨਹੀਂ", "=ਨਾ", "ਨਹੀ"]
+  later: ["ਬਾਅਦ", "ਰੁਕੋ", "ਹੁਣ ਨਹੀਂ"]
+  today: ["ਅੱਜ", "ਹੁਣੇ", "ਹੁਣ", "ਛੇਤੀ"]
+  tomorrow: ["ਕੱਲ੍ਹ", "=ਕੱਲ"]
+  day_after: ["ਪਰਸੋਂ"]
+  stop: ["ਬੰਦ ਕਰੋ", "ਬੰਦ ਕਰ ਦਿਓ", "ਬੰਦ ਕਰ"]
+  details: ["ਜਾਣਕਾਰੀ", "ਵੇਰਵਾ"]
+  claim: ["ਕਲੇਮ", "ਵਾਰੰਟੀ", "ਬੀਮਾ"]
+
+or:
+  review: draft
+  yes: ["=ହଁ", "ହଉ", "ଠିକ ଅଛି", "=ଠିକ"]
+  call: ["ଡାକନ୍ତୁ", "=ଡାକ", "ଡାକି", "ପଠାନ୍ତୁ"]
+  no: ["ନାହିଁ", "=ନା", "ଦରକାର ନାହିଁ"]
+  later: ["ପରେ", "ଏବେ ନୁହେଁ"]
+  today: ["ଆଜି", "ଏବେ", "ତୁରନ୍ତ"]
+  tomorrow: ["କାଲି"]
+  day_after: ["ପଅରଦିନ", "ପରଦିନ"]
+  stop: ["ବନ୍ଦ କରନ୍ତୁ", "ବନ୍ଦ କର"]
+  details: ["ତଥ୍ୟ", "ବିବରଣୀ"]
+  claim: ["କ୍ଲେମ", "ୱାରେଣ୍ଟି", "ବୀମା"]
+
+ne:
+  review: draft
+  yes: ["=हो", "हजुर", "ठिक छ", "ठीक छ", "हुन्छ"]
+  call: ["बोलाउ", "पठाउ"]
+  no: ["होइन", "पर्दैन", "नाइँ", "=नगर"]
+  later: ["पछि", "अहिले होइन"]
+  today: ["आज", "अहिले", "तुरुन्तै"]
+  tomorrow: ["भोलि"]
+  day_after: ["पर्सि"]
+  stop: ["बन्द गर", "रोक"]
+  details: ["विवरण", "जानकारी"]
+  claim: ["क्लेम", "वारेन्टी", "बीमा"]
+
+kok:
+  review: thin
+  yes: ["=हय", "हंय", "बरें"]
+  call: ["आपय", "धाड"]
+  no: ["=ना", "नाका", "नाका जाय"]
+  later: ["मागीर", "उपरांत"]
+  today: ["आयज", "आतां"]
+  tomorrow: ["फाल्यां"]
+  stop: ["बंद कर"]
+
+mai:
+  review: thin
+  yes: ["हँ", "=हाँ", "बेस"]
+  call: ["बजाउ", "बजाबू", "बुला"]
+  no: ["नहि", "=नै", "=नञि"]
+  later: ["बाद", "पाछाँ"]
+  tomorrow: ["काल्हि"]
+  day_after: ["परसू"]
+
+bho:
+  review: thin
+  yes: ["हँ", "=हाँ", "ठीक बा"]
+  call: ["बोलाईं", "बोला", "बुला"]
+  no: ["नाहीं", "=ना"]
+  tomorrow: ["काल्ह", "बिहान"]
+  day_after: ["परसों"]
+
+raj:
+  review: thin
+  yes: ["=हाँ", "=हां", "=हओ", "हाँजी"]
+  call: ["बुला", "बुलाओ"]
+  no: ["कोनी", "=ना"]
+  tomorrow: ["काले", "=कल"]
+
+hne:
+  review: thin
+  yes: ["=हव", "=हाँ"]
+  call: ["बुला"]
+  no: ["=नइ", "नहीं"]
+  tomorrow: ["काली"]
+
+bgc:
+  review: thin
+  yes: ["=हाँ", "=हां"]
+  call: ["बुला"]
+  no: ["=ना", "कोन्या"]
+  tomorrow: ["=काल"]
+
+sa:
+  review: thin
+  yes: ["=आम्", "=ओम्"]
+  no: ["=न", "नहि"]
+  tomorrow: ["श्वः"]
+
+sd:
+  review: thin
+  yes: ["=ها", "هائو"]
+  call: ["سڏ"]
+  no: ["=نه", "نه"]
+  tomorrow: ["سڀاڻي"]
+
+ks:
+  review: thin
+  yes: ["=آ", "اہن"]
+  no: ["=نہ"]
+  tomorrow: ["پگاہ"]
+
+doi:
+  review: thin
+  yes: ["=हां", "आहो"]
+  call: ["सद्द", "बुला"]
+  no: ["नेईं"]
+  tomorrow: ["=कल"]
+
+brx:
+  review: thin
+  yes: ["नंगौ"]
+  no: ["नङा"]
+
+mni:
+  review: thin
+  yes: ["ꯍꯣꯏ", "হোই"]
+  no: ["ꯅꯠꯇꯦ", "নত্তে"]
+
+sat:
+  review: thin
+  yes: ["ᱦᱮᱸ"]
+  no: ["ᱵᱟᱝ"]
+
+tcy:
+  review: thin
+  yes: ["ಅಂದ್", "ಹೌದು"]
+  call: ["ಲೆಪ್ಪುಲೆ", "ಲೆಪ್ಪು"]
+  no: ["ಇಜ್ಜಿ", "ಬೊಡ್ಚಿ"]
+  tomorrow: ["ಎಲ್ಲೆ"]
+
+kha:
+  review: thin
+  yes: ["hooid", "haoid"]
+  call: ["khot"]
+  no: ["=em", "=ym"]
+  tomorrow: ["lashai"]
+
+lus:
+  review: thin
+  yes: ["=aw", "ni e"]
+  call: ["ko rawh"]
+  no: ["=aih", "ni lo"]
+  tomorrow: ["naktuk"]

@@ -5,6 +5,8 @@
     GET  /api/phone/stickers             one QR sticker per machine (owner or Demo mode)
     GET  /api/phone/checks/{machine}     the latest phone checks of one machine
     GET  /api/phone/trial/{trial}        the fan trial's checks and what they add up to (tools/fan_trial.py)
+    GET  /api/phone/link                 the site's "Record with phone" panel: https link (tunnel), QR, WhatsApp target
+    POST /api/phone/alert-to             {to, lang}: who hears each check's verdict, in which language
     GET  /api/phone/reminder             today's reminder, without sending it (owner or Demo mode)
     POST /api/phone/reminder             send today's reminder now (owner or Demo mode)
 
@@ -20,6 +22,9 @@ What one check does (PhoneChecks.check):
   * a check from another phone than the one that learned the normal is scored but marked "other_phone";
   * the accelerometer (DeviceMotion) is used only to refuse a check where the phone moved. Phone browsers
     report it at roughly 60-200 Hz, far too slow for bearing or gear tones: it is never part of the score;
+  * every check says in plain words what it found (verdict(): still learning and how many more, sounds normal,
+    or sounds off with the likely fault from the band that changed, said to be a guess), on the page and on
+    WhatsApp in the chosen language (tell()); a recording can also be uploaded (the page decodes it);
   * on a machine with an open case the score goes to the planner as owner_voice_note, so a fresh recording
     the planner asked for (request_rerecord) lifts the hold on the visit question.
 
@@ -33,6 +38,7 @@ import hmac
 import json
 import secrets
 import time
+import urllib.request
 from datetime import datetime
 from typing import Any
 from urllib.parse import quote
@@ -41,7 +47,7 @@ import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import auth, regional
+from . import auth, diagnosis, regional
 from .devicekeys import KEYS
 from .notify import env
 
@@ -79,6 +85,166 @@ OPEN_LINK = regional.fill({
     "gu": "અથવા આ લિંક ખોલો અને ફોન મોટર પર રાખો:",
 })  # fmt: skip
 
+# What one check says, in plain words (the page and the WhatsApp message). Regional languages: server/regional_langs.yaml
+# (phone.*), else their fallback language. {m} machine, {fault} a fault name from server/faults.yaml.
+SAY_OK = regional.extend({
+    "en": "{m}: sounds normal, like its own normal sound. Nothing to do.",
+    "hi": "{m}: आवाज़ सामान्य है, अपनी रोज़ की आवाज़ जैसी। कुछ करने की ज़रूरत नहीं।",
+    "mr": "{m}: आवाज सामान्य आहे, नेहमीसारखा. काही करायची गरज नाही.",
+    "hi_latn": "{m}: aawaz normal hai, apni roz ki aawaz jaisi. Kuch karne ki zarurat nahi.",
+    "gu": "{m}: અવાજ સામાન્ય છે, રોજ જેવો. કંઈ કરવાની જરૂર નથી.",
+}, "phone", "normal")  # fmt: skip
+SAY_OFF = regional.extend({
+    "en": "{m}: sounds off, different from its own normal sound.",
+    "hi": "{m}: आवाज़ गड़बड़ है, अपनी रोज़ की आवाज़ से अलग।",
+    "mr": "{m}: आवाज बिघडलेला आहे, नेहमीपेक्षा वेगळा.",
+    "hi_latn": "{m}: aawaz gadbad hai, roz ki aawaz se alag.",
+    "gu": "{m}: અવાજ ગડબડ છે, રોજના અવાજથી અલગ.",
+}, "phone", "sounds_off")  # fmt: skip
+SAY_LIKELY = regional.extend({
+    "en": "Likely: {fault} (a guess from the sound, not confirmed).",
+    "hi": "संभावित: {fault} (आवाज़ से अनुमान, पक्का नहीं)।",
+    "mr": "शक्यता: {fault} (आवाजावरून अंदाज, नक्की नाही).",
+    "hi_latn": "Shayad: {fault} (aawaz se andaaza, pakka nahi).",
+    "gu": "સંભવિત: {fault} (અવાજ પરથી અંદાજ, પાકું નથી).",
+}, "phone", "likely")  # fmt: skip
+SAY_LEARNING = regional.extend({
+    "en": "{m}: learning its normal sound, {done} of {target} recordings saved. After {target}, every recording gets a verdict.",
+    "hi": "{m}: इसकी सामान्य आवाज़ सीख रहे हैं, {target} में से {done} रिकॉर्डिंग सेव। {target} के बाद हर रिकॉर्डिंग पर नतीजा मिलेगा।",
+    "mr": "{m}: याचा नेहमीचा आवाज शिकत आहोत, {target} पैकी {done} रेकॉर्डिंग सेव्ह. {target} नंतर प्रत्येक रेकॉर्डिंगवर निकाल मिळेल.",
+    "hi_latn": "{m}: iski normal aawaz seekh rahe hain, {target} mein se {done} recording save. {target} ke baad har recording par nateeja milega.",
+    "gu": "{m}: તેનો સામાન્ય અવાજ શીખી રહ્યા છીએ, {target} માંથી {done} રેકોર્ડિંગ સેવ. {target} પછી દરેક રેકોર્ડિંગ પર પરિણામ મળશે.",
+}, "phone", "learning")  # fmt: skip
+SAY_MECHANIC = regional.extend({
+    "en": "Get a mechanic to check it.",
+    "hi": "मिस्त्री से जाँच करवाएँ।",
+    "mr": "मिस्त्रीकडून तपासून घ्या.",
+    "hi_latn": "Mistri se check karwayein.",
+    "gu": "મિસ્ત્રી પાસે તપાસ કરાવો.",
+}, "phone", "mechanic")  # fmt: skip
+SHOW_MECHANIC = regional.extend({
+    "en": "The sound has changed but the fault is not named yet. A mechanic should look at it.",
+    "hi": "आवाज़ बदली है, पर खराबी का नाम अभी पता नहीं। मिस्त्री को दिखाएँ।",
+    "mr": "आवाज बदलला आहे, पण बिघाड अजून कळलेला नाही. मिस्त्रीला दाखवा.",
+    "hi_latn": "Aawaz badli hai, par kharabi ka naam abhi pata nahi. Mistri ko dikhayein.",
+    "gu": "અવાજ બદલાયો છે, પણ ખામીનું નામ હજુ ખબર નથી. મિસ્ત્રીને બતાવો.",
+}, "alert", "unknown_text")  # fmt: skip
+# Which band changed -> the faults a mechanic's rule of thumb points to (server/sound_words.json says the same in
+# words). A guess from the sound, never a diagnosis: the verdict says so.
+BAND_FAULTS = {
+    "low rumble": ("imbalance", "looseness"),
+    "deep hum": ("misalignment", "belt_slip"),
+    "high-pitched whine": ("bearing_wear",),
+    "hiss or squeal": ("bearing_wear",),
+    "quieter": ("belt_slip",),
+}
+PUMP_FAULTS = {"hiss or squeal": ("cavitation", "bearing_wear"), "quieter": ("cavitation", "belt_slip")}
+TUNNEL_API = "http://127.0.0.1:4040/api/tunnels"  # ngrok's local API (scripts/tunnel.py starts ngrok)
+_tunnel_seen: dict[str, Any] = {"at": 0.0, "url": None}
+
+
+def tunnel_url() -> str | None:
+    """The https URL of an ngrok tunnel running on this computer, if any (asked at most every 20 s)."""
+    now = time.time()
+    if now - _tunnel_seen["at"] < 20:
+        return _tunnel_seen["url"]
+    url = None
+    try:
+        with urllib.request.urlopen(TUNNEL_API, timeout=0.5) as r:
+            for t in json.loads(r.read().decode("utf-8")).get("tunnels", []):
+                if str(t.get("public_url", "")).startswith("https://"):
+                    url = t["public_url"]
+                    break
+    except (OSError, ValueError):
+        url = None
+    _tunnel_seen.update(at=now, url=url)
+    return url
+
+
+def public_base() -> str | None:
+    """Where a phone reaches this server over https: PUBLIC_BASE_URL, else a running ngrok tunnel."""
+    got = env.get("PUBLIC_BASE_URL") or tunnel_url()
+    return got.rstrip("/") if got else None
+
+
+def mel_hz() -> list[float]:
+    import librosa
+
+    from edge.config import N_MELS, SR
+
+    return [float(x) for x in librosa.mel_frequencies(n_mels=N_MELS + 2, fmin=0, fmax=SR / 2)[1:-1]]
+
+
+def sound_change(
+    band_z: list[float] | None, mtype: str, band_db: list[float] | None = None
+) -> dict[str, Any] | None:
+    """The band furthest from this machine's own normal, in plain words, and the faults it often means."""
+    from . import explain
+
+    if not band_z:
+        return None
+    hz = mel_hz()
+    up = explain.changed_band(band_z)
+    down = explain.changed_band([-z for z in band_z])
+    if up is None and down is None:
+        return None
+    score = lambda b, zs: sum(zs[b[0] : b[1] + 1]) if b else 0.0  # noqa: E731
+    louder = score(up, band_z) >= score(down, [-z for z in band_z])
+    lo, hi = up if louder else down  # type: ignore[misc]
+    word = explain.pitch_word(float(np.sqrt(hz[lo] * hz[hi])))
+    key = word if louder else "quieter"
+    faults = (PUMP_FAULTS if mtype == "pump" else {}).get(key) or BAND_FAULTS[key]
+    hint = explain.words()["louder"][word] if louder else explain.words()["quieter"]
+    db = round(float(np.mean(band_db[lo : hi + 1])), 1) if band_db else None
+    return {"word": word, "louder": louder, "lo_hz": round(hz[lo]), "hi_hz": round(hz[hi]), "hint": hint,
+            "db": db, "faults": list(faults)}  # fmt: skip
+
+
+def why_text(why: dict[str, Any]) -> str:
+    """Why the verdict, in numbers: the band that moved (Hz, dB against this machine's own normal), the detector's
+    score and the classifier's second opinion. Numbers and model names only, the same in every language."""
+    parts = []
+    ch = why.get("change")
+    if ch:
+        khz = lambda x: f"{x / 1000:.1f} kHz" if x >= 1000 else f"{x} Hz"  # noqa: E731
+        db = f" {ch['db']:+.0f} dB" if ch.get("db") is not None else ""
+        parts.append(f"{khz(ch['lo_hz'])}-{khz(ch['hi_hz'])}{db}")
+    if why.get("risk") is not None:
+        r = why["risk"]
+        parts.append(f"detector {r:.2f}×" if r < 100 else "detector >100×")
+    c = why.get("classifier")
+    if c:
+        parts.append(f"classifier: {c['says']} {round(c['p_faulty'] * 100)}%")
+    return " · ".join(parts)
+
+
+def verdict(name: str, mtype: str, risk: float | None, flagged: bool, done: int, target: int,
+            band_z: list[float] | None, lang: str, band_db: list[float] | None = None,
+            classifier: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
+    """What a check says: still learning (honest about how many more), sounds normal, or sounds off (likely X)."""
+    kb = diagnosis.load()
+    say = lambda t: t.get(lang) or t["en"]  # noqa: E731
+    if risk is None:
+        left = max(0, target - done)
+        return {"kind": "learning", "left": left, "done": done, "target": target,
+                "text": say(SAY_LEARNING).format(m=name, done=done, target=target)}  # fmt: skip
+    change = sound_change(band_z, mtype, band_db)
+    clf = {k: classifier[k] for k in ("says", "p_faulty", "confidence")} if classifier else None
+    why = {"risk": round(risk, 2), "change": change, "classifier": clf}
+    if not flagged:
+        return {"kind": "normal", "risk": round(risk, 2), "text": say(SAY_OK).format(m=name),
+                "why": {**why, "change": None}, "why_text": why_text({**why, "change": None})}  # fmt: skip
+    faults = (change or {}).get("faults") or []
+    names = [kb["faults"][f]["name"].get(lang) or kb["faults"][f]["name"]["en"] for f in faults]
+    lines = [say(SAY_OFF).format(m=name)]
+    if names:  # a guess, said to be one, then who confirms it
+        lines += [say(SAY_LIKELY).format(fault=" / ".join(names)), say(SAY_MECHANIC)]
+    else:
+        lines.append(say(SHOW_MECHANIC))
+    return {"kind": "off", "risk": round(risk, 2), "change": change, "likely": faults, "likely_names": names,
+            "text": " ".join(lines), "why": why, "why_text": why_text(why)}  # fmt: skip
+
+
 ACTIVE: "PhoneChecks | None" = None  # this process's phone checks, for link_for (the planner's tools)
 
 
@@ -112,8 +278,8 @@ class SessionIn(BaseModel):
 
 
 def base_url(request: Request | None = None) -> str | None:
-    """Where a phone reaches this server: PUBLIC_BASE_URL (a tunnel, set by npm run demo), else the request's."""
-    got = env.get("PUBLIC_BASE_URL")
+    """Where a phone reaches this server: PUBLIC_BASE_URL or a running ngrok tunnel, else the request's."""
+    got = public_base()
     if got:
         return got.rstrip("/")
     if request is None:
@@ -125,11 +291,11 @@ def base_url(request: Request | None = None) -> str | None:
 
 
 def link_for(mid: str) -> str | None:
-    """The machine's check link for a message (needs PUBLIC_BASE_URL: a phone cannot open 127.0.0.1)."""
-    base = env.get("PUBLIC_BASE_URL")
+    """The machine's check link for a message (needs PUBLIC_BASE_URL or a tunnel: a phone cannot open 127.0.0.1)."""
+    base = public_base()
     if ACTIVE is None or not base or mid not in ACTIVE.b.c.machines:
         return None
-    return ACTIVE.link(mid, base.rstrip("/"))
+    return ACTIVE.link(mid, base)
 
 
 def windows(audio: np.ndarray, sr: int) -> list[np.ndarray]:
@@ -144,6 +310,7 @@ class PhoneChecks:
         self.db = brain.store.db
         self.db.executescript(SCHEMA)
         self.db.commit()
+        self.evidence: dict[str, dict[str, Any]] = {}  # machine -> the last check's band dB and classifier
         ACTIVE = self
 
     # ------------------------------------------------------------------ stickers
@@ -172,6 +339,10 @@ class PhoneChecks:
 
     def link(self, mid: str, base: str) -> str:
         return f"{base}/record?m={quote(mid)}#t={self.token(mid)}"
+
+    def app_link(self, mid: str, base: str) -> str:
+        """The whole app on the phone, with the "Record with phone" panel open on this machine."""
+        return f"{base}/?panel=record&rm={quote(mid)}#t={self.token(mid)}"
 
     def stickers(self, base: str) -> list[dict[str, Any]]:
         import segno
@@ -227,6 +398,13 @@ class PhoneChecks:
     # ------------------------------------------------------------------ one check
     def check(self, mid: str, audio: np.ndarray, sr: int, device: str, seq: int, ts: float | None,
               phone: PhoneIn) -> dict[str, Any]:  # fmt: skip
+        out = self._check(mid, audio, sr, device, seq, ts, phone)
+        if not out["duplicate"]:
+            out["whatsapp"] = self.tell(mid, out)
+        return out
+
+    def _check(self, mid: str, audio: np.ndarray, sr: int, device: str, seq: int, ts: float | None,
+               phone: PhoneIn) -> dict[str, Any]:  # fmt: skip
         b, f = self.b, self.b.feed
         if mid not in b.c.machines:
             raise KeyError(mid)
@@ -243,6 +421,8 @@ class PhoneChecks:
             f.start(mid, device, quick=True, target=BASELINE_CHECKS * WINDOWS, source="phone")
         learned_by = f.rows[mid].get("device")
         res = f.readings(mid, windows(audio, sr), device, seq, ts=ts)
+        self.evidence[mid] = {"band_db": self.band_db(mid, audio),
+                              "classifier": (b.health.get(mid) or {}).get("classifier")}  # fmt: skip
         st = f.status(mid)
         risk = (
             res.get("risk") if st["state"] == "monitoring" and res.get("observation") != "learning" else None
@@ -267,10 +447,82 @@ class PhoneChecks:
 
     def _out(self, mid: str, row: dict[str, Any], duplicate: bool) -> dict[str, Any]:
         h = self.b.health.get(mid, {})
-        return {"duplicate": duplicate, "check": row, "machine": mid, "name": self.b.c.machines[mid]["name"],
+        say = {lang: self.say(mid, row["risk"], row["flagged"], lang) for lang in ("en", "hi")}
+        return {"verdict": say["en"], "verdict_hi": say["hi"], "duplicate": duplicate, "check": row, "machine": mid, "name": self.b.c.machines[mid]["name"],
                 "risk": row["risk"], "flagged": row["flagged"], "other_phone": row["other_phone"],
                 "health": {k: h.get(k) for k in ("status", "urgency", "confidence")},
                 "label": LIVE_PHONE, "accel_note": ACCEL_NOTE, **self.state(mid)}  # fmt: skip
+
+    def band_db(self, mid: str, audio: np.ndarray) -> list[float] | None:
+        """Per mel band: this check's loudness minus the machine's learned normal, in dB."""
+        from edge import features
+        from edge.summary import S
+
+        v = self.b.base.versions(mid)
+        if not v:
+            return None
+        learned = np.median(self.b.base.vectors(v[-1]["reading_ids"])[:, S.mel_mean], axis=0)
+        now = features.log_mel(audio).mean(axis=1)
+        return np.round(10.0 * (now - learned), 1).tolist()
+
+    def say(self, mid: str, risk: float | None, flagged: bool, lang: str) -> dict[str, Any]:
+        m = self.b.c.machines[mid]
+        st = self.state(mid)
+        ev = self.evidence.get(mid) or {}
+        return verdict(self.name_in(mid, lang), m["type"], risk, flagged, st["checks"]["done"], st["checks"]["target"],
+                       (self.b.live.cache.get(mid) or {}).get("band_z"), lang, ev.get("band_db"),
+                       ev.get("classifier"))  # fmt: skip
+
+    # ------------------------------------------------------------------ the verdict on WhatsApp
+    def name_in(self, mid: str, lang: str) -> str:
+        """The machine's local name (in its factory's language) only for that language, else its name."""
+        m = self.b.c.machines[mid]
+        local = m.get("name_local")
+        flang = self.b.c.factories[m["factory"]].get("language")
+        same = lang == flang or (lang in ("hi", "hi_latn") and flang in ("hi", "hi_latn"))
+        return local if local and same and lang != "hi_latn" else m["name"]
+
+    def alert_to(self) -> dict[str, Any]:
+        """Who hears about a phone check: the number and language set on the site's "Record with phone" panel,
+        else Demo mode's number and language."""
+        got = json.loads(self._meta("alert_to") or "{}")
+        alerts = self.b.live.alerts
+        demo_to = next(iter(alerts.contact_override.values()), None) or env.get("DHADKAN_DEMO_TO")
+        demo_lang = next(iter(alerts.lang_override.values()), None)
+        return {"to": got.get("to") or demo_to, "lang": got.get("lang") or demo_lang,
+                "set_here": bool(got.get("to"))}  # fmt: skip
+
+    def set_alert_to(self, to: str | None, lang: str | None) -> dict[str, Any]:
+        self._set_meta("alert_to", json.dumps({"to": (to or "").strip() or None, "lang": lang or None}))
+        return self.alert_to()
+
+    def tell(self, mid: str, out: dict[str, Any]) -> dict[str, Any] | None:
+        """Send the check's verdict on WhatsApp, in the chosen language: every check (learning, normal or off)
+        when a number is set for phone checks or Demo mode; otherwise only a check that sounds off, to the
+        owner on file. Nothing is sent when no number is known."""
+        alerts = self.b.live.alerts
+        m = self.b.c.machines[mid]
+        target = self.alert_to()
+        off = out["verdict"]["kind"] == "off"
+        to = target["to"]
+        if not to:
+            if not off:
+                return None
+            from .wa_loops import owner_phone
+
+            to = owner_phone(alerts, m["factory"], mid)
+        lang = target["lang"] or alerts.owner_lang(mid)
+        lang = lang if lang in diagnosis.LANGS else "en"
+        v = self.say(mid, out["risk"], out["flagged"], lang)
+        body = f"Dhadkan · {LIVE_PHONE}\n{v['text']}"
+        if v.get("why_text"):
+            body += f"\n({v['why_text']})"
+        if off and (link := link_for(mid)):
+            body += f"\n{OPEN_LINK.get(lang, OPEN_LINK['en'])} {link}"
+        a = alerts.notifier.send(machine=mid, factory=m["factory"], severity="phone_check", to=to, lang=lang,
+                                 body=body, kind="phone_check")  # fmt: skip
+        self.b.live.event("phone_check_sent", machine=mid, verdict=v["kind"], status=a.get("status"))
+        return {"to": to, "lang": lang, "status": a.get("status"), "id": a.get("id"), "body": body}
 
     # ------------------------------------------------------------------ fan trial
     def trial(self, trial_id: str) -> dict[str, Any]:
@@ -334,7 +586,7 @@ class PhoneChecks:
         due = [f for f in self.flagged() if self._meta(f"reminded:{f}") != day]
         if not due:
             return []
-        return [m for m in self.send_reminder(env.get("PUBLIC_BASE_URL"), now=t) if m["factory"] in due]
+        return [m for m in self.send_reminder(public_base(), now=t) if m["factory"] in due]
 
 
 def summarise_trial(trial_id: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -383,15 +635,52 @@ def router(brain: Any) -> APIRouter:
     @r.get("/stickers", dependencies=[Depends(auth.owner_or_demo)])
     def stickers(request: Request) -> dict[str, Any]:
         base = base_url(request) or ""
-        return {"base": base, "public": bool(env.get("PUBLIC_BASE_URL")), "stickers": ph.stickers(base)}
+        return {"base": base, "public": bool(public_base()), "stickers": ph.stickers(base)}
+
+    class AlertToIn(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        to: str | None = Field(default=None, max_length=32)
+        lang: str | None = Field(default=None, max_length=16)
+
+    @r.get("/link", dependencies=[Depends(auth.owner_or_demo)])
+    def link(request: Request, machine: str | None = None) -> dict[str, Any]:
+        """The "Record with phone" panel: the https link a phone can open (a tunnel), its QR code, and who hears
+        the verdict on WhatsApp."""
+        import segno
+
+        base = public_base()
+        local = base_url(request) or ""
+        mids = [m for m in ph.machines() if not m["recorder"]]
+        mid = machine if machine in brain.c.machines else (next(iter(brain.live.alerts.contact_override), None)
+                                                            or (mids[0]["id"] if mids else None))  # fmt: skip
+        url = ph.app_link(mid, base) if base and mid else None
+        qr = (
+            segno.make(url, error="m").svg_inline(scale=5, dark="#111", light="#fff", border=2)
+            if url
+            else None
+        )
+        return {"public": base, "https": bool(base and base.startswith("https://")), "local": local,
+                "machine": mid, "url": url, "qr_svg": qr, "alert": ph.alert_to(),
+                "machines": [{k: m.get(k) for k in ("id", "name", "factory", "type", "phone", "state", "checks")}
+                             for m in mids],
+                "how": "no https link: run the tunnel on this computer (make tunnel / .\\dev.ps1 tunnel)"
+                if not base else None}  # fmt: skip
+
+    @r.post("/alert-to", dependencies=[Depends(auth.owner_or_demo)])
+    def alert_to(body: AlertToIn) -> dict[str, Any]:
+        if body.lang and body.lang not in diagnosis.LANGS:
+            raise HTTPException(422, "unknown language")
+        return ph.set_alert_to(body.to, body.lang)
 
     @r.get("/checks/{machine}")
     def checks(machine: str, last: int = 20) -> dict[str, Any]:
         known(machine)
+        rows = ph.history(machine, max(1, min(last, 200)))
         return {
             "machine": machine,
             **ph.state(machine),
-            "checks": ph.history(machine, max(1, min(last, 200))),
+            "checks": rows,
+            "verdict": ph._out(machine, rows[-1], duplicate=False)["verdict"] if rows else None,
         }
 
     @r.get("/trial/{trial_id}")
@@ -400,10 +689,10 @@ def router(brain: Any) -> APIRouter:
 
     @r.get("/reminder", dependencies=[Depends(auth.owner_or_demo)])
     def reminder_preview() -> dict[str, Any]:
-        return {"messages": ph.reminder(env.get("PUBLIC_BASE_URL"))}
+        return {"messages": ph.reminder(public_base())}
 
     @r.post("/reminder", dependencies=[Depends(auth.owner_or_demo)])
     def reminder_send() -> dict[str, Any]:
-        return {"sent": ph.send_reminder(env.get("PUBLIC_BASE_URL"))}
+        return {"sent": ph.send_reminder(public_base())}
 
     return r

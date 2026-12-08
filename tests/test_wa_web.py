@@ -69,6 +69,25 @@ def test_parse_waweb():
     assert wa.parse_waweb({"from": "919876543210", "text": ""}) == []
 
 
+def test_parse_waweb_voice_note():
+    note = {
+        "from": "919876543210",
+        "audio": {"data": "T2dnUw==", "mime": "audio/ogg; codecs=opus"},
+        "id": "V",
+    }
+    assert wa.parse_waweb(note) == [
+        {
+            "from": "+919876543210",
+            "text": None,
+            "id": "V",
+            "audio": {"data": "T2dnUw==", "mime": "audio/ogg; codecs=opus"},
+        }
+    ]
+    assert wa.parse_waweb({**note, "audio": {"data": "", "mime": "audio/ogg"}}) == []
+    assert wa.parse_waweb({**note, "audio": {"data": "AAAA", "mime": "image/png"}}) == []  # audio only
+    assert wa.parse_waweb({**note, "audio": {"data": "A" * (wa.WAWEB_AUDIO_B64_MAX + 1)}}) == []
+
+
 def test_command_centre_sender_uses_the_link_and_falls_back_to_twilio(monkeypatch):
     for k in ("TWILIO_SID", "TWILIO_TOKEN", "TWILIO_WA_FROM"):
         monkeypatch.delenv(k, raising=False)
@@ -200,3 +219,19 @@ def test_queue_goes_out_as_soon_as_the_link_comes_up(tmp_path):
     state["up"] = True
     alerts.tick()
     assert sent == [TO]
+
+
+@needs_ims
+def test_voice_note_from_whatsapp_reaches_the_voice_reply_path(world, monkeypatch):
+    from server.owner_alerts import OwnerAlerts
+
+    heard = []
+    monkeypatch.setattr(
+        OwnerAlerts, "on_audio", lambda self, phone, audio, mime="": heard.append((phone, audio, mime))
+    )
+    _, client, _, _ = world
+    digits = "".join(c for c in OWNER_A if c.isdigit())
+    r = client.post("/webhooks/waweb", json={"from": digits, "id": "v1", "audio": {"data": "T2dnUw==", "mime": "audio/ogg"}},
+                    headers={"Authorization": "Bearer link-secret"})  # fmt: skip
+    assert r.status_code == 200
+    assert heard == [("+" + digits, b"OggS", "audio/ogg")]  # decoded and handed to speech-to-text

@@ -10,6 +10,7 @@ import {
   usePwa,
   type CheckOut,
   type PhoneMachine,
+  type Verdict,
 } from "./usePhoneCheck";
 import "./phone.css";
 
@@ -17,21 +18,69 @@ const nameOf = (m: PhoneMachine | undefined, lang: Lang) =>
   m ? (lang === "hi" && m.name_local ? m.name_local : m.name) : "";
 
 function Verdict({ r, lang }: { r: CheckOut; lang: Lang }) {
-  if (r.risk === null) {
-    const left = Math.max(0, r.checks.target - r.checks.done);
-    return <p className="ph-verdict">{left > 0 ? `${p("saved", lang)} ${left}` : p("learned", lang)}</p>;
-  }
+  const v = lang === "hi" ? r.verdict_hi : r.verdict;
+  const head =
+    v.kind === "off"
+      ? lang === "hi"
+        ? "आवाज़ गड़बड़"
+        : "Sounds off"
+      : v.kind === "normal"
+        ? lang === "hi"
+          ? "आवाज़ सामान्य"
+          : "Sounds normal"
+        : lang === "hi"
+          ? "सामान्य आवाज़ सीख रहे हैं"
+          : "Learning its normal sound";
   return (
-    <div className={`ph-verdict ${r.flagged ? "flag" : ""}`}>
-      <b className="ph-score">
-        {Math.max(0, r.risk).toFixed(2)} <small>{p("score", lang)}</small>
-      </b>
-      <span>{r.flagged ? p("flag", lang) : p("ok", lang)}</span>
+    <div className={`ph-verdict ${v.kind === "off" ? "flag" : ""}`} aria-live="polite">
+      <b className="ph-head">{head}</b>
+      <span>{v.text}</span>
+      {v.why && <Why why={v.why} lang={lang} />}
+      {r.whatsapp && (
+        <small className="ph-muted">
+          {r.whatsapp.status === "queued" || r.whatsapp.status === "sent"
+            ? `${p("sentWa", lang)} ${r.whatsapp.to} (${r.whatsapp.lang})`
+            : r.whatsapp.status === "dry_run"
+              ? p("waDry", lang)
+              : r.whatsapp.status === "no_contact"
+                ? p("waNoContact", lang)
+                : `${p("waStatus", lang)}: ${r.whatsapp.status}`}
+        </small>
+      )}
     </div>
   );
 }
 
-/** The check itself: shared by /record and the fan trial. */
+const khz = (x: number) => (x >= 1000 ? `${(x / 1000).toFixed(1)} kHz` : `${x} Hz`);
+
+/** Why the verdict: what changed in the sound, the detector against this machine's normal, the classifier. */
+function Why({ why, lang }: { why: NonNullable<Verdict["why"]>; lang: Lang }) {
+  const ch = why.change;
+  const c = why.classifier;
+  return (
+    <ul className="ph-why">
+      {ch && (
+        <li>
+          <b>{p("whySound", lang)}</b> {ch.word} ({khz(ch.lo_hz)}–{khz(ch.hi_hz)})
+          {ch.db !== null ? ` ${ch.db > 0 ? "+" : ""}${ch.db.toFixed(0)} dB` : ""} {p("vsNormal", lang)} ·{" "}
+          {ch.hint}
+        </li>
+      )}
+      <li>
+        <b>{p("whyDetector", lang)}</b> {why.risk < 100 ? why.risk.toFixed(2) : ">100"} {p("score", lang)}
+      </li>
+      {c && (
+        <li>
+          <b>{p("whyClassifier", lang)}</b>{" "}
+          {c.says === "faulty" ? p("clfFaulty", lang) : p("clfHealthy", lang)} {Math.round(c.p_faulty * 100)}%
+          ({c.confidence})
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/** The check itself: shared by /record, the fan trial and the app's "Record with phone" panel. */
 export function CheckPanel({
   machine,
   lang,
@@ -65,11 +114,25 @@ export function CheckPanel({
       <div className="ph-meter" aria-label="microphone level">
         <i style={{ width: `${Math.round(c.bar * 100)}%` }} />
       </div>
+      <label className={`ph-upload ${c.busy !== "idle" ? "off" : ""}`}>
+        <span>{p("upload", lang)}</span>
+        <input
+          type="file"
+          accept="audio/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.webm"
+          disabled={c.busy !== "idle"}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void c.upload(f).then((r) => r && onDone?.(r));
+          }}
+        />
+      </label>
+      <p className="ph-muted small">{p("uploadHint", lang)}</p>
       {c.problem && <p className="ph-warn">{p(c.problem, lang)}</p>}
       {c.error && <p className="ph-warn">{c.error}</p>}
       {c.result && <Verdict r={c.result} lang={lang} />}
       {c.result?.other_phone && <p className="ph-muted">{p("otherPhone", lang)}</p>}
-      {motion && (
+      {motion?.available && (
         <p className="ph-muted">
           {motion.available
             ? `${p("still", lang)} · ${motion.rate_hz ?? "?"} Hz ${p("accel", lang)}`

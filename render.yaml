@@ -1,0 +1,17 @@
+# Render Blueprint for the public Dhadkan demo site (docs/HOSTING.md). Nothing here holds a secret.
+services:
+  - type: web
+    name: dhadkan
+    runtime: docker
+    plan: free            # starter ($7/month) keeps it awake; free sleeps after 15 idle minutes
+    region: singapore     # nearest Render region to India
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /api/meta
+    envVars:
+      - key: DHADKAN_PUBLIC
+        value: "1"
+      - key: DHADKAN_PUBLIC_RESET_MIN
+        value: "15"
+      - key: DHADKAN_LLM
+        value: "0"

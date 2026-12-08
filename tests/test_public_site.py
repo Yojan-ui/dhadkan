@@ -1,0 +1,72 @@
+"""The public website (server/public.py, docs/HOSTING.md): visitors come through the host's proxy, so they read
+the demo and decide nothing; voice uploads are off; the demo restarts itself on a timer."""
+
+import asyncio
+
+import pytest
+from fastapi.testclient import TestClient
+
+from server import public
+from tests.test_auth import OWNER_ONLY, STAFF
+
+# what Render's proxy adds to every request
+PROXY = {"X-Forwarded-For": "203.0.113.9", "Host": "dhadkan.onrender.com"}
+
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    from server import app as app_mod
+
+    monkeypatch.setenv("DHADKAN_PUBLIC", "1")
+    for role in ("OWNER", "TECH", "VIEWER"):
+        monkeypatch.delenv(f"DHADKAN_{role}_TOKEN", raising=False)
+    return app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
+
+
+def test_switch_and_reset_minutes(monkeypatch):
+    monkeypatch.delenv("DHADKAN_PUBLIC", raising=False)
+    assert not public.on() and public.info() == {"public": False, "reset_min": None}
+    monkeypatch.setenv("DHADKAN_PUBLIC", "1")
+    monkeypatch.setenv("DHADKAN_PUBLIC_RESET_MIN", "nonsense")
+    assert public.on() and public.reset_minutes() == public.DEFAULT_RESET_MIN
+    monkeypatch.setenv("DHADKAN_PUBLIC_RESET_MIN", "-3")
+    assert public.reset_minutes() == 0
+
+
+def test_meta_says_it_is_the_public_demo(site):
+    site_info = TestClient(site).get("/api/meta", headers=PROXY).json()["site"]
+    assert site_info == {"public": True, "reset_min": public.DEFAULT_RESET_MIN}
+
+
+def test_visitors_are_read_only_viewers(site):
+    c = TestClient(site)
+    assert c.get("/api/cc/me", headers=PROXY).json()["role"] == "viewer"
+    for how, path, body in OWNER_ONLY + STAFF:
+        assert c.request(how, path, json=body, headers=PROXY).status_code == 403, path
+
+
+@pytest.mark.parametrize("path", ["/api/agent/voice", "/api/voice/try"])
+def test_voice_uploads_are_off(site, path):
+    r = TestClient(site).post(path, content=b"RIFF0000", headers=PROXY)
+    assert r.status_code == 503 and "own computer" in r.json()["detail"]
+
+
+def test_the_demo_restarts_itself(tmp_path, monkeypatch):
+    from server import app as app_mod
+
+    monkeypatch.setenv("DHADKAN_PUBLIC", "1")
+    monkeypatch.setenv("DHADKAN_PUBLIC_RESET_MIN", "0.0005")  # 30 ms
+    app = app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
+    started: list[str | None] = []
+
+    async def fake_demo(self, to, lang):
+        started.append(lang)
+
+    monkeypatch.setattr(app_mod.Live, "run_ims_demo", fake_demo)
+
+    async def run():
+        async with app.router.lifespan_context(app):
+            await asyncio.sleep(0.2)
+
+    asyncio.run(run())
+    assert started and set(started) == {"hi_latn"}

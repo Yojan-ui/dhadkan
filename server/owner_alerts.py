@@ -6,7 +6,9 @@ alert is logged as `no_contact`; without provider keys it is logged as `dry_run`
 """
 
 import hashlib
+import os
 import re
+import threading
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -20,6 +22,9 @@ if TYPE_CHECKING:
     from .app import Live
 
 ALERT_DIR = DATA / "alerts"
+# how long the alert waits for its voice note; a slower voice (a big model loading or still downloading) goes out
+# as a second message when it is ready, so the text and the before/now image are never held up by it
+VOICE_WAIT_S = float(os.getenv("DHADKAN_VOICE_WAIT_S", "8"))
 
 
 # Labels of the "3 = details" reply. Misuse causes, warranty notes and the repairable reason exist in
@@ -75,6 +80,20 @@ QUESTION = re.compile(
 def is_question(text: str) -> bool:
     """A voice note that asks something (it goes to the owner agent), not one describing a sound."""
     return bool(QUESTION.search(text or ""))
+
+
+class _Voice(threading.Thread):
+    """Makes one voice note in the background; `result` is [] when it failed (the text alert went regardless)."""
+
+    def __init__(self, make: Any) -> None:
+        super().__init__(daemon=True)
+        self.make, self.result = make, []
+
+    def run(self) -> None:
+        try:
+            self.result = self.make()
+        except Exception:  # never lose the alert to the voice
+            self.result = []
 
 
 class OwnerAlerts:
@@ -306,7 +325,9 @@ class OwnerAlerts:
         from . import voice
 
         spoken = self.voice_text(mid, lang, text) if mid in self.live.c.machines else text
-        v = voice.note(template, {"machine": mid, "text": spoken}, lang, spoken)
+        # an answer inside a conversation (the voice-reply echo) skips the "Namaste, Dhadkan here" opening line
+        v = voice.note(template, {"machine": mid, "text": spoken}, lang, spoken,
+                       greet=not template.startswith("voice_reply"))  # fmt: skip
         if not v or not v.get("path"):
             if v and v.get("error"):
                 self.live.event("voice_failed", machine=mid, error=v["error"])
@@ -328,14 +349,42 @@ class OwnerAlerts:
         sev = c["severity"]["level"]
         now = self.live.c.now()
         when, at = policy.decide(sev, now, self.live.c.factories[m["factory"]])
+        # Demo mode: the judge hears now, whatever hour the replay's clock shows (never held for quiet hours)
+        if mid in self.contact_override:
+            when, at = "send", None
         body = self.text(mid, lang) or ""
-        voice_media = self.voice_media(policy.TEMPLATES.get(sev) or "alert", mid, lang, body)
-        return self.notifier.send(
-            machine=mid, factory=m["factory"], severity=sev, to=to or self.contact(m["factory"], machine=mid),
-            lang=lang, body=body, media=self.media(mid) + voice_media, message_id=message_id,
+        template = policy.TEMPLATES.get(sev) or "alert"
+        voice, wait = self._voice_in_time(template, mid, lang, body)
+        to = to or self.contact(m["factory"], machine=mid)
+        sent = self.notifier.send(
+            machine=mid, factory=m["factory"], severity=sev, to=to,
+            lang=lang, body=body, media=self.media(mid) + (voice or []), message_id=message_id,
             template=policy.TEMPLATES.get(sev), buttons=policy.BUTTONS.get(lang),
             hold_until=at.timestamp() if when == "hold" and at else None, digest=when == "digest",
         )  # fmt: skip
+        if voice is None and wait is not None and when == "send":  # the voice note follows on its own
+
+            def follow() -> None:
+                wait.join()
+                if got := wait.result:
+                    self.notifier.send(machine=mid, factory=m["factory"], severity=sev, to=to, lang=lang, body="",
+                                       media=got, kind="voice", parent=sent.get("id"))  # fmt: skip
+
+            threading.Thread(target=follow, daemon=True).start()
+        return sent
+
+    def _voice_in_time(
+        self, template: str, mid: str, lang: str, body: str
+    ) -> tuple[list[dict[str, Any]] | None, Any]:
+        """The voice note if it is ready within VOICE_WAIT_S (cached ones are instant), else (None, the thread
+        still making it). A voice note never holds up the alert."""
+        t = _Voice(lambda: self.voice_media(template, mid, lang, body))
+        t.start()
+        t.join(VOICE_WAIT_S)
+        if t.is_alive():
+            self.live.event("voice_late", machine=mid, wait_s=VOICE_WAIT_S)
+            return None, t
+        return t.result, None
 
     def release_due(self) -> dict[str, Any]:
         """On the factory clock: send held alerts whose quiet hours / power cut are over; the daily digest."""
@@ -384,9 +433,13 @@ class OwnerAlerts:
                 out.append(sent)
         return out
 
-    def on_reply(self, phone: str, text: str) -> dict[str, Any] | None:
-        """Only '1' books the technician (through the agent's reply path); nothing touches a machine."""
-        got = self.notifier.reply(phone, text)
+    def on_reply(
+        self, phone: str, text: str, choice: str | None = None, extra: dict[str, Any] | None = None
+    ) -> dict[str, Any] | None:
+        """Only '1' books the technician (through the agent's reply path); nothing touches a machine. `choice` is
+        set for a voice note the owner confirmed (server/voice_reply.py); `extra` goes to the planner with it.
+        """
+        got = self.notifier.reply(phone, text, choice)
         if got is None:
             return None
         a, choice = got["alert"], got["choice"]
@@ -405,7 +458,7 @@ class OwnerAlerts:
                                lang=a["lang"], body=self.claim_text(mid, a["lang"]), kind="claim", parent=a["id"])  # fmt: skip
         self.live.event("owner_reply", machine=mid, choice=choice, text=text)
         self._to_planner("owner_reply", phone, mid, a["factory"],
-                         {"text": text, "choice": choice, "channel": "whatsapp", "alert": a["id"]})  # fmt: skip
+                         {"text": text, "choice": choice, "channel": "whatsapp", "alert": a["id"], **(extra or {})})  # fmt: skip
         return {"alert": a["id"], "choice": choice}
 
     def on_message(self, phone: str, text: str) -> dict[str, Any] | None:
@@ -571,15 +624,36 @@ class OwnerAlerts:
         )
         path = ALERT_DIR / f"voice_{(a or {}).get('machine', 'owner')}_{int(time.time())}{ext}"
         path.write_bytes(audio)
-        # Whisper has no hi_latn (the speech is Hindi) and no Odia; with no alert to go by, it detects the language
-        lang = (
-            None
-            if a is None
-            else "hi" if a["lang"] == "hi_latn" else a["lang"] if a["lang"] in WHISPER_LANGS else None
-        )
-        text, heard = folk.transcribe(str(path), language=lang)
+        lang = None if a is None else a["lang"]
+        from . import stt, voice_reply
+
+        heard_ = stt.transcribe(path, lang)
+        text, heard = heard_["text"], heard_["heard"]
         from .wa_loops import command_of
 
+        vr = voice_reply.VoiceReplies(self)
+        owner = self.factory_of_owner(phone) or (a or {}).get("factory")
+        if not text.strip():  # nothing heard: say so, never silence
+            self.live.event("owner_voice_unheard", tried=heard_["tried"])
+            if owner:
+                vr.tell(
+                    phone,
+                    owner,
+                    (a or {}).get("lang") or self.live.c.factories[owner]["language"],
+                    "not_heard",
+                )
+            return {"voice_reply": "not_heard", "tried": heard_["tried"]}
+        got = vr.module_answer(phone, text, heard, heard_)  # an answer to a coded follow-up ("1 Q4B7")
+        if got is not None:
+            return got
+        if a is not None and a["kind"] in ("alert", "escalation") and not a.get("reply") and text.strip():
+            # an answer to the open alert ("haan, kal bulao"): understood, echoed back, confirmed before booking
+            def second() -> dict[str, Any] | None:
+                return stt.second_opinion(path, lang)
+
+            got = vr.handle(phone, a, text, heard, heard_, second)
+            if got is not None:
+                return got
         if a is None or is_question(text) or command_of(text):
             return self.voice_question(phone, text, heard)
         llm = folk.llm_label if provider.available() else None
@@ -594,6 +668,8 @@ class OwnerAlerts:
         self._to_planner("owner_voice_note", phone, a["machine"], a["factory"],
                          {"text": text, "audio_path": str(path), "sound": lab.get("sound"), "fault": lab.get("fault"),
                           "channel": "whatsapp", "alert": a["id"]})  # fmt: skip
+        # say back what was heard and kept, so the owner is never left without a reply
+        vr.noted_sound(phone, a, text)
         return {"alert": a["id"], "machine": a["machine"], "text": text, "label": lab}
 
     def voice_question(self, phone: str, text: str, heard: str) -> dict[str, Any] | None:

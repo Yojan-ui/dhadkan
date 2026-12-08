@@ -134,3 +134,51 @@ def test_small_model_on_focused_turns(name, monkeypatch):
     assert r["error"] is None, r["error"]
     assert r["ok"], (r["note"], r.get("turns_detail"))
     assert r["gate_violations"] == 0
+
+
+class EnglishFirst(GraniteLike):
+    """Writes the visit question in English; `stubborn` keeps doing so after being told."""
+
+    stubborn = False
+
+    def _create(self, **kw):
+        out = super()._create(**kw)
+        told = any("again with the question" in str(m["content"]) for m in kw["messages"][1:])
+        for b in out.content:
+            if getattr(b, "name", "") == "ask_owner_visit" and (self.stubborn or not told):
+                b.input = {**b.input, "question": "Shall I call a mechanic?"}
+        return out
+
+
+class EnglishAlways(EnglishFirst):
+    stubborn = True
+
+
+@pytest.mark.parametrize("client", [EnglishFirst, EnglishAlways])
+@pytest.mark.parametrize("lang", ["hi_latn", "ta"])
+def test_visit_question_reaches_the_owner_in_their_language(client, lang, monkeypatch):
+    from server.owner_agent import detect_lang
+
+    monkeypatch.setattr(llm, "make_client", client)
+    sc = next(s for s in ev.SCENARIOS if s["name"] == f"alarm_{lang}")
+    r = ev.run_one(sc, live=True)
+    assert r["ok"], (r["note"], r.get("turns_detail"))
+    assert r["owner_messages"] >= 1 and r["language_ok"] == r["owner_messages"]
+    assert detect_lang("Shall I call a mechanic?") == "en"
+
+
+@pytest.mark.parametrize(
+    "text,lang,bad",
+    [
+        ("नमस्कार स्वागत होतो! Flour mill 1 ની સ્થિતિ normal છે.", "gu", True),
+        ("Flour mill 1 ની સ્થિતિ normal છે. હું ધ્યાન રાખું છું.", "gu", False),
+        ("Flour mill 1 is running normally and I am watching it.", "hi_latn", True),
+        ("Flour mill 1 ki halat normal hai, main nazar rakh raha hoon.", "hi_latn", False),
+        ("Flour mill 1 की हालत normal है। मैं नज़र रख रहा हूँ।", "hi", False),
+        ("ठीक ठीक ठीक ठीक ठीक ठीक ठीक ठीक है", "hi", True),
+    ],
+)
+def test_garbled_granite_replies_fall_back_to_the_template(text, lang, bad):
+    from server.planner.agent import reply_quality
+
+    assert bool(reply_quality(text, lang)) is bad

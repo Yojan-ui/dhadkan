@@ -8,10 +8,10 @@
   .\dev.ps1 lint         # ruff, black --check, eslint, prettier --check, tsc -b (zero warnings)
   .\dev.ps1 demo-ims     # Digital Twin + NASA IMS bearing failure + agent (what npm run demo runs)
 
-  Tasks: setup data data-more more-data bearings before-after classifiers demo-data train results demo demo-ims serve dev
+  Tasks: setup data data-more more-data bearings before-after classifiers false-alarms demo-data train results demo demo-ims serve dev
          test lint fmt clean compare rul bench-before bench
          mill mill-pack eval-agent llm-check kb-build
-         kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples
+         kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples voice-reply-eval
          tts-eval wa-web lyzr-setup device-key help.  $env:PORT overrides the port (default 8600).
   Exits non-zero when any step fails.
 #>
@@ -112,11 +112,13 @@ switch ($Task) {
     "bench" {
         Assert-Venv
         Invoke-Native $Py @("-m", "pip", "install", "-q", "-r", "requirements-bench.txt")
-        Invoke-Native $Py @("-u", "-m", "edge.idclf", "--seeds", "0", "1", "2")
+        Invoke-Native $Py @("-u", "-m", "edge.idclf", "--seeds", "0", "1", "2", "--tag", "main")
+        Invoke-Native $Py @("-m", "edge.bench_ensemble", "--seeds", "0", "1", "2", "--tag", "main")
     }
     "rul" { Assert-Venv; Invoke-Native $Py @("-m", "edge.rul") }
     "data-more" { Assert-Venv; Invoke-Native $Py @("-m", "data.real", "dcase2020-full", "dcase2020-eval", "femto", "xjtu") }
     "bearings" { Assert-Venv; Invoke-Native $Py @("-m", "edge.bearings") }
+    "false-alarms" { Assert-Venv; Invoke-Native $Py @("-m", "edge.quiet_eval") }
     "classifiers" {
         Assert-Venv
         & $Py -m edge.pretrained fetch  # optional: the classifiers run without it and say so
@@ -157,6 +159,7 @@ switch ($Task) {
         Invoke-Native $Py @("-m", "scripts.fetch_voice_models")
     }
     "voice-samples" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.voice_samples") + $Rest) }
+    "voice-reply-eval" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.voice_reply_eval") + $Rest) }
     "tts-eval" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.tts_eval") + $Rest) }
     "kb-search" { Assert-Venv; Invoke-Native $Py (@("-m", "server.kb", "search") + $Rest) }
     "mill" { Assert-Venv; Invoke-Native $Py @("-m", "server.flourmill", "--auto") }

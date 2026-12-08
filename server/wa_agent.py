@@ -187,19 +187,35 @@ def compose_lyzr(h: Handlers, task: str, roles: set[str]) -> None:
         msg = "REFUSED, rewrite only these and reply with the same JSON shape: " + "; ".join(refused)
 
 
+def lang_name(lang: str) -> str:
+    """How the task names the owner's language to the writing model."""
+    from . import regional
+
+    base = {"hi_latn": "Hindi (Roman script, Hinglish spoken style)", "hi": "Hindi (Devanagari)",
+            "mr": "Marathi", "gu": "Gujarati", "en": "English"}  # fmt: skip
+    if lang in base:
+        return base[lang]
+    b = regional.load().get(lang) or {}
+    return f"{b.get('name', lang)} ({b.get('native', '')}, in its own script)"
+
+
 def compose(flow: Any, machine: str, stage: str, roles: set[str], client: Any = None) -> dict[str, str]:
     """Lyzr or Claude writes and sends this stage's messages to `roles`; whatever it did not send, the templates do."""
     h = Handlers(flow, machine, stage, roles)
     handlers = {t["name"]: getattr(h, t["name"]) for t in TOOLS}
-    lang = flow.contact("owner")["language"]
+    from .factory.flow import say
+
+    # Demo mode's choice, else the owner's own language (a flow without lang(): the owner contact's)
+    lang = flow.lang(machine) if hasattr(flow, "lang") else flow.contact("owner")["language"]
     d = flow.display(machine)
     task = (f"Machine {machine} ({d['name']}, {d['shed']}) has reached stage '{stage}'. Look at its health and "
             f"diagnosis, then send WhatsApp messages to these roles: {sorted(roles)}. The owner's message: in "
-            f"{'Marathi' if lang == 'mr' else 'Hindi (Roman script, Hinglish spoken style)' if lang == 'hi_latn' else 'Hindi'}, "
+            f"{lang_name(lang)}, "
             f"under {OWNER_LIMIT} characters: what is wrong, time left, cost now vs if it breaks, the cause or misuse "
-            f"to avoid, warranty, then end with exactly: {OPTIONS_MR if lang == 'mr' else OPTIONS}. "
+            f"to avoid, warranty, then end with exactly: {say(lang, 'options')}. "
             f"{'If it is beyond repair, say so plainly with the repair-now vs breakdown cost. ' if stage == 'replace' else ''}"
-            "The supervisor's message: what to do this shift, in one or two lines; the owner decides on stopping. "
+            f"The supervisor's message, also in {lang_name(lang)}: what to do this shift, in one or two lines; the owner "
+            "decides on stopping. "
             "Start each message with the role in brackets, e.g. [Owner].")  # fmt: skip
     sent: dict[str, str] = {}
     if client is None and engine() == "lyzr":

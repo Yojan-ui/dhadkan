@@ -46,6 +46,7 @@ from typing import Any
 
 import numpy as np
 
+from .confirm import CHOSEN, CROSS_CHECK, OperatingStates, agreement
 from .detectors import MIN_ROWS, WIDTH, MachineModel, chosen
 from .summary import S
 
@@ -64,6 +65,9 @@ ASSUMPTIONS = {
     "state_gate": 1,  # 1: idle-band readings are never scored against the loaded normal (see OPERATING-STATE GATE)
     "gap_hours": 12.0,  # a stop longer than this = restart; first readings after it are "settling"
     "settle_readings": 3,
+    # 1: the learning period's readings are split into the machine's own operating states (edge/confirm.py) and a
+    # reading is scored against the state it is most like; 0: one normal
+    "learned_states": int(CHOSEN.states),
 }
 
 SCHEMA = """
@@ -111,11 +115,17 @@ class BaselineStore:
         self.db = sqlite3.connect(str(path), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(summaries)")}
+        if (
+            "agree" not in cols
+        ):  # cross-check agreement per scored reading (edge/confirm.py); older stores lack it
+            self.db.execute("ALTER TABLE summaries ADD COLUMN agree INTEGER")
+            self.db.commit()
         pick = chosen()
         self.default_detectors = detectors or pick["names"]
         self.default_fusion = fusion if detectors else pick["fusion"]
         self.a = {**ASSUMPTIONS, **(assumptions or {})}
-        self._models: dict[tuple[str, int], MachineModel] = {}
+        self._models: dict[tuple[str, int], Any] = {}
 
     # -- machines -------------------------------------------------------------------------------
     def register(
@@ -149,7 +159,7 @@ class BaselineStore:
         self.db.execute("UPDATE machines SET registered=?, learning_days=?, state='learning', active_version=NULL,"
                         " hold=0 WHERE machine=?", (now, float(learning_days), machine))  # fmt: skip
         self.db.commit()
-        self._models = {k: v for k, v in self._models.items() if k[0] not in (machine, machine + "#idle")}
+        self._models = {k: v for k, v in self._models.items() if k[0].split("#")[0] != machine}
         return archive
 
     def finish_learning(self, machine: str, now: float | None = None, note: str | None = None) -> int | None:
@@ -267,7 +277,7 @@ class BaselineStore:
 
     # -- readings ---------------------------------------------------------------------------------
     def history(self, machine: str, last: int | None = None) -> list[dict[str, Any]]:
-        q = "SELECT id, reading_id, ts, source, quality, running, risk, version, clean, excluded, after_gap" \
+        q = "SELECT id, reading_id, ts, source, quality, running, risk, version, clean, excluded, after_gap, agree" \
             " FROM summaries WHERE machine=? ORDER BY ts, id"  # fmt: skip
         rows = [dict(r) for r in self.db.execute(q, (machine,))]
         return rows[-last:] if last else rows
@@ -312,12 +322,12 @@ class BaselineStore:
 
     def _store(self, machine: str, reading_id: str | None, ts: float, source: str, row: np.ndarray,
                quality: dict[str, Any], running: bool, risk: float | None, version: int | None, clean: bool,
-               excluded: str | None, after_gap: bool) -> int:  # fmt: skip
+               excluded: str | None, after_gap: bool, agree: int | None = None) -> int:  # fmt: skip
         cur = self.db.execute(
             "INSERT INTO summaries (machine, reading_id, ts, source, vec, quality, running, risk, version, clean,"
-            " excluded, after_gap) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            " excluded, after_gap, agree) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (machine, reading_id, ts, source, np.asarray(row, dtype=np.float64).tobytes(), json.dumps(quality),
-             int(running), risk, version, int(clean), excluded, int(after_gap)),
+             int(running), risk, version, int(clean), excluded, int(after_gap), agree),
         )  # fmt: skip
         self.db.commit()
         return int(cur.lastrowid or 0)
@@ -400,20 +410,88 @@ class BaselineStore:
                         "id": rid, "operating_state": "idle"}  # fmt: skip
             risk = float(idle.risk(row[None, :])[0])
             parts = {k: float(x[0]) for k, x in idle.parts(row[None, :]).items()}
+            ag = self._agree(machine, v, row, idle_rows=True)
             rid = self._store(machine, reading_id, ts, source, row, quality, True, risk, v, False, "idle_state",
-                              after_gap)  # fmt: skip
+                              after_gap, ag)  # fmt: skip
             return {**Observation("monitoring", risk, v, False, "idle_state", after_gap, parts=parts).as_dict(),
-                    "id": rid, "operating_state": "idle"}  # fmt: skip
+                    "id": rid, "operating_state": "idle", "agree": ag}  # fmt: skip
         parts = {k: float(x[0]) for k, x in model.parts(row[None, :]).items()}
         risk = float(model.risk(row[None, :])[0])
+        ag: int | None = None
+        state = self.states_model(machine, v) if self.a["learned_states"] else None
+        if state is not None and state.k > 1:
+            sc = state.score(row[None, :])
+            s_i = int(sc["state"][0])
+            risk, ag = float(sc["risk"][0]), int(sc["agree"][0])
+            parts = {k: float(x[0]) for k, x in state.models[s_i].parts(row[None, :]).items()}
+        else:
+            ag = self._agree(machine, v, row)
         clean = risk < self.a["freeze_at"] and not m["hold"] and not after_gap
         excluded = None if clean else ("hold" if m["hold"] else "after_gap" if after_gap else "above_freeze")
         rid = self._store(
-            machine, reading_id, ts, source, row, quality, True, risk, v, clean, excluded, after_gap
+            machine, reading_id, ts, source, row, quality, True, risk, v, clean, excluded, after_gap, ag
         )
         events = self._drift_check(machine, v, ts) if clean else []
         return {**Observation("monitoring", risk, v, clean, excluded, after_gap, parts=parts, events=events).as_dict(),
-                "id": rid}  # fmt: skip
+                "id": rid, "agree": ag}  # fmt: skip
+
+    def states_model(self, machine: str, version: int | None = None) -> OperatingStates | None:
+        """The machine's learned operating states for a baseline version (None: too few readings for two)."""
+        m = self.machine(machine)
+        v = m["active_version"] if version is None else version
+        if v is None:
+            return None
+        key = (machine + "#states", int(v))
+        if key not in self._models:
+            b = self.db.execute("SELECT reading_ids FROM baselines WHERE machine=? AND version=?",
+                                (machine, int(v))).fetchone()  # fmt: skip
+            if b is None:
+                return None
+            rows = self._rows(json.loads(b[0]))
+            if len(rows) < 2 * MIN_ROWS:
+                return None
+            try:
+                self._models[key] = OperatingStates(json.loads(m["detectors"]), m["fusion"]).fit(rows)
+            except Exception:  # states that cannot be learned fall back to the single normal
+                return None
+        return self._models[key]
+
+    def operating_states(self, machine: str) -> list[dict[str, Any]]:
+        """The learned operating states of the active version (one entry = a single normal)."""
+        st = self.states_model(machine) if self.a["learned_states"] else None
+        return st.describe() if st is not None else []
+
+    def cross_model(
+        self, machine: str, version: int | None = None, idle_rows: bool = False
+    ) -> MachineModel | None:
+        """Every detector (edge/confirm.CROSS_CHECK) fitted on the same readings as the alarm model: the cross-check
+        that must back an alarm. idle_rows: on the learning period's idle-band readings (the idle normal)."""
+        m = self.machine(machine)
+        v = m["active_version"] if version is None else version
+        if v is None:
+            return None
+        key = (machine + ("#idle" if idle_rows else "") + "#cross", int(v))
+        if key not in self._models:
+            b = self.db.execute("SELECT reading_ids FROM baselines WHERE machine=? AND version=?",
+                                (machine, int(v))).fetchone()  # fmt: skip
+            if b is None:
+                return None
+            rows = self._rows(json.loads(b[0]))
+            if idle_rows:
+                med = float(np.median(rows[:, S.log_rms]))
+                drop = med - rows[:, S.log_rms][:, 0]
+                rows = rows[(drop >= self.a["idle_log_rms_drop"]) & (drop <= self.a["off_log_rms_drop"])]
+            if len(rows) < MIN_ROWS:
+                return None
+            self._models[key] = MachineModel(list(CROSS_CHECK)).fit(rows)
+        return self._models[key]
+
+    def _agree(self, machine: str, v: int, row: np.ndarray, idle_rows: bool = False) -> int | None:
+        try:
+            cross = self.cross_model(machine, v, idle_rows=idle_rows)
+        except Exception:  # a cross-check that cannot be fitted never blocks a reading
+            return None
+        return None if cross is None else int(agreement(cross, row[None, :])[0])
 
     def _idle_model(self, machine: str, v: int, learned: np.ndarray, med: float) -> MachineModel | None:
         """A normal fitted only on the learning period's idle-band readings, or None if it held too few."""

@@ -8,3 +8,7 @@ sentencepiece>=0.2
 # AI4Bharat Indic Parler-TTS (Apache-2.0): the natural voice for 24 Indian languages. No PyPI release, so from
 # GitHub at a fixed commit. Its model is gated on Hugging Face (HF_TOKEN in .env), see docs/VOICE_NOTES.md.
 parler-tts @ git+https://github.com/huggingface/parler-tts.git@d108732cd57788ec86bc857d99a6cabd66663d68
+# Owners' voice-note replies (server/stt.py): AI4Bharat IndicConformer 600M (MIT, gated on Hugging Face like Parler,
+# same HF_TOKEN) runs its encoder and decoders on onnxruntime, loaded by transformers' remote code.
+onnxruntime>=1.20.1
+torchaudio

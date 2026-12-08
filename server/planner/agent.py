@@ -157,6 +157,18 @@ LANG_WORDS = {
     "ml": "Malayalam in Malayalam script", "bn": "Bengali in Bengali script", "pa": "Punjabi in Gurmukhi script",
     "or": "Odia in Odia script", "ur": "Urdu in Perso-Arabic script", "en": "simple English",
 }  # fmt: skip
+# the visit question code sends when the model wrote it twice in the wrong language (owner_agent's own wording)
+ASK_Q = {
+    "en": "{m}: its sound has changed. Shall I call a mechanic?",
+    "hi_latn": "{m} ki awaaz badal gayi hai. Mistri ko bulaun?",
+    "hi": "{m} की आवाज़ बदल गई है। मिस्त्री को बुलाऊँ?",
+    "mr": "{m} चा आवाज बदलला आहे. मिस्त्रीला बोलावू का?",
+    "gu": "{m} નો અવાજ બદલાયો છે. મિસ્ત્રીને બોલાવું?",
+    "ta": "{m} ஒலி மாறியுள்ளது. மெக்கானிக்கை அழைக்கவா?",
+    "kn": "{m}: ಶಬ್ದ ಬದಲಾಗಿದೆ. ನಿಮ್ಮ ಮೆಕ್ಯಾನಿಕ್ ಅನ್ನು ಕರೆಯಲೇ?",
+    "te": "{m}: శబ్దం మారింది. మీ మెకానిక్‌ని పిలవనా?",
+}  # fmt: skip
+TEXT_ARG = {"ask_owner": "question", "ask_owner_visit": "question", "tell_owner": "text"}
 OUT_TOKENS = {"chat": 300, "decide": 600, "book": 400, "later": 300, "parts": 400}  # per model call
 ROUTINE_ON_LOCAL = "daily_tick,network_restored"  # rules handle these; see _routine_reason
 DAY_WORDS = {"sunday": "Sunday", "ravivar": "Sunday", "रविवार": "Sunday", "રવિવાર": "Sunday", "ஞாயிறு": "Sunday",
@@ -379,6 +391,8 @@ class Planner:
             why = f"wrong language: asked in {want}, Granite answered in {got}"
         elif not reply:
             why = "no Granite reply"
+        elif bad := reply_quality(reply, want):
+            why = f"reply reads badly: {bad}"
         if why and g.get("ok", True):  # still to replace (a failed check above already used the rules reply)
             legacy = self.rules_reply(ev) if self.rules_reply else None
             reply, engine = (legacy or {}).get("reply", ""), provider.NAME + "+template"
@@ -1164,8 +1178,40 @@ class Planner:
         seen = {k: v for k, v in observed.items() if k in REPEAT_FREE} if mid else {}
 
         acted: list[str] = []
+        wrong_lang: dict[str, int] = {}
+        want_lang = str(ctx.get("owner_language") or "")
+
+        def in_language(name: str, args: dict[str, Any]) -> dict[str, Any] | None:
+            """An owner-facing message must be in the owner's language and script, checked on the whole message as it
+            will be sent (the question with its option labels). Wrong: the model is told and may write it once more;
+            wrong again, the visit question uses code's wording, and any other message goes out as written (logged).
+            """
+            from server.owner_agent import detect_lang
+
+            key = TEXT_ARG.get(name)
+            if not kind or not key or not want_lang:
+                return None
+            text = str(args.get(key) or "")
+            opts = args.get("options") or (ctx.get("next_step") or {}).get("suggested_options") or []
+            labels = " ".join(str(o.get("label", "")) for o in opts) if name.startswith("ask_owner") else ""
+            got = detect_lang(f"{text} {labels}")
+            if got == want_lang:
+                return None
+            wrong_lang[name] = wrong_lang.get(name, 0) + 1
+            self.s.log("planner", "wrong_language", (case or {}).get("id"), tool=name, want=want_lang, got=got,
+                       attempt=wrong_lang[name])  # fmt: skip
+            if wrong_lang[name] == 1:
+                return {"error": f"this message is in {got}, the owner reads {LANG_WORDS.get(want_lang, want_lang)}: "
+                                 f"call {name} again with the {key} written that way"}  # fmt: skip
+            if name.startswith("ask_owner") and case is not None:
+                args[key] = ASK_Q.get(want_lang, ASK_Q["en"]).format(
+                    m=self.s.machine(case["machine"])["name"]
+                )
+            return None
 
         def model_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
+            if (bad := in_language(name, args)) is not None:
+                return bad
             if kind == "decide" and name in OWNER_FACING:
                 held = (
                     name.startswith("ask_owner")
@@ -1275,6 +1321,50 @@ class Planner:
                            "machine": c["input"].get("machine_id") or (case or {}).get("machine"),
                            "summary": (c["result"].get("summary") or c["result"].get("error") or "")[:200]}
                           for c in res.calls]}  # fmt: skip
+
+
+# Unicode blocks of the owner scripts, to tell a reply that mixes scripts (Gujarati opening in Devanagari)
+SCRIPT_OF = {"hi": "dev", "mr": "dev", "gu": "gu", "ta": "ta", "te": "te", "kn": "kn", "ml": "ml", "bn": "bn",
+             "as": "bn", "pa": "pa", "or": "or", "ur": "ur", "hi_latn": "latin", "en": "latin"}  # fmt: skip
+BLOCKS = {"dev": (0x0900, 0x097F), "bn": (0x0980, 0x09FF), "pa": (0x0A00, 0x0A7F), "gu": (0x0A80, 0x0AFF),
+          "or": (0x0B00, 0x0B7F), "ta": (0x0B80, 0x0BFF), "te": (0x0C00, 0x0C7F), "kn": (0x0C80, 0x0CFF),
+          "ml": (0x0D00, 0x0D7F), "ur": (0x0600, 0x06FF)}  # fmt: skip
+ENGLISH = {"the", "is", "are", "and", "of", "to", "your", "you", "will", "it", "this", "that", "with", "for", "be",
+           "has", "have", "i", "am", "running", "working", "condition", "currently", "please"}  # fmt: skip
+
+
+def reply_quality(text: str, lang: str) -> str | None:
+    """Why a chat reply that passed the language check still reads badly, or None. Code can check the script and the
+    shape, not the meaning: letters from another owner script (a Gujarati reply opening in Devanagari), Hinglish that
+    is mostly English, a reply far longer than the one or two sentences asked for, or the same words repeated.
+    """
+    import re
+
+    from server.owner_agent import HINGLISH_WORDS
+
+    want = SCRIPT_OF.get(lang)
+    if not want or not text:
+        return None
+    counts: dict[str, int] = {}
+    for ch in text:
+        o = ord(ch)
+        sc = next((k for k, (a, b) in BLOCKS.items() if a <= o <= b), None)
+        if sc:
+            counts[sc] = counts.get(sc, 0) + 1
+    other = {k: n for k, n in counts.items() if k != want}
+    if other and want != "latin":
+        return f"mixes scripts ({', '.join(sorted(other))} inside a {lang} reply)"
+    if want == "latin" and counts:
+        return f"non-Latin letters in a {lang} reply"
+    words = re.findall(r"[a-z]+", text.lower())
+    if lang == "hi_latn" and sum(w in ENGLISH for w in words) > sum(w in HINGLISH_WORDS for w in words):
+        return "mostly English, not Hindi in Roman letters"
+    if len(text) > 320:
+        return f"too long for a WhatsApp reply ({len(text)} characters)"
+    tokens = re.findall(r"\w+", text.lower())
+    if len(tokens) >= 8 and len(set(tokens)) < len(tokens) / 2:
+        return "repeats itself"
+    return None
 
 
 def datetime_weekday(iso: str) -> int:

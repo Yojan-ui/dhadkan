@@ -63,6 +63,15 @@ export function motionStats(s: MotionSample[]): MotionStats {
   };
 }
 
+/** The 10 s check taken from the middle of a longer upload (the start and end are often the phone being handled). */
+export function middle(x: Float32Array, n: number): Float32Array {
+  if (x.length <= n) return x;
+  const a = Math.floor((x.length - n) / 2);
+  return x.slice(a, a + n);
+}
+export const MIN_UPLOAD_S = 8; // server/phone.MIN_CHECK_S
+export const NO_MOTION: MotionStats = { available: false, rate_hz: null, n: 0, rms: null, moved: false };
+
 export type AudioProblem = "too_loud" | "too_quiet" | null;
 /** Before upload: clipping (too loud or too noisy for the microphone) or nothing heard. */
 export function audioProblem(x: Float32Array): AudioProblem {
@@ -123,8 +132,40 @@ export const P = {
   machine: { en: "Machine", hi: "मशीन" },
   pick: { en: "Pick the machine, or scan its sticker", hi: "मशीन चुनें, या उसका स्टिकर स्कैन करें" },
   place: {
-    en: "Place the phone on the motor, screen up. Same spot every time.",
-    hi: "फ़ोन को मोटर पर रखें, स्क्रीन ऊपर। हर बार उसी जगह।",
+    en: "Place the phone on the machine, screen up (or hold it still, close to the motor). Same spot every time.",
+    hi: "फ़ोन को मशीन पर रखें, स्क्रीन ऊपर (या मोटर के पास स्थिर पकड़ें)। हर बार उसी जगह।",
+  },
+  upload: { en: "Or upload a recording", hi: "या रिकॉर्डिंग अपलोड करें" },
+  uploadHint: {
+    en: "Record 10 seconds or more with the phone's voice recorder near the machine, then pick the file here.",
+    hi: "मशीन के पास फ़ोन के वॉइस रिकॉर्डर से 10 सेकंड या ज़्यादा रिकॉर्ड करें, फिर यहाँ फ़ाइल चुनें।",
+  },
+  tooShort: {
+    en: "That recording is shorter than 8 seconds. Record at least 10 seconds.",
+    hi: "यह रिकॉर्डिंग 8 सेकंड से छोटी है। कम से कम 10 सेकंड रिकॉर्ड करें।",
+  },
+  decodeFailed: {
+    en: "This file could not be read as audio. Try a different recording (m4a, mp3, wav or ogg).",
+    hi: "यह फ़ाइल ऑडियो की तरह नहीं पढ़ी जा सकी। दूसरी रिकॉर्डिंग आज़माएँ (m4a, mp3, wav या ogg)।",
+  },
+  sentWa: { en: "Sending on WhatsApp to", hi: "WhatsApp पर भेज रहे हैं:" },
+  waStatus: { en: "WhatsApp", hi: "WhatsApp" },
+  whySound: { en: "What changed:", hi: "क्या बदला:" },
+  vsNormal: { en: "vs its normal", hi: "सामान्य से" },
+  whyDetector: { en: "Detector (this machine's own normal):", hi: "डिटेक्टर (इसी मशीन की सामान्य आवाज़ से):" },
+  whyClassifier: {
+    en: "Classifier (trained on real machine faults):",
+    hi: "क्लासिफ़ायर (असली मशीन खराबियों पर सीखा):",
+  },
+  clfFaulty: { en: "faulty", hi: "खराब" },
+  clfHealthy: { en: "healthy", hi: "ठीक" },
+  waDry: {
+    en: "WhatsApp message written but not sent: WhatsApp is not set up on this server (dry run).",
+    hi: "WhatsApp संदेश बना, पर भेजा नहीं: इस सर्वर पर WhatsApp सेट नहीं है (ड्राई रन)।",
+  },
+  waNoContact: {
+    en: "No WhatsApp number to send to: add one on the site's Record with phone panel.",
+    hi: "भेजने के लिए WhatsApp नंबर नहीं: साइट के Record with phone पैनल में नंबर डालें।",
   },
   start: { en: "Check (10 seconds)", hi: "जाँचें (10 सेकंड)" },
   listening: { en: "Listening. Don't touch the phone.", hi: "सुन रहे हैं। फ़ोन को न छुएँ।" },
