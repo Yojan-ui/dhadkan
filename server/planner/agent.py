@@ -46,7 +46,7 @@ from server.notify.service import parse_choice
 
 from . import grounding, guardian, llm
 from .events import Event, EventBus
-from .tools import Env, ToolBox
+from .tools import Env, ToolBox, rerecord_pending
 
 SYSTEM = (
     "You are Dhadkan's maintenance planner for small Indian factories (flour mills, powerlooms, pump and "
@@ -100,6 +100,41 @@ NUDGE = (
     "{left} turn(s) left in this event. Do not read again: decide now (ask_owner, tell_owner, request_rerecord "
     "or request_measurement), or end with your note."
 )
+# Focused turns (on a local model, or DHADKAN_FOCUSED=1): the model gets the few tools that decide this kind of
+# event, code's shortlist of booking options, and a slimmer picture. Live run 3 (6 Dec) showed why: Granite 8B was
+# offered 16 tools in an ~8,000-token prompt, read one tool per turn and ran out of turns on every alarm.
+DECIDE_EVENTS = ("alarm", "health_change", "investigation_result", "owner_voice_note", "mechanic_no_show",
+                 "mechanic_reply", "verify_result")  # fmt: skip
+FOCUS_TOOLS = {
+    "decide": ("ask_owner", "request_rerecord", "request_measurement", "tell_owner"),
+    "book": ("book_job", "tell_owner"),
+    "later": ("tell_owner", "remember"),
+    "chat": ("search_knowledge", "recall"),
+}
+FOCUS_NOTE = {
+    "decide": (
+        "Decide now, in one tool call, from what is here (code already read the machine and the mechanics). "
+        "If `weak_evidence` is set, call request_rerecord (when='when_loaded' if the machine was idle, else 'now'). "
+        "Otherwise, if a visit is needed, call ask_owner with case_id, one short question in the owner's language "
+        "and options = suggested_options exactly as given (you may reword the labels, never the technician or day). "
+        "If the evidence says no visit is needed, call tell_owner. Then end with one line for the log that ends with "
+        "the knowledge ids you relied on in square brackets, e.g. [kb/bearing_wear.md#hand-check-machine-off]."
+    ),
+    "book": (
+        "The owner approved this visit. Call book_job with exactly next_step's case_id, technician and day, then "
+        "tell_owner one short line in the owner's language that the visit is booked. Then end with one line."
+    ),
+    "chat": (
+        "This is the owner's own message: answer it in their language and script (owner_language) in one or two "
+        "short sentences, from observed (the machine's health, read by code) and knowledge. You cannot stop a "
+        "machine or book anyone from a chat; say so plainly if asked. No tool is needed unless you must look "
+        "something up."
+    ),
+    "later": (
+        "The owner chose later. Call tell_owner with one short line in the owner's language that you will keep "
+        "watching. Then end with one line for the log."
+    ),
+}
 ROUTINE_ON_LOCAL = "daily_tick,network_restored"  # rules handle these; see _routine_reason
 DAY_WORDS = {"sunday": "Sunday", "ravivar": "Sunday", "रविवार": "Sunday", "રવિવાર": "Sunday", "ஞாயிறு": "Sunday",
              "saturday": "Saturday", "shanivar": "Saturday", "शनिवार": "Saturday", "શનિવાર": "Saturday"}  # fmt: skip
@@ -773,11 +808,8 @@ class Planner:
         machine's memory, mechanic candidates), through the same ToolBox, so their results are trusted tool
         results for grounding and the Guardian. The model then decides instead of spending its turns on
         reads (one read per turn is minutes on a laptop CPU). DHADKAN_OBSERVE_FIRST=0 turns it off."""
-        if (
-            ev.type not in ("alarm", "health_change")
-            or case is None
-            or env.get("DHADKAN_OBSERVE_FIRST") == "0"
-        ):
+        kinds = DECIDE_EVENTS if self.focus(ev, {}) == "decide" else ("alarm", "health_change")
+        if ev.type not in kinds or case is None or case["closed"] or env.get("DHADKAN_OBSERVE_FIRST") == "0":
             return {}
         from datetime import timedelta
 
@@ -790,6 +822,115 @@ class Planner:
         need_by = (self.agent_now().date() + timedelta(days=3)).isoformat()
         obs["find_mechanics"] = dispatch("find_mechanics", {"skill": fault, "area": None, "need_by": need_by})
         return obs
+
+    def focused(self) -> bool:
+        """Focused turns: DHADKAN_FOCUSED=1 / 0, else on for a local model (Ollama)."""
+        flag = env.get("DHADKAN_FOCUSED")
+        if flag in ("0", "1"):
+            return flag == "1"
+        return getattr(self.client, "provider", None) == "ollama"
+
+    def focus(self, ev: Event, effects: dict[str, Any]) -> str | None:
+        """Which focused turn this event is: decide (an alarm or anything that re-opens the plan), book (the owner
+        approved a visit), later (the owner said later), or None (the full tool list, e.g. an owner's chat).
+        """
+        if not self.focused():
+            return None
+        ans = effects.get("answer") or {}
+        if ans.get("means") == "approve_booking" and ans.get("technician") and ans.get("day"):
+            return "book"
+        if ans.get("means") == "later":
+            return "later"
+        if ev.type == "owner_reply" and ev.payload.get("channel") == "chat":
+            return "chat"
+        if ev.type in DECIDE_EVENTS and not (
+            ev.type == "verify_result" and ev.payload.get("outcome") != "failed"
+        ):
+            return "decide"
+        return None
+
+    def shortlist(self, ev: Event, case: dict[str, Any], observed: dict[str, Any],
+                  dispatch: Callable[[str, dict[str, Any]], dict[str, Any]]) -> dict[str, Any]:  # fmt: skip
+        """Code's shortlist for a focused decide turn, from the same tools the model would call (so every figure
+        in it is a trusted tool result): visit windows, the triage when other machines wait for a mechanic, the
+        first free mechanic with no failed repair here and no refusal, on the cheapest window without an order
+        clash (Sunday first when the owner asked for Sundays). The model still chooses what to do with it."""
+        from datetime import timedelta
+
+        from server.notify.policy import BUTTONS
+
+        cur = self.s.case(case["id"])
+        mid = cur["machine"]
+        m = self.s.machine(mid)
+        f = m["factory"]
+        lang = self.lang_of(f, ev)
+        prefs = " ".join(n["note"] for n in self.s.memory(f"owner:{f}")).lower()
+        sunday = "sunday" in prefs
+        calls: dict[str, Any] = {}
+        mech = observed.get("find_mechanics")
+        if not mech or sunday:
+            fault = (
+                (observed.get("diagnose_fault") or {}).get("fault")
+                or cur["context"].get("fault")
+                or "inspection"
+            )
+            need_by = (self.agent_now().date() + timedelta(days=7 if sunday else 4)).isoformat()
+            mech = calls["find_mechanics"] = dispatch(
+                "find_mechanics", {"skill": fault, "area": None, "need_by": need_by}
+            )
+        hours = float(self.agent.t.service_hours.get(m["mtype"], 1.5))
+        slots = calls["propose_slots"] = dispatch("propose_slots", {"machine_id": mid, "duration_h": hours,
+                                                                     "prefer_day": "Sun" if sunday else None})  # fmt: skip
+        others = [x for x in self.s.cases(open_only=True) if x["id"] != cur["id"]
+                  and self.s.machine(x["machine"])["factory"] == f and x["urgency"] in ("inspect", "maintenance", "urgent")]  # fmt: skip
+        tri = calls["triage"] = dispatch("triage", {"factory": f}) if others else None
+        declined = set(cur["context"].get("declined", []))
+        cands = [c for c in (mech or {}).get("candidates", []) if c.get("free_days") and not c.get("declined_open_case")
+                 and c["id"] not in declined and c.get("past_here", {}).get("failed", 0) == 0]  # fmt: skip
+        out: dict[str, Any] = {"prefetched": calls}
+        if not cands:
+            out["suggested_options"] = None
+            out["why"] = "no free mechanic without a refusal or a failed repair here"
+            return out
+        tech = cands[0]
+        ok = [x for x in (slots or {}).get("slots", []) if not x.get("order_clashes")]
+        if sunday:
+            ok = sorted(ok, key=lambda x: datetime_weekday(x["start_iso"]) != 6)
+        day = next((x["day"] for x in ok if x["day"] in tech["free_days"]), None)
+        if day is None:
+            day = next(
+                (d for d in tech["free_days"] if not sunday or datetime_weekday(d) == 6), tech["free_days"][0]
+            )
+        pri = [x["case"] for x in (tri or {}).get("priority", [])]
+        if pri and pri[0] != cur["id"]:  # a more urgent machine gets the mechanic first
+            later = [d for d in tech["free_days"] if d > day]
+            day = later[0] if later else day
+        words = BUTTONS.get(lang) or BUTTONS["en"]
+        out["suggested_options"] = [
+            {"label": f"{words[0]}: {tech['name']}, {day}", "means": "approve_booking", "technician": tech["id"], "day": day},
+            {"label": words[1], "means": "later", "technician": None, "day": None},
+        ]  # fmt: skip
+        out["why"] = (f"{tech['name']} ({tech['id']}): free on {day}, {tech.get('km')} km, past here "
+                      f"{tech.get('past_here')}" + ("; after the more urgent " + pri[0] if pri and pri[0] != cur["id"] else ""))  # fmt: skip
+        return out
+
+    def weak_evidence(self, ev: Event, case: dict[str, Any], observed: dict[str, Any]) -> str | None:
+        """Why the alarm is weak evidence (idle readings, low confidence), or None; never once the owner sent a new
+        measurement, a re-recording was already asked, or the event is a re-plan."""
+        if ev.type not in ("alarm", "health_change"):
+            return None
+        cur = self.s.case(case["id"])
+        if cur["context"].get("rerecord") or any(
+            x.get("status") == "received" for x in cur["context"].get("measurements", [])
+        ):
+            return None
+        st = (observed.get("machine_state") or {}).get("state")
+        if st == "idle":
+            return "the alarm came from idle readings (its normal was learned loaded): ask when_loaded"
+        h = observed.get("get_machine_health") or {}
+        if h.get("confidence") == "low" or ev.payload.get("confidence") == "low":
+            return "low confidence in the diagnosis: ask for a fresh recording now"
+        return None
 
     def partner_offers(self, ev: Event, case: dict[str, Any] | None, did: int) -> list[dict[str, Any]]:
         """A2A, fetched by code on an alarm: what the allow-listed mechanic workshops' agents say about a visit.
@@ -864,9 +1005,44 @@ class Planner:
             with self.lock:
                 return box.dispatch(name, args)
 
-        observed = self.observe_first(ev, case, dispatch)
+        kind = self.focus(ev, effects)
+        if kind != "chat" and (case is None or case["closed"]):
+            kind = None
+        code_calls: list[dict[str, Any]] = []  # the reads code ran for a focused turn, first in its trace
+
+        def code_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
+            r = dispatch(name, args)
+            code_calls.append(
+                {"tool": name, "input": args, "result": r, "ok": "error" not in r, "by": "code"}
+            )
+            return r
+
+        observed = self.observe_first(ev, case, code_dispatch)
+        if kind == "decide" and case is not None:
+            weak = self.weak_evidence(ev, case, observed)
+            sl = self.shortlist(ev, case, observed, code_dispatch) if not weak else {}
+            for k, v in (sl.get("prefetched") or {}).items():
+                if v is not None:
+                    observed[k] = v
+            ctx["next_step"] = {"do": FOCUS_NOTE["decide"], "case_id": case["id"], "weak_evidence": weak,
+                                "suggested_options": sl.get("suggested_options"), "why": sl.get("why")}  # fmt: skip
+        elif kind == "book" and case is not None:
+            a = effects["answer"]
+            ctx["next_step"] = {"do": FOCUS_NOTE["book"], "case_id": case["id"], "technician": a["technician"],
+                                "day": a["day"]}  # fmt: skip
+        elif kind == "later" and case is not None:
+            ctx["next_step"] = {"do": FOCUS_NOTE["later"], "case_id": case["id"]}
+        elif kind == "chat":
+            ctx["next_step"] = {"do": FOCUS_NOTE["chat"]}
+            mid_chat = ev.machine or (case or {}).get("machine")
+            if mid_chat:  # read by code, not offered as a tool: one model turn less
+                observed["get_machine_health"] = dispatch("get_machine_health", {"machine_id": mid_chat})
+        if kind:  # a slimmer picture: a local model's context window is small and every token is CPU time
+            ctx.pop("partner_agents", None)
+            ctx["knowledge"] = ctx.get("knowledge", [])[:2]
         if observed:
-            ctx["observed"] = {k: _clip(v, 600) for k, v in observed.items()}
+            big = ("propose_slots", "triage", "find_mechanics") if kind == "decide" else ()
+            ctx["observed"] = {k: _clip(v, 600) for k, v in observed.items() if k not in big}
         local = getattr(self.client, "provider", None) == "ollama"
         # compact JSON: on a CPU every prompt token costs time (a planner turn is ~5,000 tokens)
         messages = [
@@ -891,11 +1067,15 @@ class Planner:
             return dispatch(name, args)
 
         specs = [t for t in box.specs if t["name"] not in seen or t["name"] == "recall"]
+        if kind:
+            specs = [t for t in box.specs if t["name"] in FOCUS_TOOLS[kind]]
         res = llm.run_loop(self.client, model, effort, SYSTEM, specs, messages, model_dispatch,
                            max_turns=int(llm.setting("DHADKAN_PLANNER_MAX_TURNS", 8 if local else 6)),
                            max_tokens=int(llm.setting("DHADKAN_PLANNER_MAX_TOKENS", 40000)),
                            cost_cap_inr=llm.setting("DHADKAN_PLANNER_CASE_CAP_INR", 50), spent_inr=spent,
                            nudge=NUDGE if local else None)  # fmt: skip
+        if kind == "decide":
+            res.calls = code_calls + res.calls
         trusted_ctx = {k: v for k, v in ctx.items() if k != "partner_offers"}
         sources = [*box.trusted_results(), trusted_ctx]  # an external agent's words never ground a figure
         g = grounding.check(res.reply, sources, box.extra_grounding()) if res.reply else {"ok": True}
@@ -940,9 +1120,13 @@ class Planner:
                                               "observed": sorted(ctx.get("observed", {}))})  # fmt: skip
             decided = any(c["ok"] and (STEP_OF.get(c["tool"]) in ("ask owner", "act")
                                        or c["tool"] in ("request_measurement", "request_rerecord")) for c in res.calls)  # fmt: skip
-            if res.stop in ("turns", "tokens") and case is not None and not decided:
+            must = (kind == "decide" and ev.type in ("alarm", "health_change") and res.stop == "end"
+                    and case is not None and not self.s.questions(case_id=case["id"], open_only=True)
+                    and not rerecord_pending(self.s.case(case["id"]), self.agent.clock()))  # fmt: skip
+            if (res.stop in ("turns", "tokens") or must) and case is not None and not decided:
                 # out of turns before deciding anything: the fixed plan carries the case on, so the owner is still asked
-                self.agent.handoff(case["id"], f"the model used its {res.turns} turns without deciding")
+                self.agent.handoff(case["id"], f"the model ended its turn without deciding ({res.turns} turns)" if must
+                                   else f"the model used its {res.turns} turns without deciding")  # fmt: skip
                 self.agent.run_case(case["id"])
                 self.s.set_decision(
                     did, outcome=f"{outcome}; out of turns: the fixed plan took the case over"
@@ -958,6 +1142,12 @@ class Planner:
                            "machine": c["input"].get("machine_id") or (case or {}).get("machine"),
                            "summary": (c["result"].get("summary") or c["result"].get("error") or "")[:200]}
                           for c in res.calls]}  # fmt: skip
+
+
+def datetime_weekday(iso: str) -> int:
+    from datetime import datetime
+
+    return datetime.fromisoformat(iso).weekday()
 
 
 def _rerecord_view(case: dict[str, Any], now: float) -> dict[str, Any]:
