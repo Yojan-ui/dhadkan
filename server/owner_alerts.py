@@ -6,7 +6,9 @@ alert is logged as `no_contact`; without provider keys it is logged as `dry_run`
 """
 
 import hashlib
+import os
 import re
+import threading
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -20,6 +22,9 @@ if TYPE_CHECKING:
     from .app import Live
 
 ALERT_DIR = DATA / "alerts"
+# how long the alert waits for its voice note; a slower voice (a big model loading or still downloading) goes out
+# as a second message when it is ready, so the text and the before/now image are never held up by it
+VOICE_WAIT_S = float(os.getenv("DHADKAN_VOICE_WAIT_S", "8"))
 
 
 # Labels of the "3 = details" reply. Misuse causes, warranty notes and the repairable reason exist in
@@ -75,6 +80,20 @@ QUESTION = re.compile(
 def is_question(text: str) -> bool:
     """A voice note that asks something (it goes to the owner agent), not one describing a sound."""
     return bool(QUESTION.search(text or ""))
+
+
+class _Voice(threading.Thread):
+    """Makes one voice note in the background; `result` is [] when it failed (the text alert went regardless)."""
+
+    def __init__(self, make: Any) -> None:
+        super().__init__(daemon=True)
+        self.make, self.result = make, []
+
+    def run(self) -> None:
+        try:
+            self.result = self.make()
+        except Exception:  # never lose the alert to the voice
+            self.result = []
 
 
 class OwnerAlerts:
@@ -328,14 +347,42 @@ class OwnerAlerts:
         sev = c["severity"]["level"]
         now = self.live.c.now()
         when, at = policy.decide(sev, now, self.live.c.factories[m["factory"]])
+        # Demo mode: the judge hears now, whatever hour the replay's clock shows (never held for quiet hours)
+        if mid in self.contact_override:
+            when, at = "send", None
         body = self.text(mid, lang) or ""
-        voice_media = self.voice_media(policy.TEMPLATES.get(sev) or "alert", mid, lang, body)
-        return self.notifier.send(
-            machine=mid, factory=m["factory"], severity=sev, to=to or self.contact(m["factory"], machine=mid),
-            lang=lang, body=body, media=self.media(mid) + voice_media, message_id=message_id,
+        template = policy.TEMPLATES.get(sev) or "alert"
+        voice, wait = self._voice_in_time(template, mid, lang, body)
+        to = to or self.contact(m["factory"], machine=mid)
+        sent = self.notifier.send(
+            machine=mid, factory=m["factory"], severity=sev, to=to,
+            lang=lang, body=body, media=self.media(mid) + (voice or []), message_id=message_id,
             template=policy.TEMPLATES.get(sev), buttons=policy.BUTTONS.get(lang),
             hold_until=at.timestamp() if when == "hold" and at else None, digest=when == "digest",
         )  # fmt: skip
+        if voice is None and wait is not None and when == "send":  # the voice note follows on its own
+
+            def follow() -> None:
+                wait.join()
+                if got := wait.result:
+                    self.notifier.send(machine=mid, factory=m["factory"], severity=sev, to=to, lang=lang, body="",
+                                       media=got, kind="voice", parent=sent.get("id"))  # fmt: skip
+
+            threading.Thread(target=follow, daemon=True).start()
+        return sent
+
+    def _voice_in_time(
+        self, template: str, mid: str, lang: str, body: str
+    ) -> tuple[list[dict[str, Any]] | None, Any]:
+        """The voice note if it is ready within VOICE_WAIT_S (cached ones are instant), else (None, the thread
+        still making it). A voice note never holds up the alert."""
+        t = _Voice(lambda: self.voice_media(template, mid, lang, body))
+        t.start()
+        t.join(VOICE_WAIT_S)
+        if t.is_alive():
+            self.live.event("voice_late", machine=mid, wait_s=VOICE_WAIT_S)
+            return None, t
+        return t.result, None
 
     def release_due(self) -> dict[str, Any]:
         """On the factory clock: send held alerts whose quiet hours / power cut are over; the daily digest."""
