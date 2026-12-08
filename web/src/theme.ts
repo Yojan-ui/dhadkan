@@ -129,6 +129,8 @@ export function useMedia(q: string) {
 }
 export const useReducedMotion = () => useMedia("(prefers-reduced-motion: reduce)");
 export const usePhone = () => useMedia("(max-width: 767px)");
+/** Fingers, not a mouse: phones and tablets get touch hints and bigger targets. */
+export const useTouch = () => useMedia("(pointer: coarse)");
 
 /** The digital twin's visual state, from the backend's status and operating state only. */
 export type Twin = "normal" | "watch" | "alert" | "offline" | "learning";

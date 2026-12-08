@@ -1576,3 +1576,29 @@
 .cc-stat .l {
   white-space: nowrap;
 }
+
+/* small laptops and landscape tablets: the top bar keeps one row (under 1024 px App.tsx shows the factory floor) */
+@media (max-width: 1360px) {
+  .cc-top {
+    gap: 14px;
+  }
+  .cc-kpis {
+    gap: 16px;
+  }
+  .cc-clock,
+  .cc-status {
+    display: none;
+  }
+}
+@media (max-width: 1200px) {
+  .cc-kpi .v {
+    font-size: 20px;
+  }
+  .cc-sel {
+    max-width: 150px;
+  }
+  .cc-user span,
+  .cc-link {
+    display: none;
+  }
+}

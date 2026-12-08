@@ -13,7 +13,7 @@ import { MachineTwinScreen } from "./machine/MachineTwin";
 import { LazyMotion, domAnimation } from "framer-motion";
 import { get, post, store, useConnected, useLive, useMeta, type Machine, type PastReading } from "./api";
 import type { View } from "./scene/CameraRig";
-import { fmtClock, fmtT, inr, twinState, usePhone, useReducedMotion } from "./theme";
+import { fmtClock, fmtT, inr, twinState, usePhone, useReducedMotion, useTouch } from "./theme";
 import { ApprovalBar } from "./ui/ApprovalBar";
 import { Attention } from "./ui/Attention";
 import { DemoMode } from "./ui/DemoMode";
@@ -49,8 +49,9 @@ export default function App() {
   if (view === "mill") return <MillScreen />;
   if (view === "record") return <RecorderScreen />; // live recorder (PWA): a phone or the laptop mic
   if (view === "machine" && q.get("m")) return <MachineTwinScreen id={q.get("m") as string} />; // one machine, close up
-  const phone = window.matchMedia("(max-width: 767px)").matches;
-  if (view === "cc" && !phone) return <CommandCentre />;
+  // the command centre packs three dense columns: phones and portrait tablets get the factory floor instead
+  const narrow = window.matchMedia("(max-width: 1023px)").matches;
+  if (view === "cc" && !narrow) return <CommandCentre />;
   // The factory floor is the home page: the 3D digital twin, Needs attention, Demo mode (?view=floor and
   // the old ?view=twin open it too).
   return (
@@ -65,7 +66,14 @@ function Main() {
   const meta = useMeta();
   const connected = useConnected();
   const phone = usePhone();
+  const touch = useTouch();
   const reduced = useReducedMotion();
+  // phones open on the plain list; the light 3D factory is one tap away and only then downloaded
+  const [phone3d, setPhone3d] = useState(() => localStorage.getItem("dhadkan.phoneView") === "3d");
+  const pickPhoneView = (on: boolean) => {
+    setPhone3d(on);
+    localStorage.setItem("dhadkan.phoneView", on ? "3d" : "list");
+  };
   const [view, setView] = useState<View>(() => {
     const m = new URLSearchParams(location.search).get("m"); // ?m=B-F1 opens a machine directly
     return m ? { kind: "machine", id: m } : { kind: "cluster" };
@@ -278,17 +286,61 @@ function Main() {
 
   if (phone)
     return (
-      <div className="app is-phone">
+      <div className={`app is-phone ${phone3d ? "phone-3d" : ""}`}>
         <TopBar state={state} meta={meta} phone seeding={seeding} drawer={drawer} toggle={toggle} />
-        <main className="stage">
-          {right ?? <PhoneList state={state} meta={meta} onPick={(id) => setView({ kind: "machine", id })} />}
-        </main>
+        <div className="phone-switch" role="group" aria-label="how to show the factories">
+          <button
+            className={`btn ghost ${phone3d ? "" : "on"}`}
+            aria-pressed={!phone3d}
+            onClick={() => pickPhoneView(false)}
+          >
+            List
+          </button>
+          <button
+            className={`btn ghost ${phone3d ? "on" : ""}`}
+            aria-pressed={phone3d}
+            onClick={() => pickPhoneView(true)}
+          >
+            3D factory
+          </button>
+        </div>
+        {phone3d ? (
+          <main className="stage">
+            <Suspense fallback={<div className="skel scene-skel" aria-label="loading the 3D view" />}>
+              <Scene
+                state={state}
+                machines={machines}
+                meta={meta}
+                view={view}
+                reduced={reduced}
+                hover={hover}
+                onHover={setHover}
+                onView={setView}
+                lite
+                touch
+              />
+            </Suspense>
+            {right && (
+              <section className="sheet" aria-label={sel ? sel.name : "panel"}>
+                <span className="sheet-grip" aria-hidden />
+                {right}
+              </section>
+            )}
+          </main>
+        ) : (
+          <main className="stage">
+            {right ?? (
+              <PhoneList state={state} meta={meta} onPick={(id) => setView({ kind: "machine", id })} />
+            )}
+          </main>
+        )}
         <ApprovalBar
           messages={state.messages}
           factories={meta.factories}
           machines={state.machines}
           route={state.route}
           reduced={reduced}
+          compact
         />
       </div>
     );
@@ -322,6 +374,7 @@ function Main() {
               hover={hover}
               onHover={setHover}
               onView={setView}
+              touch={touch}
             />
           </Suspense>
         </main>

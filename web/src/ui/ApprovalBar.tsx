@@ -20,12 +20,15 @@ export function ApprovalBar({
   machines,
   route,
   reduced,
+  compact = false,
 }: {
   messages: Message[];
   factories: Factory[];
   machines: Machine[];
   route: Route | null;
   reduced: boolean;
+  /** phone: two lines and the yes/no buttons; tap the message for the rest */
+  compact?: boolean;
 }) {
   // registry matches first: that owner has no alarm yet and most to gain from an early visit
   const hot = (m: Message) => (machines.find((x) => x.id === m.machine)?.status === "early_match" ? 0 : 1);
@@ -33,6 +36,7 @@ export function ApprovalBar({
   const last = [...messages].reverse().find((m) => m.approved !== null);
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState(0);
+  const [folded, setFolded] = useState(true);
   const msg = open[Math.min(shown, open.length - 1)];
 
   const answer = async (word: string) => {
@@ -55,7 +59,7 @@ export function ApprovalBar({
       {msg ? (
         <anim.div
           key={msg.id}
-          className="approval"
+          className={`approval ${compact && folded ? "folded" : ""}`}
           role="region"
           aria-label="owner approval"
           initial={reduced ? false : { y: 60, opacity: 0 }}
@@ -80,9 +84,20 @@ export function ApprovalBar({
               </span>
             )}
           </div>
-          <div className="msg" lang={msg.language}>
-            {msg.body}
-          </div>
+          {compact ? (
+            <button
+              className="msg msg-fold"
+              lang={msg.language}
+              aria-expanded={!folded}
+              onClick={() => setFolded(!folded)}
+            >
+              {msg.body}
+            </button>
+          ) : (
+            <div className="msg" lang={msg.language}>
+              {msg.body}
+            </div>
+          )}
           {msg.text_en && msg.language !== "en" && <div className="gloss small muted">{msg.text_en}</div>}
           <div className="answers">
             <button className="btn yes" disabled={busy} onClick={() => answer(w[0])}>

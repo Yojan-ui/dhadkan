@@ -50,6 +50,10 @@ interface Props {
   hover: string | null;
   onHover: (id: string | null) => void;
   onView: (v: View) => void;
+  /** phones: no shadows, post-processing or dust, a lower pixel ratio, and fewer labels */
+  lite?: boolean;
+  /** fingers, not a mouse: the hint says so */
+  touch?: boolean;
 }
 
 const BG = "#0e0d0c";
@@ -85,7 +89,9 @@ function frame(minX: number, maxX: number, minZ: number, maxZ: number, height: n
     .setY(0.6)
     .add(new THREE.Vector3(0, 0, 0.35)); // the sheds sit in the middle of the view, the road below them
   const tv = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-  const dist = Math.max((u1 - u0) / 2 / tv, (r1 - r0) / 2 / (tv * aspect)) / FILL;
+  // portrait screens (phones, upright tablets): let the outer yards run off the sides so the sheds are not specks
+  const crop = aspect < 0.7 ? 0.72 : aspect < 0.9 ? 0.9 : 1;
+  const dist = Math.max((u1 - u0) / 2 / tv, ((r1 - r0) / 2 / (tv * aspect)) * crop) / FILL;
   return { target, pos: target.clone().addScaledVector(DIR, dist) };
 }
 
@@ -193,7 +199,18 @@ function daysWords(m: Machine) {
   return "no countdown";
 }
 
-export default function Scene({ state, machines, meta, view, reduced, hover, onHover, onView }: Props) {
+export default function Scene({
+  state,
+  machines,
+  meta,
+  view,
+  reduced,
+  hover,
+  onHover,
+  onView,
+  lite = false,
+  touch = false,
+}: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState(1.4);
   useEffect(() => {
@@ -211,7 +228,7 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
   const goal = useMemo(() => goalFor(view, meta, pos, aspect), [view, meta, pos, aspect]);
   const selected = view.kind === "machine" ? view.id : null;
   const debug = new URLSearchParams(location.search).has("debug");
-  const noPost = new URLSearchParams(location.search).has("nopost"); // debug: measure the scene alone
+  const noPost = lite || new URLSearchParams(location.search).has("nopost"); // debug: measure the scene alone
   const statsEl = useRef<HTMLDivElement>(null);
   const arcs = useArcs();
   const plan = useRoute(state.route, factories, machines, meta.technician.day_start, reduced);
@@ -273,13 +290,14 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
   const fIdx = Object.fromEntries(factories.map((f, i) => [f.id, i]));
   const selM = selected ? machines.find((m) => m.id === selected) : undefined;
   // lower-end laptops: drop the pixel ratio first, then ambient occlusion, if the frame rate falls
-  const [dpr, setDpr] = useState(1.75);
-  const [lowFx, setLowFx] = useState(false);
+  const hiDpr = lite ? 1.25 : 1.75;
+  const [dpr, setDpr] = useState(hiDpr);
+  const [lowFx, setLowFx] = useState(lite);
 
   return (
     <div className="scene" ref={wrap}>
       <Canvas
-        shadows="percentage"
+        shadows={lite ? false : "percentage"}
         flat
         dpr={dpr}
         gl={{ antialias: false, powerPreference: "high-performance" }}
@@ -289,7 +307,7 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
       >
         <PerformanceMonitor
           onDecline={() => (dpr > 1 ? setDpr(1) : setLowFx(true))}
-          onIncline={() => setDpr(1.75)}
+          onIncline={() => setDpr(hiDpr)}
           flipflops={3}
           onFallback={() => {
             setDpr(1);
@@ -422,6 +440,7 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
           maxPolarAngle={1.3}
           minDistance={3}
           maxDistance={90}
+          rotateSpeed={touch ? 0.6 : 1}
         />
         <CameraRig goal={goal} view={view} reduced={reduced} />
         <LabelProjector />
@@ -461,7 +480,9 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
           const st = twinState(m);
           const inShed = view.kind === "shed" && view.factory === m.factory;
           const focus = m.id === selected || m.id === hover;
-          const show = focus || inShed || (view.kind === "cluster" && (st === "watch" || st === "offline"));
+          // phones: only the picked machine's tag in the whole-factory view, so the small screen stays readable
+          const show =
+            focus || inShed || (!lite && view.kind === "cluster" && (st === "watch" || st === "offline"));
           if (!show || alerting.some((a) => a.id === m.id)) return null; // alerting machines have their own tag
           return (
             <Label
@@ -595,7 +616,9 @@ export default function Scene({ state, machines, meta, view, reduced, hover, onH
         <span className="tl tl-learning">learning</span>
       </div>
       <div className="scene-hint small" aria-hidden>
-        drag rotate · right-drag pan · scroll zoom · double-click inspect
+        {touch
+          ? "drag to turn · pinch to zoom · two fingers to move · tap a machine"
+          : "drag rotate · right-drag pan · scroll zoom · double-click inspect"}
       </div>
       <div
         className="sim-chip small"

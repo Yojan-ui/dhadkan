@@ -2000,3 +2000,253 @@ body:has(.lite) {
     stroke-dashoffset: 0;
   }
 }
+
+/* ---------- phones and tablets (App.tsx): desktop above 1100 px is untouched ---------- */
+.phone-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 8px 16px 0;
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  overflow: hidden;
+  flex: none;
+}
+.phone-switch .btn {
+  border: 0;
+  border-radius: 0;
+  padding: 9px 0;
+  min-height: 40px;
+  color: #bdb7ad;
+}
+.phone-switch .btn + .btn {
+  border-left: 1px solid var(--line);
+}
+.phone-switch .btn.on {
+  background: #f2efe9;
+  color: #0b0a09;
+  font-weight: 600;
+}
+.is-phone .stage {
+  padding-bottom: 150px; /* the folded approval bar never hides the last machine */
+}
+.is-phone .btn {
+  min-height: 40px;
+}
+.is-phone .mrow {
+  min-height: 60px;
+}
+
+/* light 3D on a phone: the scene fills the screen, panels come up as a bottom sheet */
+.phone-3d .stage {
+  overflow: hidden;
+  padding-bottom: 0;
+  margin-top: 8px;
+}
+.phone-3d .scene {
+  position: absolute;
+  inset: 0;
+}
+.phone-3d .scene canvas {
+  touch-action: none;
+}
+.phone-3d .scene-tools {
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  width: fit-content;
+  max-width: calc(100% - 20px);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.phone-3d .scene-tools .btn {
+  flex: none;
+  padding: 8px 12px;
+  min-height: 36px;
+}
+.phone-3d .twin-legend {
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  gap: 8px 12px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  justify-content: center;
+}
+.phone-3d .sim-chip {
+  top: 58px;
+  bottom: auto;
+  right: 10px;
+  font-size: 10px;
+  padding: 4px 9px;
+}
+.phone-3d .scene-hint {
+  left: 10px;
+  right: 10px;
+  bottom: 60px;
+  text-align: center;
+  font-size: 11px;
+}
+.phone-3d .shed-label {
+  padding: 3px 7px;
+}
+.phone-3d .shed-label small {
+  display: none;
+}
+.phone-3d .sl-name {
+  font-size: 11px;
+}
+.phone-3d .mtag,
+.phone-3d .alert-tag {
+  font-size: 10px;
+  max-width: 180px;
+  white-space: normal;
+}
+.phone-3d .links-key,
+.phone-3d .cascade-card {
+  left: 10px;
+  right: 10px;
+  max-width: none;
+}
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 72%;
+  z-index: 40;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--s1);
+  border-top: 1px solid var(--line2);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.55);
+  padding-bottom: 150px;
+}
+.sheet-grip {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 2px;
+  background: #4a463f;
+}
+.sheet .panel {
+  margin: 4px 0 0;
+  border: 0;
+  background: transparent;
+}
+.sheet .drawer {
+  position: static;
+  width: auto;
+  border: 0;
+  background: transparent;
+}
+.phone-3d:has(.sheet) .scene-hint,
+.phone-3d:has(.sheet) .twin-legend {
+  display: none;
+}
+
+/* the owner's yes/no on a phone: two lines and the buttons; tap the message for the rest */
+.is-phone .approval {
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 8px 12px 10px;
+}
+.approval .msg-fold {
+  all: unset;
+  grid-column: 1;
+  font-size: 15px;
+  cursor: pointer;
+}
+.approval.folded .msg-fold {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.approval.folded .gloss {
+  display: none;
+}
+.approval.folded .who {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.is-phone .approval .answers .btn {
+  flex: 1;
+}
+.is-phone .approval .answers {
+  flex-wrap: wrap;
+}
+
+/* tablets and small laptops: narrower list, the machine panel slides over the 3D instead of squeezing it */
+@media (max-width: 1100px) {
+  .app.desk .top {
+    gap: 14px;
+    padding: 0 12px;
+  }
+  .kpis {
+    gap: 16px;
+  }
+  .kpi-num {
+    font-size: 20px;
+  }
+  .kpi.wide,
+  .kpi.wide + .kpi-sep,
+  .kpi-sep:has(+ .kpi.wide) {
+    display: none;
+  }
+  .body,
+  .body.with-right {
+    position: relative;
+    grid-template-columns: 240px 1fr;
+  }
+  .right {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 340px;
+    z-index: 25;
+    transform: translateX(100%);
+    transition: transform 0.25s ease-out;
+    box-shadow: -14px 0 32px rgba(0, 0, 0, 0.5);
+  }
+  .body.with-right .right {
+    transform: none;
+  }
+  .right .panel,
+  .right .drawer {
+    width: 340px;
+  }
+}
+/* portrait tablets: the top bar takes two rows, numbers above, buttons below */
+@media (max-width: 960px) {
+  .app.desk .top {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    row-gap: 8px;
+  }
+  .app.desk .controls {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .body,
+  .body.with-right {
+    grid-template-columns: 240px 1fr;
+  }
+}
+@media (pointer: coarse) {
+  .app.desk .btn,
+  .scene-tools .btn {
+    min-height: 38px;
+  }
+  .arow {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+}
