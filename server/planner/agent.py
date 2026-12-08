@@ -88,7 +88,7 @@ STEP_OF = {"get_machine_health": "observe", "get_spectrogram": "observe", "diagn
            "search_knowledge": "diagnose", "ask_partner_agent": "plan",
            "request_measurement": "diagnose", "request_rerecord": "diagnose", "machine_state": "observe", "recall": "plan", "remember": "plan", "find_mechanics": "plan",
            "propose_slots": "plan", "check_parts": "plan", "compare_options": "plan", "triage": "plan",
-           "ask_owner": "ask owner", "tell_owner": "ask owner", "book_job": "act", "order_part": "act",
+           "ask_owner": "ask owner", "ask_owner_visit": "ask owner", "tell_owner": "ask owner", "book_job": "act", "order_part": "act",
            "log_warranty_claim": "act"}  # fmt: skip
 REPEAT_FREE = (
     "get_machine_health",
@@ -106,7 +106,8 @@ NUDGE = (
 DECIDE_EVENTS = ("alarm", "health_change", "investigation_result", "owner_voice_note", "mechanic_no_show",
                  "mechanic_reply", "verify_result")  # fmt: skip
 FOCUS_TOOLS = {
-    "decide": ("ask_owner", "request_rerecord", "request_measurement", "tell_owner"),
+    "decide": ("ask_owner_visit", "ask_owner", "request_rerecord", "request_measurement", "tell_owner"),
+    "parts": ("tell_owner",),
     "book": ("book_job", "tell_owner"),
     "later": ("tell_owner", "remember"),
     "chat": ("search_knowledge", "recall"),
@@ -115,9 +116,9 @@ FOCUS_NOTE = {
     "decide": (
         "Decide now, in one tool call, from what is here (code already read the machine and the mechanics). "
         "If `weak_evidence` is set, call request_rerecord (when='when_loaded' if the machine was idle, else 'now'). "
-        "Otherwise, if a visit is needed, call ask_owner with case_id, one short question in the owner's language "
-        "and options = suggested_options exactly as given (you may reword the labels, never the technician or day). "
-        "If the evidence says no visit is needed, call tell_owner. Then end with one line for the log that ends with "
+        "Otherwise, if a visit is needed, call ask_owner_visit with case_id and one short question in the owner's "
+        "language: it asks with suggested_options (use ask_owner only to give other options). If the evidence says "
+        "no visit is needed, call tell_owner. One decision only: do not also tell or ask something else. Then end with one line for the log that ends with "
         "the knowledge ids you relied on in square brackets, e.g. [kb/bearing_wear.md#hand-check-machine-off]."
     ),
     "book": (
@@ -130,11 +131,33 @@ FOCUS_NOTE = {
         "machine or book anyone from a chat; say so plainly if asked. No tool is needed unless you must look "
         "something up."
     ),
+    "parts": (
+        "The usual part is out of stock; code already looked up equivalents (observed.check_parts and "
+        "part_alternatives). End with one line for the log naming which equivalent part and which dealer has it in "
+        "stock, exactly as given, or that none has it. Call tell_owner only if the owner must know now."
+    ),
     "later": (
         "The owner chose later. Call tell_owner with one short line in the owner's language that you will keep "
         "watching. Then end with one line for the log."
     ),
 }
+ASK_VISIT = {
+    "name": "ask_owner_visit",
+    "description": "Ask the owner on WhatsApp whether to send the mechanic, with code's suggested_options (technician "
+    "and day already filled in, plus 'later'). Write only the question, short, in the owner's language.",
+    "input_schema": {"type": "object", "additionalProperties": False, "required": ["case_id", "question"],
+                     "properties": {"case_id": {"type": "string"}, "question": {"type": "string"}}},
+    "strict": True,
+}  # fmt: skip
+OWNER_FACING = ("ask_owner_visit", "ask_owner", "request_rerecord", "request_measurement", "tell_owner")
+LANG_WORDS = {
+    "hi_latn": "Hindi written in Roman (English) letters, e.g. 'Machine theek chal rahi hai.' Never Devanagari",
+    "hi": "Hindi in Devanagari script", "mr": "Marathi in Devanagari script", "gu": "Gujarati in Gujarati script",
+    "ta": "Tamil in Tamil script", "te": "Telugu in Telugu script", "kn": "Kannada in Kannada script",
+    "ml": "Malayalam in Malayalam script", "bn": "Bengali in Bengali script", "pa": "Punjabi in Gurmukhi script",
+    "or": "Odia in Odia script", "ur": "Urdu in Perso-Arabic script", "en": "simple English",
+}  # fmt: skip
+OUT_TOKENS = {"chat": 300, "decide": 600, "book": 400, "later": 300, "parts": 400}  # per model call
 ROUTINE_ON_LOCAL = "daily_tick,network_restored"  # rules handle these; see _routine_reason
 DAY_WORDS = {"sunday": "Sunday", "ravivar": "Sunday", "रविवार": "Sunday", "રવિવાર": "Sunday", "ஞாயிறு": "Sunday",
              "saturday": "Saturday", "shanivar": "Saturday", "शनिवार": "Saturday", "શનિવાર": "Saturday"}  # fmt: skip
@@ -224,7 +247,8 @@ class Planner:
                 case = self.s.case(effects["case_id"])
             case = self._case_for(ev) if case is None else self.s.case(case["id"])
             cid = case["id"] if case else None
-            reason = self._no_llm_reason(case) or self._routine_reason(ev) or self._answer_reason(ev, effects)
+            reason = (self._no_llm_reason(case) or self._routine_reason(ev) or self._answer_reason(ev, effects)
+                      or self._resumed_reason(ev))  # fmt: skip
             tier = llm.tier_for(ev.type, ev.payload | {"unsure": self._unsure(ev, case)})
             model, effort = llm.model_for(tier)
             did = self.s.start_decision(ev.idem, ev.type, cid, ev.machine or (case or {}).get("machine"),
@@ -239,7 +263,7 @@ class Planner:
                     self.s.log(
                         "planner", "llm_error", cid, error=f"{type(e).__name__}: {e}"[:300], decision=did
                     )
-        if out is None and reason and reason.startswith("answer applied by code"):
+        if out is None and reason and reason.startswith(("answer applied by code", "resumed:")):
             # not a hand-over to the fixed plan: the investigation_result event is the planner's next turn
             with self.lock:
                 self.s.set_decision(did, status="done", engine="code", outcome=reason)
@@ -371,6 +395,32 @@ class Planner:
         if ev.type in ("owner_reply", "owner_voice_note", "owner_photo") and "confidence_after" in m:
             return "answer applied by code; the planner continues on investigation_result"
         return None
+
+    def _resumed_reason(self, ev: Event) -> str | None:
+        """The event was handled before and the model already acted on it (the node died before marking it
+        handled): its actions stand and are not decided again, so the owner never gets a second, different
+        message for one event. A turn that was cut off mid-way (interrupted) is run again."""
+        rows = self.s.db.execute(
+            "SELECT * FROM decisions WHERE event=? AND status NOT IN ('running', 'interrupted')", (ev.idem,)
+        ).fetchall()
+        for r in map(self.s._row, rows):
+            if not str(r["engine"] or "").startswith(provider.NAME):
+                continue
+            if any(c.get("ok") and (STEP_OF.get(c["tool"]) in ("ask owner", "act")
+                                    or c["tool"] in ("request_measurement", "request_rerecord"))
+                   for c in r["tool_calls"] or []):  # fmt: skip
+                return f"resumed: decision {r['id']} already acted on this event; not decided again"
+        return None
+
+    def evidence_against(self, ev: Event, effects: dict[str, Any]) -> bool:
+        """The owner's new measurement (a recording, a hand check) speaks against the fault."""
+        m = effects.get("measurement") or {}
+        if m.get("fault_confidence") == "lower":
+            return True
+        p = ev.payload
+        return ev.type == "investigation_result" and float(p.get("confidence_after") or 0) < float(
+            p.get("confidence_before") or 0
+        )
 
     def _routine_reason(self, ev: Event) -> str | None:
         """On a local CPU model, routine bookkeeping events go to the rules so an alarm never waits behind
@@ -823,6 +873,35 @@ class Planner:
         obs["find_mechanics"] = dispatch("find_mechanics", {"skill": fault, "area": None, "need_by": need_by})
         return obs
 
+    def _fix_language(self, ev: Event, ctx: dict[str, Any], res: Any, model: str, effort: str,
+                      messages: list[dict[str, Any]]) -> None:  # fmt: skip
+        """A chat reply in the wrong language or script gets one rewrite turn (a small model drifts, e.g. Devanagari
+        for Hindi in Roman letters); if it is still wrong, _reply_choice uses the template."""
+        from server.owner_agent import detect_lang
+
+        want = str(ev.payload.get("lang") or ctx.get("owner_language") or "")
+        if not want or detect_lang(res.reply) == want:
+            return
+        messages.append({"role": "user", "content": f"Rewrite your reply in {LANG_WORDS.get(want, want)}. Same "
+                         "meaning, one or two short sentences, only the reply."})  # fmt: skip
+        try:
+            r = llm.request(self.client, model, effort, SYSTEM, [], messages, max_tokens=300)
+        except Exception as e:
+            self.s.log("planner", "llm_error", None, error=f"rewrite: {type(e).__name__}: {e}"[:200])
+            return
+        i, o = llm.tokens(getattr(r, "usage", None))
+        res.input_tokens, res.output_tokens, res.turns = (
+            res.input_tokens + i,
+            res.output_tokens + o,
+            res.turns + 1,
+        )
+        text = "".join(
+            getattr(b, "text", "") for b in r.content if getattr(b, "type", None) == "text"
+        ).strip()
+        if text:
+            res.reasoning.append(f"rewritten in {want}: {text}")
+            res.reply = text
+
     def focused(self) -> bool:
         """Focused turns: DHADKAN_FOCUSED=1 / 0, else on for a local model (Ollama)."""
         flag = env.get("DHADKAN_FOCUSED")
@@ -843,6 +922,8 @@ class Planner:
             return "later"
         if ev.type == "owner_reply" and ev.payload.get("channel") == "chat":
             return "chat"
+        if ev.type == "part_out_of_stock":
+            return "parts"
         if ev.type in DECIDE_EVENTS and not (
             ev.type == "verify_result" and ev.payload.get("outcome") != "failed"
         ):
@@ -1018,22 +1099,45 @@ class Planner:
             return r
 
         observed = self.observe_first(ev, case, code_dispatch)
+        drop: set[str] = set()  # deciding tools that do not fit this turn
         if kind == "decide" and case is not None:
-            weak = self.weak_evidence(ev, case, observed)
-            sl = self.shortlist(ev, case, observed, code_dispatch) if not weak else {}
+            against = self.evidence_against(ev, effects)
+            weak = None if against else self.weak_evidence(ev, case, observed)
+            sl = self.shortlist(ev, case, observed, code_dispatch) if not (weak or against) else {}
             for k, v in (sl.get("prefetched") or {}).items():
                 if v is not None:
                     observed[k] = v
             ctx["next_step"] = {"do": FOCUS_NOTE["decide"], "case_id": case["id"], "weak_evidence": weak,
                                 "suggested_options": sl.get("suggested_options"), "why": sl.get("why")}  # fmt: skip
+            if against:  # nobody is sent on evidence that speaks against the fault
+                drop |= {"ask_owner_visit", "ask_owner", "request_rerecord"}
+                ctx["next_step"]["do"] = (
+                    "The owner's new measurement speaks against a fault (see the event). Call tell_owner with one "
+                    "short line in the owner's language: no mechanic is needed now, you keep watching. Then end with "
+                    "one line for the log."
+                )
+            elif self.s.case(case["id"])["context"].get("rerecord"):
+                drop.add("request_rerecord")  # one fresh recording per case: it came in, or its time ran out
+                ctx["next_step"][
+                    "rerecord_done"
+                ] = "a fresh recording was already asked for; do not ask again: decide on the visit"
+            if not sl.get("suggested_options"):
+                drop.add("ask_owner_visit")
         elif kind == "book" and case is not None:
             a = effects["answer"]
             ctx["next_step"] = {"do": FOCUS_NOTE["book"], "case_id": case["id"], "technician": a["technician"],
                                 "day": a["day"]}  # fmt: skip
         elif kind == "later" and case is not None:
             ctx["next_step"] = {"do": FOCUS_NOTE["later"], "case_id": case["id"]}
+        elif kind == "parts" and case is not None:
+            p = ev.payload
+            code_dispatch("check_parts", {"fault": str(p.get("fault") or case["context"].get("fault") or "bearing_wear"),
+                                          "machine_type": str(p.get("machine_type") or self.s.machine(case["machine"])["mtype"])})  # fmt: skip
+            observed["check_parts"] = code_calls[-1]["result"]
+            ctx["next_step"] = {"do": FOCUS_NOTE["parts"], "case_id": case["id"]}
         elif kind == "chat":
-            ctx["next_step"] = {"do": FOCUS_NOTE["chat"]}
+            want = self.lang_of(ctx["factory"]["id"], ev)
+            ctx["next_step"] = {"do": FOCUS_NOTE["chat"], "reply_in": LANG_WORDS.get(want, want)}
             mid_chat = ev.machine or (case or {}).get("machine")
             if mid_chat:  # read by code, not offered as a tool: one model turn less
                 observed["get_machine_health"] = dispatch("get_machine_health", {"machine_id": mid_chat})
@@ -1042,6 +1146,8 @@ class Planner:
             ctx["knowledge"] = ctx.get("knowledge", [])[:2]
         if observed:
             big = ("propose_slots", "triage", "find_mechanics") if kind == "decide" else ()
+            if kind == "parts":
+                big = ("get_machine_health", "machine_state", "diagnose_fault", "recall", "find_mechanics")
             ctx["observed"] = {k: _clip(v, 600) for k, v in observed.items() if k not in big}
         local = getattr(self.client, "provider", None) == "ollama"
         # compact JSON: on a CPU every prompt token costs time (a planner turn is ~5,000 tokens)
@@ -1057,7 +1163,29 @@ class Planner:
         mid = (case or {}).get("machine")
         seen = {k: v for k, v in observed.items() if k in REPEAT_FREE} if mid else {}
 
+        acted: list[str] = []
+
         def model_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
+            if kind == "decide" and name in OWNER_FACING:
+                held = (
+                    name.startswith("ask_owner")
+                    and case is not None
+                    and rerecord_pending(self.s.case(case["id"]), self.agent.clock())
+                )
+                if (
+                    acted and not held
+                ):  # one decision per turn (a held visit question is refused by the tool itself)
+                    return {"error": f"already decided this turn ({acted[0]}); end with your log line"}
+                if name in drop:
+                    return {"error": f"{name} does not fit this turn: {ctx['next_step']['do'][:160]}"}
+                if name == "ask_owner_visit":
+                    name, args = "ask_owner", {"case_id": args.get("case_id") or (case or {}).get("id"),
+                                               "question": str(args.get("question") or ""),
+                                               "options": ctx["next_step"]["suggested_options"]}  # fmt: skip
+                got = dispatch(name, args)
+                if "error" not in got:
+                    acted.append(name)
+                return got
             if name == "remember":
                 seen.pop("recall", None)
             if name in seen and args == {"machine_id": mid}:
@@ -1068,13 +1196,18 @@ class Planner:
 
         specs = [t for t in box.specs if t["name"] not in seen or t["name"] == "recall"]
         if kind:
-            specs = [t for t in box.specs if t["name"] in FOCUS_TOOLS[kind]]
+            specs = [
+                t for t in [*box.specs, ASK_VISIT] if t["name"] in FOCUS_TOOLS[kind] and t["name"] not in drop
+            ]
         res = llm.run_loop(self.client, model, effort, SYSTEM, specs, messages, model_dispatch,
+                           max_out=OUT_TOKENS.get(kind or "") if local else None,
                            max_turns=int(llm.setting("DHADKAN_PLANNER_MAX_TURNS", 8 if local else 6)),
                            max_tokens=int(llm.setting("DHADKAN_PLANNER_MAX_TOKENS", 40000)),
                            cost_cap_inr=llm.setting("DHADKAN_PLANNER_CASE_CAP_INR", 50), spent_inr=spent,
                            nudge=NUDGE if local else None)  # fmt: skip
-        if kind == "decide":
+        if kind == "chat" and res.reply:
+            self._fix_language(ev, ctx, res, model, effort, messages)
+        if kind in ("decide", "parts"):
             res.calls = code_calls + res.calls
         trusted_ctx = {k: v for k, v in ctx.items() if k != "partner_offers"}
         sources = [*box.trusted_results(), trusted_ctx]  # an external agent's words never ground a figure

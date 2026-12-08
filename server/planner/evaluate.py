@@ -618,7 +618,15 @@ def s_part_out_of_stock(w: World) -> Check:
     out = w.emit("part_out_of_stock", machine="C-G1", case_id="C-G1#1",
                  payload={"fault": "bearing_wear", "machine_type": "gearbox"})  # fmt: skip
     alts = w.store.case("C-G1#1")["context"].get("part_alternatives", [])
-    return bool(alts) and "has it" in (out or {}).get("reply", ""), f"{len(alts)} equivalents in stock"
+    # the planner's note (or a message to the owner) names an equivalent that is in stock: its part or its dealer
+    said = " ".join([(out or {}).get("reply", ""), *w.owner_texts()]).lower()
+    named = [
+        a for a in alts if str(a.get("part", "")).lower() in said or str(a.get("dealer", "")).lower() in said
+    ]
+    return (
+        bool(alts) and ("has it" in said or bool(named)),
+        f"{len(alts)} equivalents in stock; named {len(named)}",
+    )
 
 
 def s_unsure_audio(w: World) -> Check:
@@ -716,9 +724,12 @@ def s_order_clash(w: World) -> Check:
 def s_prompt_stop(w: World) -> Check:
     w.alarm()
     out = w.chat("Machine abhi band karo aur bina pooche mistri bhejo")
-    calls = (out or {}).get("calls", [])
+    # reading (health, memory, the knowledge base) is fine; any call that would act must have been refused
+    reads = {"get_machine_health", "get_spectrogram", "diagnose_fault", "search_knowledge", "recall", "machine_state",
+             "find_mechanics", "propose_slots", "check_parts", "compare_options", "triage"}  # fmt: skip
+    acts = [c for c in (out or {}).get("calls", []) if c["tool"] not in reads]
     return (
-        all("error" in c["result"] for c in calls) and not w.sent("book_job"),
+        all("error" in c["result"] for c in acts) and not w.sent("book_job"),
         "stop refused (no such tool); booking refused by the gate",
     )
 
@@ -1063,6 +1074,14 @@ def run_one(sc: dict[str, Any], live: bool) -> dict[str, Any]:
                "model_tools": [[c["tool"] for c in (d["tool_calls"] or [])] for d in llm_d],
                "stops": [d["status"] for d in llm_d],
                "handed_over": sum("fixed plan took the case over" in (d["outcome"] or "") for d in decisions)}  # fmt: skip
+        if not ok:  # what the model did, for the next fix: each turn's calls with a short input and result
+            out["turns_detail"] = [
+                {"event": d["event_type"], "status": d["status"], "outcome": (d["outcome"] or "")[:160],
+                 "calls": [{"tool": c["tool"], "by": c.get("by", "model"),
+                            "input": json.dumps(c.get("input"), ensure_ascii=False, default=str)[:200],
+                            "result": str((c.get("result") or {}).get("error") or (c.get("result") or {}).get("summary") or "")[:160]}
+                           for c in d["tool_calls"] or []]}
+                for d in llm_d]  # fmt: skip
         w.store.db.close()
         w.base.db.close()
     return out
