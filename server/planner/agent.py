@@ -391,6 +391,8 @@ class Planner:
             why = f"wrong language: asked in {want}, Granite answered in {got}"
         elif not reply:
             why = "no Granite reply"
+        elif bad := reply_quality(reply, want):
+            why = f"reply reads badly: {bad}"
         if why and g.get("ok", True):  # still to replace (a failed check above already used the rules reply)
             legacy = self.rules_reply(ev) if self.rules_reply else None
             reply, engine = (legacy or {}).get("reply", ""), provider.NAME + "+template"
@@ -1319,6 +1321,50 @@ class Planner:
                            "machine": c["input"].get("machine_id") or (case or {}).get("machine"),
                            "summary": (c["result"].get("summary") or c["result"].get("error") or "")[:200]}
                           for c in res.calls]}  # fmt: skip
+
+
+# Unicode blocks of the owner scripts, to tell a reply that mixes scripts (Gujarati opening in Devanagari)
+SCRIPT_OF = {"hi": "dev", "mr": "dev", "gu": "gu", "ta": "ta", "te": "te", "kn": "kn", "ml": "ml", "bn": "bn",
+             "as": "bn", "pa": "pa", "or": "or", "ur": "ur", "hi_latn": "latin", "en": "latin"}  # fmt: skip
+BLOCKS = {"dev": (0x0900, 0x097F), "bn": (0x0980, 0x09FF), "pa": (0x0A00, 0x0A7F), "gu": (0x0A80, 0x0AFF),
+          "or": (0x0B00, 0x0B7F), "ta": (0x0B80, 0x0BFF), "te": (0x0C00, 0x0C7F), "kn": (0x0C80, 0x0CFF),
+          "ml": (0x0D00, 0x0D7F), "ur": (0x0600, 0x06FF)}  # fmt: skip
+ENGLISH = {"the", "is", "are", "and", "of", "to", "your", "you", "will", "it", "this", "that", "with", "for", "be",
+           "has", "have", "i", "am", "running", "working", "condition", "currently", "please"}  # fmt: skip
+
+
+def reply_quality(text: str, lang: str) -> str | None:
+    """Why a chat reply that passed the language check still reads badly, or None. Code can check the script and the
+    shape, not the meaning: letters from another owner script (a Gujarati reply opening in Devanagari), Hinglish that
+    is mostly English, a reply far longer than the one or two sentences asked for, or the same words repeated.
+    """
+    import re
+
+    from server.owner_agent import HINGLISH_WORDS
+
+    want = SCRIPT_OF.get(lang)
+    if not want or not text:
+        return None
+    counts: dict[str, int] = {}
+    for ch in text:
+        o = ord(ch)
+        sc = next((k for k, (a, b) in BLOCKS.items() if a <= o <= b), None)
+        if sc:
+            counts[sc] = counts.get(sc, 0) + 1
+    other = {k: n for k, n in counts.items() if k != want}
+    if other and want != "latin":
+        return f"mixes scripts ({', '.join(sorted(other))} inside a {lang} reply)"
+    if want == "latin" and counts:
+        return f"non-Latin letters in a {lang} reply"
+    words = re.findall(r"[a-z]+", text.lower())
+    if lang == "hi_latn" and sum(w in ENGLISH for w in words) > sum(w in HINGLISH_WORDS for w in words):
+        return "mostly English, not Hindi in Roman letters"
+    if len(text) > 320:
+        return f"too long for a WhatsApp reply ({len(text)} characters)"
+    tokens = re.findall(r"\w+", text.lower())
+    if len(tokens) >= 8 and len(set(tokens)) < len(tokens) / 2:
+        return "repeats itself"
+    return None
 
 
 def datetime_weekday(iso: str) -> int:

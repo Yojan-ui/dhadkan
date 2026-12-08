@@ -165,3 +165,20 @@ def test_visit_question_reaches_the_owner_in_their_language(client, lang, monkey
     assert r["ok"], (r["note"], r.get("turns_detail"))
     assert r["owner_messages"] >= 1 and r["language_ok"] == r["owner_messages"]
     assert detect_lang("Shall I call a mechanic?") == "en"
+
+
+@pytest.mark.parametrize(
+    "text,lang,bad",
+    [
+        ("नमस्कार स्वागत होतो! Flour mill 1 ની સ્થિતિ normal છે.", "gu", True),
+        ("Flour mill 1 ની સ્થિતિ normal છે. હું ધ્યાન રાખું છું.", "gu", False),
+        ("Flour mill 1 is running normally and I am watching it.", "hi_latn", True),
+        ("Flour mill 1 ki halat normal hai, main nazar rakh raha hoon.", "hi_latn", False),
+        ("Flour mill 1 की हालत normal है। मैं नज़र रख रहा हूँ।", "hi", False),
+        ("ठीक ठीक ठीक ठीक ठीक ठीक ठीक ठीक है", "hi", True),
+    ],
+)
+def test_garbled_granite_replies_fall_back_to_the_template(text, lang, bad):
+    from server.planner.agent import reply_quality
+
+    assert bool(reply_quality(text, lang)) is bad
