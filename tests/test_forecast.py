@@ -48,9 +48,9 @@ def test_probability_grows_with_time():
 
 
 def test_fault_levels_come_from_the_evaluation_record():
-    import json
+    from edge.config import latest_eval
 
-    ev = json.loads(sorted(forecast.RUNS.glob("eval_*.json"))[-1].read_text(encoding="utf-8"))
+    ev = latest_eval()[0]  # the newest record of each machine type, merged (types are retrained one by one)
     lv = forecast.fault_levels()
     for rep in ev["types"].values():
         for unit, thr in rep["thresholds"].items():

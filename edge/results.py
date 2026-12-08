@@ -139,7 +139,13 @@ def ims_section(rec: dict[str, Any], path: Path) -> list[str]:
         "## 3. Run-to-failure (NASA IMS bearings)",
         "",
         f"Record: `docs/runs/{path.name}`. Health score per bearing from its own first 10% of snapshots",
-        "(1.0 = the 95th percentile of that healthy start). Remaining time = the dashboard's trend estimator",
+        *(["(score v2 since 8 Dec 2026: median/MAD with a spread floor, 1.0 = the level edge/bearings.py chose",
+           "on its calibration bearings; a bearing keeps its alarm only while it is at least half the loudest on its",
+           "shaft). The v2 alarm is strict: it comes 0.5-4.9 days before the end instead of 3-35 days with the",
+           "old v1 score, which also alarmed on 33-83% of the readings of the healthy test-2 bearings",
+           "(docs/BEARING_FALSE_ALARMS.md). Remaining time = the dashboard's trend estimator"]
+          if rec.get("score") == "v2" else
+          ["(1.0 = the 95th percentile of that healthy start). Remaining time = the dashboard's trend estimator"]),
         "on log10(score). The failure level, trend window and range calibration all come from the OTHER",
         "failed bearings (leave one out). **Raw** = the estimator's own 10-90% bootstrap range; **calibrated**",
         "= mid x the 10th-90th percentile of real/estimated ratios on the other bearings (the range the",
@@ -169,7 +175,7 @@ def ims_section(rec: dict[str, Any], path: Path) -> list[str]:
     healthy = {k: b for k, b in rec["bearings"].items() if not b["failed"]}
     if healthy:
         out += ["", "Bearings that did NOT fail (test 2, same shaft as the failing bearing 1): share of readings at",
-                "or above the alarm after the baseline, and when the alarm first held for an hour:", ""]  # fmt: skip
+                "or above the alarm after the baseline, and when the alarm first held:", ""]  # fmt: skip
         out += [f"- {k}: {pct(b['alarm_rate_after_baseline'])}% of readings (first alarm day {'–' if b['first_alarm_day'] is None else round(b['first_alarm_day'], 2)})"
                 for k, b in healthy.items()]  # fmt: skip
     out.append("")

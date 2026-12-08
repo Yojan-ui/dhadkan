@@ -157,6 +157,9 @@ def assess(
 
     evidence = [f"{above} of the last {len(recent)} readings at or above its alarm level (median {med:.2f} x)",
                 *(explain_text(explanation) if above else [])]  # fmt: skip
+    if (last.get("excluded") or "").startswith("idle"):
+        evidence.append("Last reading: running idle or slower (quieter than its learned normal), so it was not "
+                        "scored against the loaded normal (operating-state gate)")  # fmt: skip
     if rul and rul.get("status") == "estimate":
         evidence.append(f"Rising trend: maintenance threshold in {rul['low']:.1f}-{rul['high']:.1f} days "
                         f"(10-90% range; {rul['meaning']})")  # fmt: skip

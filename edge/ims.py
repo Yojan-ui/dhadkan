@@ -8,9 +8,15 @@ IMS (Lee, Qiu, Yu, Lin, Rexnord / University of Cincinnati, via NASA PCoE): four
 bearings on one shaft at 2000 rpm, 1 s vibration snapshots at 20 kHz every 10 min (5 min early in
 test 1), run until one or two bearings failed. Which bearing failed and how is from the IMS readme.
 
-Health score: per bearing, the first 10% of its snapshots (healthy, by the readme) define normal;
-each snapshot's log band energies are z-scored against them and averaged (mean z^2); dividing by
-the 95th percentile of the healthy part makes 1.0 = alarm level (as on the dashboard).
+Health score (v2 since 8 Dec 2026, the same score and alarm rule as edge/bearings.py): per bearing, the first
+10% of its snapshots (healthy, by the readme) define normal; log band energies are compared with their median
+and MAD (with a floor under each band's spread), mean z^2, scaled by the healthy start's 95th percentile. That
+score is divided by ALARM_LEVEL, the level edge/bearings.py chose on its 10 calibration bearings, so 1.0 = alarm
+level on the dashboard. Alarm: the 3-reading mean at or above 1.0 for HOLD readings in a row, and SAME SHAFT:
+a bearing keeps its alarm only while it is at least SHAFT_RATIO of the loudest bearing on its shaft, so the
+alert names the failing bearing, not a healthy neighbour it shakes (IMS test 2). Until 8 Dec the score was
+v1 (mean / standard deviation, alarm at 1.0 held for 6): it alarmed weeks earlier, and also on 36-85% of the
+readings of the test-2 bearings that never failed (docs/BEARING_FALSE_ALARMS.md).
 
 Time to the end of the run: the dashboard's trend estimator (server/forecast.py), run on log10(score), to the
 score a bearing reaches when it fails. That level, the trend window and the range are calibrated on the
@@ -19,7 +25,6 @@ real-remaining / estimated-mid on the other bearings; the range is mid x their 1
 The raw bootstrap range is reported too. There are only four failures.
 """
 
-import itertools
 import json
 import time
 from pathlib import Path
@@ -29,7 +34,7 @@ import numpy as np
 
 from server import forecast
 
-from . import faulttype
+from . import bearings, faulttype
 from .config import MODELS, RAW, RUNS
 
 FS = 20_000
@@ -51,7 +56,8 @@ HEALTHY = [("2nd_test", "b2"), ("2nd_test", "b3"), ("2nd_test", "b4")]
 DEMO = ("2nd_test", "b1")
 BASELINE_FRAC = 0.10
 WINDOWS = (0.5, 1.0, 2.0, 3.0)  # trend windows (days) tried on the calibration bearings
-EDGES = np.geomspace(50, 9_500, 33)  # 32 log-spaced bands
+ALARM_LEVEL = 8.0  # edge/bearings.py's chosen rule (docs/runs/bearings_20261208T021845Z.json): v2 score >= 8.0
+HOLD = 3  # ... on the 3-reading mean, for 3 readings in a row
 
 
 def load(test: str, b: str) -> tuple[np.ndarray, np.ndarray]:
@@ -61,33 +67,31 @@ def load(test: str, b: str) -> tuple[np.ndarray, np.ndarray]:
     return (t - t[0]) / 86_400, x
 
 
-def band_energies(x: np.ndarray) -> np.ndarray:
-    spec = np.abs(np.fft.rfft(x * np.hanning(x.shape[1]), axis=1)) ** 2
-    f = np.fft.rfftfreq(x.shape[1], 1 / FS)
-    return np.stack([np.log10(spec[:, (f >= lo) & (f < hi)].mean(axis=1) + 1e-12)
-                     for lo, hi in itertools.pairwise(EDGES)], axis=1)  # fmt: skip
-
-
 def health(x: np.ndarray) -> np.ndarray:
-    """Score per snapshot; 1.0 = the 95th percentile of the bearing's own healthy start."""
-    e = band_energies(x)
-    n0 = max(10, int(len(e) * BASELINE_FRAC))
-    mu, sd = e[:n0].mean(axis=0), e[:n0].std(axis=0) + 1e-6
-    raw = (((e - mu) / sd) ** 2).mean(axis=1)
-    return raw / np.percentile(raw[:n0], 95)
+    """Score per snapshot; 1.0 = the alarm level (v2 score / ALARM_LEVEL)."""
+    return bearings.health(x, FS, "v2") / ALARM_LEVEL
 
 
 def rolling3(r: np.ndarray) -> np.ndarray:
     return np.convolve(r, np.ones(3) / 3, mode="full")[: len(r)]
 
 
-def first_alarm(t: np.ndarray, r: np.ndarray, hold: int = 6) -> float | None:
-    """First time the 3-reading mean stays at or above 1.0 for `hold` readings (an hour at 10 min)."""
-    above = rolling3(r) >= 1.0
-    for i in range(len(above) - hold):
-        if above[i : i + hold].all() and i >= int(len(r) * BASELINE_FRAC):
-            return float(t[i])
-    return None
+def alarm_on(r: np.ndarray, mates: list[np.ndarray] | None = None) -> np.ndarray:
+    """Per reading: 3-reading mean >= 1.0, and (with shaft-mates) at least SHAFT_RATIO of the loudest."""
+    return bearings.alarm_on(r, 1.0, 3, mates)
+
+
+def first_alarm(
+    t: np.ndarray, r: np.ndarray, hold: int = HOLD, mates: list[np.ndarray] | None = None
+) -> float | None:
+    """First time the alarm stays on for `hold` readings, after the healthy start."""
+    i = bearings.first_alarm(r, 1.0, hold, 3, mates)
+    return None if i is None else float(t[i])
+
+
+def shaft_mates(key: tuple[str, str], series: dict[tuple[str, str], Any]) -> list[np.ndarray]:
+    """Scores of the other bearings with sensors on the same shaft (same IMS test), as loaded."""
+    return [v["r"] for k, v in series.items() if k[0] == key[0] and k != key]
 
 
 def failure_level(r: np.ndarray) -> float:
@@ -198,7 +202,10 @@ def main() -> None:
         t, x = load(*key)
         series[key] = {"t": t, "x": x, "r": health(x)}
     record: dict[str, Any] = {"run_id": time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()), "source": meta.get("source"),
-                              "bearing": ZA2115.__dict__, "baseline_frac": BASELINE_FRAC, "bearings": {}}  # fmt: skip
+                              "bearing": ZA2115.__dict__, "baseline_frac": BASELINE_FRAC, "score": "v2",
+                              "alarm_rule": {"level_v2": ALARM_LEVEL, "smooth": 3, "hold": HOLD,
+                                             "same_shaft_ratio": bearings.SHAFT_RATIO},
+                              "bearings": {}}  # fmt: skip
     failed = [k for k in FAILED if k in series]
     levels = {k: failure_level(series[k]["r"]) for k in failed}
     clf = faulttype.load()
@@ -208,7 +215,7 @@ def main() -> None:
         """Raw estimates for bearing k from its first alarm (cached: the nested leave-one-out reuses them)."""
         if (k, lv, w) not in cache:
             so = series[k]
-            a = first_alarm(so["t"], so["r"])
+            a = first_alarm(so["t"], so["r"], mates=shaft_mates(k, series))
             cache[(k, lv, w)] = estimates(so["t"], so["r"], lv, w, a if a is not None else so["t"][-1])
         return cache[(k, lv, w)]
 
@@ -231,7 +238,7 @@ def main() -> None:
         window = min(scores, key=lambda w: (scores[w], w))
         cal = ratios_by_w[window]
         band = (float(np.percentile(cal, 10)), float(np.percentile(cal, 90))) if cal else None
-        alarm = first_alarm(t, r)
+        alarm = first_alarm(t, r, mates=shaft_mates(key, series))
         rows = calibrate(estimates(t, r, level, window, alarm if alarm is not None else t[-1]), band)
         late = s["x"][-max(3, len(s["x"]) // 20) :]
         early = s["x"][: max(3, len(s["x"]) // 20)]
@@ -249,11 +256,13 @@ def main() -> None:
     for key in HEALTHY:
         if key in series:
             r = series[key]["r"]
-            n0 = int(len(r) * BASELINE_FRAC)
+            n0 = bearings.n_baseline(len(r))
+            mates = shaft_mates(key, series)
             record["bearings"][f"{key[0]}/{key[1]}"] = {
                 "failed": False, "snapshots": len(r),
-                "alarm_rate_after_baseline": round(float((rolling3(r)[n0:] >= 1.0).mean()), 3),
-                "first_alarm_day": first_alarm(series[key]["t"], r),
+                "alarm_rate_after_baseline": round(float(alarm_on(r, mates)[n0:].mean()), 4),
+                "alarm_rate_without_same_shaft": round(float(alarm_on(r)[n0:].mean()), 4),
+                "first_alarm_day": first_alarm(series[key]["t"], r, mates=mates),
             }  # fmt: skip
     RUNS.mkdir(parents=True, exist_ok=True)
     out = RUNS / f"ims_{record['run_id']}.json"

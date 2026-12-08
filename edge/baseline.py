@@ -27,6 +27,14 @@ Life of a machine:
 
 Readings that are too quiet compared with the learned normal (machine OFF) are stored as "not running"
 and never scored. All cut-offs are assumptions, listed in ASSUMPTIONS and shown in docs.
+
+OPERATING-STATE GATE. A machine that slows down or runs unloaded gets quieter, and a loudness-led detector would
+call that "different from normal". So a running reading 6-20 dB quieter than the learned median (idle band) is
+never scored against the loaded normal: if the learning period itself held at least MIN_ROWS idle readings it is
+scored against a normal fitted on those idle readings only; otherwise it is stored as "idle_unscored" and raises
+no alarm. Idle readings are never learned from. A slower fan therefore does not alarm; a fault at the learned
+speed still does. Limits: the state comes from loudness alone (no current or speed sensor), so a fault that
+makes a machine quieter by 6 dB or more is not scored, and a FASTER, louder setting is not gated.
 """
 
 import json
@@ -53,6 +61,7 @@ ASSUMPTIONS = {
     "off_log_rms_drop": 1.0,  # log10 RMS 1.0 (= 20 dB) below the learned median: machine is off
     "idle_log_rms_drop": 0.3,  # 0.3 (= 6 dB) to 1.0 below it: running but idle / unloaded (operating_state)
     "state_window": 6,  # the last readings operating_state looks at
+    "state_gate": 1,  # 1: idle-band readings are never scored against the loaded normal (see OPERATING-STATE GATE)
     "gap_hours": 12.0,  # a stop longer than this = restart; first readings after it are "settling"
     "settle_readings": 3,
 }
@@ -140,7 +149,7 @@ class BaselineStore:
         self.db.execute("UPDATE machines SET registered=?, learning_days=?, state='learning', active_version=NULL,"
                         " hold=0 WHERE machine=?", (now, float(learning_days), machine))  # fmt: skip
         self.db.commit()
-        self._models = {k: v for k, v in self._models.items() if k[0] != machine}
+        self._models = {k: v for k, v in self._models.items() if k[0] not in (machine, machine + "#idle")}
         return archive
 
     def finish_learning(self, machine: str, now: float | None = None, note: str | None = None) -> int | None:
@@ -269,8 +278,8 @@ class BaselineStore:
     def operating_state(self, machine: str, last: int | None = None) -> dict[str, Any]:
         """Off / idle / loaded for the machine's last readings, from loudness alone: log10 RMS against the median of
         the active baseline's learned readings (the machine as it ran while learning, taken as loaded). Off readings
-        are already never scored (observe); idle readings ARE scored against a loaded normal, so an alarm on them is
-        weaker evidence. Code, not a model; the cut-offs are assumptions (ASSUMPTIONS)."""
+        are never scored; idle readings are never scored against the loaded normal (the operating-state gate in
+        observe). Code, not a model; the cut-offs are assumptions (ASSUMPTIONS)."""
         n = int(last or self.a["state_window"])
         m = self.machine(machine)
         base = {"state": "unknown", "readings": {"off": 0, "idle": 0, "loaded": 0}, "last_drop_log10": None,
@@ -381,6 +390,20 @@ class BaselineStore:
             return {**Observation("not_running", None, v, False, "not_running", False).as_dict(), "id": rid}
 
         after_gap = self._after_gap(machine, ts)
+        med = float(np.median(learned[:, S.log_rms]))
+        if self.a["state_gate"] and med - float(row[S.log_rms][0]) >= self.a["idle_log_rms_drop"]:
+            idle = self._idle_model(machine, v, learned, med)
+            if idle is None:
+                rid = self._store(machine, reading_id, ts, source, row, quality, True, None, v, False,
+                                  "idle_unscored", after_gap)  # fmt: skip
+                return {**Observation("monitoring", None, v, False, "idle_unscored", after_gap).as_dict(),
+                        "id": rid, "operating_state": "idle"}  # fmt: skip
+            risk = float(idle.risk(row[None, :])[0])
+            parts = {k: float(x[0]) for k, x in idle.parts(row[None, :]).items()}
+            rid = self._store(machine, reading_id, ts, source, row, quality, True, risk, v, False, "idle_state",
+                              after_gap)  # fmt: skip
+            return {**Observation("monitoring", risk, v, False, "idle_state", after_gap, parts=parts).as_dict(),
+                    "id": rid, "operating_state": "idle"}  # fmt: skip
         parts = {k: float(x[0]) for k, x in model.parts(row[None, :]).items()}
         risk = float(model.risk(row[None, :])[0])
         clean = risk < self.a["freeze_at"] and not m["hold"] and not after_gap
@@ -391,6 +414,18 @@ class BaselineStore:
         events = self._drift_check(machine, v, ts) if clean else []
         return {**Observation("monitoring", risk, v, clean, excluded, after_gap, parts=parts, events=events).as_dict(),
                 "id": rid}  # fmt: skip
+
+    def _idle_model(self, machine: str, v: int, learned: np.ndarray, med: float) -> MachineModel | None:
+        """A normal fitted only on the learning period's idle-band readings, or None if it held too few."""
+        key = (machine + "#idle", v)
+        if key not in self._models:
+            drop = med - learned[:, S.log_rms][:, 0]
+            rows = learned[(drop >= self.a["idle_log_rms_drop"]) & (drop <= self.a["off_log_rms_drop"])]
+            if len(rows) < MIN_ROWS:
+                return None
+            m = self.machine(machine)
+            self._models[key] = MachineModel(json.loads(m["detectors"]), m["fusion"]).fit(rows)
+        return self._models[key]
 
     # -- adaptation -------------------------------------------------------------------------------
     def _drift_check(self, machine: str, v: int, ts: float) -> list[dict[str, Any]]:

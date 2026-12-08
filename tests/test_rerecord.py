@@ -52,13 +52,46 @@ def test_operating_state_loaded_idle_off(tmp_path):
     assert all(o["state"] == "not_running" and o["risk"] is None for o in obs)  # off is never scored
 
 
-def test_idle_readings_are_still_scored_but_labelled(tmp_path):
+def slow(n: int, seed: int) -> np.ndarray:
+    """The same machine at a lower speed: 10 dB quieter, the whole spectrum lower, the tone moved down."""
+    x = normal_rows(n, seed=seed)
+    x[:, S.log_rms] -= 0.5
+    x[:, S.mel_mean] -= 1.2
+    x[:, S.mel_p95] -= 1.2
+    x[:, S.centroid] -= 4.0
+    return x
+
+
+def test_state_gate_idle_is_not_scored_against_the_loaded_normal(tmp_path):
     b = learned(tmp_path)
-    obs = feed(b, 0.5, 3, 60 * 3000.0)
-    assert all(
-        o["risk"] is not None for o in obs
-    )  # scoring is unchanged; the state says how much to trust it
+    obs = [b.observe("m1", r, OK, ts=60 * 3000.0 + i * 600.0, source="simulated") for i, r in enumerate(slow(6, 9))]
+    assert all(o["risk"] is None and o["excluded"] == "idle_unscored" for o in obs)  # no idle normal: no alarm
+    assert all(o["operating_state"] == "idle" and not o["clean"] for o in obs)  # and never learned from
     assert "idle" in b.operating_state("m1")["summary"]
+    ungated = BaselineStore(tmp_path / "u.db", detectors=["rms", "spectral"], assumptions={"state_gate": 0})
+    ungated.register("m1", "pump", learning_days=1, now=0.0)
+    for i, r in enumerate(normal_rows(60)):
+        ungated.observe("m1", r, OK, ts=i * 3000.0, source="simulated")
+    risks = [ungated.observe("m1", r, OK, ts=60 * 3000.0 + i * 600.0, source="simulated")["risk"]
+             for i, r in enumerate(slow(6, 9))]  # fmt: skip
+    assert min(risks) >= 1.0  # without the gate a speed change is a false alarm on every reading
+
+
+def test_state_gate_learns_two_speeds_and_still_catches_a_fault(tmp_path):
+    from tests.test_baseline import fault_row
+
+    b = BaselineStore(tmp_path / "e.db", detectors=["rms", "spectral"])
+    b.register("m1", "pump", learning_days=2, now=0.0)
+    full, low = normal_rows(40), slow(20, 3)
+    rows = np.vstack([np.vstack([full[2 * i], full[2 * i + 1], low[i]]) for i in range(20)])
+    # learned at full speed and at a slower setting, mixed through the learning days
+    for i, r in enumerate(rows):
+        b.observe("m1", r, OK, ts=i * 3000.0, source="simulated")
+    t = len(rows) * 3000.0
+    idle = [b.observe("m1", r, OK, ts=t + i * 600.0, source="simulated") for i, r in enumerate(slow(6, 11))]
+    assert all(o["excluded"] == "idle_state" and o["risk"] < 1.0 for o in idle)  # scored on its own normal
+    bad = [b.observe("m1", fault_row(3.0, s), OK, ts=t + (10 + s) * 600.0, source="simulated") for s in range(3)]
+    assert all(o["risk"] >= 1.0 and o.get("operating_state") is None for o in bad)  # a fault at speed alarms
 
 
 # ---------------------------------------------------------------- the planner's tools

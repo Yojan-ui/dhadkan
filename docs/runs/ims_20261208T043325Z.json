@@ -1,0 +1,3121 @@
+{
+ "run_id": "20261208T043325Z",
+ "source": "https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip",
+ "bearing": {
+  "name": "Rexnord ZA-2115 (IMS)",
+  "bpfo": 7.09210413867826,
+  "bpfi": 8.90789586132174,
+  "ball": 8.39499934717525
+ },
+ "baseline_frac": 0.1,
+ "score": "v2",
+ "alarm_rule": {
+  "level_v2": 8.0,
+  "smooth": 3,
+  "hold": 3,
+  "same_shaft_ratio": 0.5
+ },
+ "bearings": {
+  "1st_test/b3": {
+   "failed": true,
+   "true_fault": "inner_race",
+   "days": 34.48,
+   "snapshots": 2156,
+   "first_alarm_day": 34.00773148148148,
+   "warned_days_before_end": 0.47,
+   "failure_level_used": 13.48,
+   "own_failure_level": 1.71,
+   "window_days_chosen": 3.0,
+   "window_median_abs_log10_error_on_others": {
+    "0.5": 0.5086596943480906,
+    "1.0": 0.3763797425059541,
+    "2.0": 0.4242608203753233,
+    "3.0": 0.19936466987430504
+   },
+   "calibration_log10_ratio_band": [
+    -0.4485781363578623,
+    0.5023261999247395
+   ],
+   "calibration_log10_ratios": [
+    -0.2267,
+    -0.2081,
+    -0.1884,
+    -0.1796,
+    -0.1644,
+    -0.1482,
+    -0.1381,
+    -0.1068,
+    -0.0871,
+    -0.0661,
+    -0.0437,
+    -0.0009,
+    0.0165,
+    0.0347,
+    0.0659,
+    0.0745,
+    0.0708,
+    0.0797,
+    0.089,
+    0.0986,
+    0.1086,
+    0.1191,
+    0.13,
+    0.1261,
+    0.1532,
+    0.1493,
+    0.1617,
+    0.1747,
+    0.1706,
+    0.1843,
+    0.1802,
+    0.176,
+    0.1718,
+    0.186,
+    0.1817,
+    0.1967,
+    0.1924,
+    0.1879,
+    0.2036,
+    0.1992,
+    0.1946,
+    0.1899,
+    0.1852,
+    0.1806,
+    0.1556,
+    0.1552,
+    0.1299,
+    0.1249,
+    0.1004,
+    0.0766,
+    0.0535,
+    0.0483,
+    0.0258,
+    0.0038,
+    -0.0016,
+    -0.0231,
+    -0.0441,
+    -0.0499,
+    -0.0704,
+    -0.0907,
+    -0.1105,
+    -0.1554,
+    -0.1858,
+    -0.226,
+    -0.2739,
+    -0.327,
+    -0.3758,
+    -0.6116,
+    -0.7117,
+    -0.7497,
+    -0.775,
+    -0.8134,
+    -0.8681,
+    -0.9521,
+    -1.0352,
+    -1.1521,
+    -1.2953,
+    -2.3232,
+    -2.1478,
+    -3.5494,
+    -0.1995,
+    -0.1737,
+    -0.1614,
+    -0.1487,
+    -0.1355,
+    -0.1217,
+    -0.1072,
+    -0.092,
+    -0.076,
+    -0.0591,
+    -0.0412,
+    -0.022,
+    -0.0019,
+    -0.0053,
+    0.016,
+    0.0389,
+    0.0354,
+    0.0599,
+    0.0564,
+    0.0828,
+    0.0794,
+    0.108,
+    0.1043,
+    0.1006,
+    0.1317,
+    0.1279,
+    0.1619,
+    0.1581,
+    0.1542,
+    0.192,
+    0.1881,
+    0.1841,
+    0.1801,
+    0.2218,
+    0.2178,
+    0.2137,
+    0.2095,
+    0.2053,
+    0.2014,
+    0.2483,
+    0.244,
+    0.2396,
+    0.2352,
+    0.2308,
+    0.2843,
+    0.2797,
+    0.2751,
+    0.2708,
+    0.2662,
+    0.2614,
+    0.2566,
+    0.3188,
+    0.3139,
+    0.3089,
+    0.3039,
+    0.2989,
+    0.2941,
+    0.2889,
+    0.2837,
+    0.3576,
+    0.3522,
+    0.3467,
+    0.3412,
+    0.3357,
+    0.4269,
+    0.4216,
+    0.4158,
+    0.4099,
+    0.404,
+    0.3979,
+    0.5168,
+    0.5105,
+    0.5042,
+    0.4979,
+    0.4918,
+    0.6613,
+    0.6547,
+    0.6479,
+    0.641,
+    0.634,
+    0.6269,
+    0.6196,
+    0.6123,
+    0.9063,
+    0.8987,
+    0.891,
+    0.8831,
+    0.8751,
+    0.8669,
+    0.8585,
+    0.85,
+    0.8414,
+    -1.0851,
+    -0.8263,
+    -0.6894,
+    -0.5854,
+    -0.5185,
+    -0.478,
+    -0.4542,
+    -0.4354,
+    -0.4133,
+    -0.4098,
+    -0.4058,
+    -0.4144,
+    -0.4243,
+    -0.4052,
+    -0.3611,
+    -0.299,
+    -0.2389,
+    -0.1898,
+    -0.1691,
+    -0.1367,
+    -0.0796,
+    0.0588
+   ],
+   "days_to_failure": {
+    "checks": 6,
+    "estimates": 6,
+    "inside_range": 0,
+    "coverage": 0.0,
+    "median_abs_error_days": 5.663,
+    "calibrated_inside": 0,
+    "calibrated_coverage": 0.0
+   },
+   "estimates": [
+    {
+     "day": 34.008,
+     "remaining": 0.474,
+     "status": "estimate",
+     "low": 7.3,
+     "mid": 7.9,
+     "high": 8.6,
+     "inside": false,
+     "cal_low": 2.812,
+     "cal_high": 25.116,
+     "cal_inside": false
+    },
+    {
+     "day": 34.042,
+     "remaining": 0.439,
+     "status": "estimate",
+     "low": 6.6,
+     "mid": 7.2,
+     "high": 7.7,
+     "inside": false,
+     "cal_low": 2.563,
+     "cal_high": 22.891,
+     "cal_inside": false
+    },
+    {
+     "day": 34.077,
+     "remaining": 0.404,
+     "status": "estimate",
+     "low": 5.9,
+     "mid": 6.4,
+     "high": 6.9,
+     "inside": false,
+     "cal_low": 2.278,
+     "cal_high": 20.347,
+     "cal_inside": false
+    },
+    {
+     "day": 34.112,
+     "remaining": 0.37,
+     "status": "estimate",
+     "low": 5.3,
+     "mid": 5.7,
+     "high": 6.1,
+     "inside": false,
+     "cal_low": 2.029,
+     "cal_high": 18.122,
+     "cal_inside": false
+    },
+    {
+     "day": 34.147,
+     "remaining": 0.335,
+     "status": "estimate",
+     "low": 4.7,
+     "mid": 5.0,
+     "high": 5.4,
+     "inside": false,
+     "cal_low": 1.78,
+     "cal_high": 15.896,
+     "cal_inside": false
+    },
+    {
+     "day": 34.468,
+     "remaining": 0.014,
+     "status": "estimate",
+     "low": 3.4,
+     "mid": 3.7,
+     "high": 4.1,
+     "inside": false,
+     "cal_low": 1.317,
+     "cal_high": 11.763,
+     "cal_inside": false
+    }
+   ],
+   "classifier_last_5pct": {
+    "class": "ball",
+    "p": {
+     "normal": 0.038,
+     "inner_race": 0.063,
+     "outer_race": 0.376,
+     "ball": 0.522
+    }
+   },
+   "classifier_first_5pct": {
+    "class": "normal",
+    "p": {
+     "normal": 0.75,
+     "inner_race": 0.079,
+     "outer_race": 0.048,
+     "ball": 0.123
+    }
+   }
+  },
+  "1st_test/b4": {
+   "failed": true,
+   "true_fault": "ball",
+   "days": 34.48,
+   "snapshots": 2156,
+   "first_alarm_day": 29.61642361111111,
+   "warned_days_before_end": 4.87,
+   "failure_level_used": 13.48,
+   "own_failure_level": 2.82,
+   "window_days_chosen": 3.0,
+   "window_median_abs_log10_error_on_others": {
+    "0.5": 0.557507201905658,
+    "1.0": 0.444470165829774,
+    "2.0": 0.529430050968162,
+    "3.0": 0.31631299149678316
+   },
+   "calibration_log10_ratio_band": [
+    -0.46613434672113696,
+    0.6579985473277823
+   ],
+   "calibration_log10_ratios": [
+    -1.311,
+    -1.3069,
+    -1.2912,
+    -1.2831,
+    -1.2811,
+    -2.5351,
+    -0.1853,
+    -0.1585,
+    -0.1456,
+    -0.1324,
+    -0.1185,
+    -0.104,
+    -0.0887,
+    -0.0727,
+    -0.0558,
+    -0.0379,
+    -0.0189,
+    -0.022,
+    -0.0019,
+    0.0195,
+    0.016,
+    0.0389,
+    0.0635,
+    0.0599,
+    0.0864,
+    0.0828,
+    0.1116,
+    0.108,
+    0.1391,
+    0.1354,
+    0.1317,
+    0.1657,
+    0.1619,
+    0.1581,
+    0.1956,
+    0.192,
+    0.1881,
+    0.2299,
+    0.2259,
+    0.2218,
+    0.2178,
+    0.2648,
+    0.2607,
+    0.2565,
+    0.2525,
+    0.2483,
+    0.244,
+    0.2396,
+    0.2932,
+    0.2888,
+    0.2843,
+    0.2797,
+    0.2751,
+    0.2708,
+    0.3331,
+    0.3284,
+    0.3236,
+    0.3188,
+    0.3139,
+    0.3089,
+    0.3039,
+    0.378,
+    0.3733,
+    0.3681,
+    0.3629,
+    0.3576,
+    0.3522,
+    0.3467,
+    0.4381,
+    0.4326,
+    0.4269,
+    0.4216,
+    0.4158,
+    0.5349,
+    0.5289,
+    0.5229,
+    0.5168,
+    0.5105,
+    0.5042,
+    0.6739,
+    0.6679,
+    0.6613,
+    0.6547,
+    0.6479,
+    0.641,
+    0.935,
+    0.9279,
+    0.9206,
+    0.9133,
+    0.9063,
+    0.8987,
+    0.891,
+    0.8831,
+    0.8751,
+    -1.0821,
+    -0.8235,
+    -0.6854,
+    -0.58,
+    -0.5185,
+    -0.478,
+    -0.4542,
+    -0.4258,
+    -0.4026,
+    -0.3982,
+    -0.3932,
+    -0.4144,
+    -0.4101,
+    -0.3888,
+    -0.3409,
+    -0.299,
+    -0.2389,
+    -0.1898,
+    -0.1691,
+    -0.1367,
+    -0.0796,
+    0.0588
+   ],
+   "days_to_failure": {
+    "checks": 105,
+    "estimates": 80,
+    "inside_range": 3,
+    "coverage": 0.037,
+    "median_abs_error_days": 1.649,
+    "calibrated_inside": 68,
+    "calibrated_coverage": 0.85
+   },
+   "estimates": [
+    {
+     "day": 29.616,
+     "remaining": 4.865,
+     "status": "estimate",
+     "low": 6.4,
+     "mid": 6.7,
+     "high": 6.9,
+     "inside": false,
+     "cal_low": 2.291,
+     "cal_high": 30.484,
+     "cal_inside": true
+    },
+    {
+     "day": 29.651,
+     "remaining": 4.83,
+     "status": "estimate",
+     "low": 6.1,
+     "mid": 6.3,
+     "high": 6.6,
+     "inside": false,
+     "cal_low": 2.154,
+     "cal_high": 28.664,
+     "cal_inside": true
+    },
+    {
+     "day": 29.686,
+     "remaining": 4.796,
+     "status": "estimate",
+     "low": 5.8,
+     "mid": 6.0,
+     "high": 6.3,
+     "inside": false,
+     "cal_low": 2.051,
+     "cal_high": 27.299,
+     "cal_inside": true
+    },
+    {
+     "day": 29.721,
+     "remaining": 4.761,
+     "status": "estimate",
+     "low": 5.6,
+     "mid": 5.8,
+     "high": 6.1,
+     "inside": false,
+     "cal_low": 1.983,
+     "cal_high": 26.389,
+     "cal_inside": true
+    },
+    {
+     "day": 29.755,
+     "remaining": 4.726,
+     "status": "estimate",
+     "low": 5.3,
+     "mid": 5.6,
+     "high": 5.8,
+     "inside": false,
+     "cal_low": 1.914,
+     "cal_high": 25.479,
+     "cal_inside": true
+    },
+    {
+     "day": 29.79,
+     "remaining": 4.692,
+     "status": "estimate",
+     "low": 5.1,
+     "mid": 5.3,
+     "high": 5.6,
+     "inside": false,
+     "cal_low": 1.812,
+     "cal_high": 24.114,
+     "cal_inside": true
+    },
+    {
+     "day": 29.825,
+     "remaining": 4.657,
+     "status": "estimate",
+     "low": 5.0,
+     "mid": 5.2,
+     "high": 5.4,
+     "inside": false,
+     "cal_low": 1.778,
+     "cal_high": 23.659,
+     "cal_inside": true
+    },
+    {
+     "day": 29.946,
+     "remaining": 4.536,
+     "status": "estimate",
+     "low": 4.5,
+     "mid": 4.7,
+     "high": 4.9,
+     "inside": true,
+     "cal_low": 1.607,
+     "cal_high": 21.384,
+     "cal_inside": true
+    },
+    {
+     "day": 29.981,
+     "remaining": 4.501,
+     "status": "estimate",
+     "low": 4.2,
+     "mid": 4.4,
+     "high": 4.6,
+     "inside": true,
+     "cal_low": 1.504,
+     "cal_high": 20.019,
+     "cal_inside": true
+    },
+    {
+     "day": 30.015,
+     "remaining": 4.466,
+     "status": "estimate",
+     "low": 3.9,
+     "mid": 4.1,
+     "high": 4.3,
+     "inside": false,
+     "cal_low": 1.402,
+     "cal_high": 18.654,
+     "cal_inside": true
+    },
+    {
+     "day": 30.05,
+     "remaining": 4.431,
+     "status": "estimate",
+     "low": 3.7,
+     "mid": 3.9,
+     "high": 4.1,
+     "inside": false,
+     "cal_low": 1.333,
+     "cal_high": 17.744,
+     "cal_inside": true
+    },
+    {
+     "day": 30.191,
+     "remaining": 4.291,
+     "status": "estimate",
+     "low": 3.2,
+     "mid": 3.3,
+     "high": 3.5,
+     "inside": false,
+     "cal_low": 1.128,
+     "cal_high": 15.015,
+     "cal_inside": true
+    },
+    {
+     "day": 30.223,
+     "remaining": 4.259,
+     "status": "estimate",
+     "low": 3.0,
+     "mid": 3.2,
+     "high": 3.3,
+     "inside": false,
+     "cal_low": 1.094,
+     "cal_high": 14.56,
+     "cal_inside": true
+    },
+    {
+     "day": 30.257,
+     "remaining": 4.224,
+     "status": "estimate",
+     "low": 2.8,
+     "mid": 3.0,
+     "high": 3.1,
+     "inside": false,
+     "cal_low": 1.026,
+     "cal_high": 13.65,
+     "cal_inside": true
+    },
+    {
+     "day": 30.292,
+     "remaining": 4.19,
+     "status": "estimate",
+     "low": 2.6,
+     "mid": 2.8,
+     "high": 2.9,
+     "inside": false,
+     "cal_low": 0.957,
+     "cal_high": 12.74,
+     "cal_inside": true
+    },
+    {
+     "day": 30.327,
+     "remaining": 4.155,
+     "status": "estimate",
+     "low": 2.5,
+     "mid": 2.7,
+     "high": 2.8,
+     "inside": false,
+     "cal_low": 0.923,
+     "cal_high": 12.285,
+     "cal_inside": true
+    },
+    {
+     "day": 30.361,
+     "remaining": 4.12,
+     "status": "estimate",
+     "low": 2.5,
+     "mid": 2.6,
+     "high": 2.7,
+     "inside": false,
+     "cal_low": 0.889,
+     "cal_high": 11.83,
+     "cal_inside": true
+    },
+    {
+     "day": 30.396,
+     "remaining": 4.085,
+     "status": "estimate",
+     "low": 2.5,
+     "mid": 2.6,
+     "high": 2.7,
+     "inside": false,
+     "cal_low": 0.889,
+     "cal_high": 11.83,
+     "cal_inside": true
+    },
+    {
+     "day": 30.431,
+     "remaining": 4.051,
+     "status": "estimate",
+     "low": 2.4,
+     "mid": 2.5,
+     "high": 2.6,
+     "inside": false,
+     "cal_low": 0.855,
+     "cal_high": 11.375,
+     "cal_inside": true
+    },
+    {
+     "day": 30.466,
+     "remaining": 4.016,
+     "status": "estimate",
+     "low": 2.3,
+     "mid": 2.4,
+     "high": 2.5,
+     "inside": false,
+     "cal_low": 0.82,
+     "cal_high": 10.92,
+     "cal_inside": true
+    },
+    {
+     "day": 30.5,
+     "remaining": 3.981,
+     "status": "estimate",
+     "low": 2.2,
+     "mid": 2.3,
+     "high": 2.4,
+     "inside": false,
+     "cal_low": 0.786,
+     "cal_high": 10.465,
+     "cal_inside": true
+    },
+    {
+     "day": 30.535,
+     "remaining": 3.947,
+     "status": "estimate",
+     "low": 2.1,
+     "mid": 2.2,
+     "high": 2.3,
+     "inside": false,
+     "cal_low": 0.752,
+     "cal_high": 10.01,
+     "cal_inside": true
+    },
+    {
+     "day": 30.57,
+     "remaining": 3.912,
+     "status": "estimate",
+     "low": 2.1,
+     "mid": 2.2,
+     "high": 2.3,
+     "inside": false,
+     "cal_low": 0.752,
+     "cal_high": 10.01,
+     "cal_inside": true
+    },
+    {
+     "day": 30.605,
+     "remaining": 3.877,
+     "status": "estimate",
+     "low": 2.0,
+     "mid": 2.1,
+     "high": 2.2,
+     "inside": false,
+     "cal_low": 0.718,
+     "cal_high": 9.555,
+     "cal_inside": true
+    },
+    {
+     "day": 30.639,
+     "remaining": 3.842,
+     "status": "estimate",
+     "low": 1.9,
+     "mid": 2.0,
+     "high": 2.0,
+     "inside": false,
+     "cal_low": 0.684,
+     "cal_high": 9.1,
+     "cal_inside": true
+    },
+    {
+     "day": 30.674,
+     "remaining": 3.808,
+     "status": "estimate",
+     "low": 1.8,
+     "mid": 1.9,
+     "high": 2.0,
+     "inside": false,
+     "cal_low": 0.65,
+     "cal_high": 8.645,
+     "cal_inside": true
+    },
+    {
+     "day": 30.709,
+     "remaining": 3.773,
+     "status": "estimate",
+     "low": 1.8,
+     "mid": 1.8,
+     "high": 1.9,
+     "inside": false,
+     "cal_low": 0.615,
+     "cal_high": 8.19,
+     "cal_inside": true
+    },
+    {
+     "day": 30.743,
+     "remaining": 3.738,
+     "status": "estimate",
+     "low": 1.7,
+     "mid": 1.8,
+     "high": 1.9,
+     "inside": false,
+     "cal_low": 0.615,
+     "cal_high": 8.19,
+     "cal_inside": true
+    },
+    {
+     "day": 30.778,
+     "remaining": 3.703,
+     "status": "estimate",
+     "low": 1.7,
+     "mid": 1.7,
+     "high": 1.8,
+     "inside": false,
+     "cal_low": 0.581,
+     "cal_high": 7.735,
+     "cal_inside": true
+    },
+    {
+     "day": 30.813,
+     "remaining": 3.669,
+     "status": "estimate",
+     "low": 1.6,
+     "mid": 1.7,
+     "high": 1.8,
+     "inside": false,
+     "cal_low": 0.581,
+     "cal_high": 7.735,
+     "cal_inside": true
+    },
+    {
+     "day": 30.848,
+     "remaining": 3.634,
+     "status": "estimate",
+     "low": 1.6,
+     "mid": 1.7,
+     "high": 1.7,
+     "inside": false,
+     "cal_low": 0.581,
+     "cal_high": 7.735,
+     "cal_inside": true
+    },
+    {
+     "day": 30.882,
+     "remaining": 3.599,
+     "status": "estimate",
+     "low": 1.6,
+     "mid": 1.6,
+     "high": 1.7,
+     "inside": false,
+     "cal_low": 0.547,
+     "cal_high": 7.28,
+     "cal_inside": true
+    },
+    {
+     "day": 30.917,
+     "remaining": 3.565,
+     "status": "estimate",
+     "low": 1.5,
+     "mid": 1.6,
+     "high": 1.7,
+     "inside": false,
+     "cal_low": 0.547,
+     "cal_high": 7.28,
+     "cal_inside": true
+    },
+    {
+     "day": 30.952,
+     "remaining": 3.53,
+     "status": "estimate",
+     "low": 1.5,
+     "mid": 1.6,
+     "high": 1.7,
+     "inside": false,
+     "cal_low": 0.547,
+     "cal_high": 7.28,
+     "cal_inside": true
+    },
+    {
+     "day": 30.986,
+     "remaining": 3.495,
+     "status": "estimate",
+     "low": 1.5,
+     "mid": 1.5,
+     "high": 1.6,
+     "inside": false,
+     "cal_low": 0.513,
+     "cal_high": 6.825,
+     "cal_inside": true
+    },
+    {
+     "day": 31.021,
+     "remaining": 3.46,
+     "status": "estimate",
+     "low": 1.4,
+     "mid": 1.5,
+     "high": 1.5,
+     "inside": false,
+     "cal_low": 0.513,
+     "cal_high": 6.825,
+     "cal_inside": true
+    },
+    {
+     "day": 31.056,
+     "remaining": 3.426,
+     "status": "estimate",
+     "low": 1.4,
+     "mid": 1.4,
+     "high": 1.5,
+     "inside": false,
+     "cal_low": 0.479,
+     "cal_high": 6.37,
+     "cal_inside": true
+    },
+    {
+     "day": 31.091,
+     "remaining": 3.391,
+     "status": "estimate",
+     "low": 1.4,
+     "mid": 1.4,
+     "high": 1.5,
+     "inside": false,
+     "cal_low": 0.479,
+     "cal_high": 6.37,
+     "cal_inside": true
+    },
+    {
+     "day": 31.125,
+     "remaining": 3.356,
+     "status": "estimate",
+     "low": 1.3,
+     "mid": 1.4,
+     "high": 1.5,
+     "inside": false,
+     "cal_low": 0.479,
+     "cal_high": 6.37,
+     "cal_inside": true
+    },
+    {
+     "day": 31.16,
+     "remaining": 3.322,
+     "status": "estimate",
+     "low": 1.3,
+     "mid": 1.4,
+     "high": 1.4,
+     "inside": false,
+     "cal_low": 0.479,
+     "cal_high": 6.37,
+     "cal_inside": true
+    },
+    {
+     "day": 31.195,
+     "remaining": 3.287,
+     "status": "estimate",
+     "low": 1.3,
+     "mid": 1.4,
+     "high": 1.4,
+     "inside": false,
+     "cal_low": 0.479,
+     "cal_high": 6.37,
+     "cal_inside": true
+    },
+    {
+     "day": 31.23,
+     "remaining": 3.252,
+     "status": "estimate",
+     "low": 1.3,
+     "mid": 1.4,
+     "high": 1.4,
+     "inside": false,
+     "cal_low": 0.479,
+     "cal_high": 6.37,
+     "cal_inside": true
+    },
+    {
+     "day": 31.264,
+     "remaining": 3.217,
+     "status": "estimate",
+     "low": 1.3,
+     "mid": 1.4,
+     "high": 1.4,
+     "inside": false,
+     "cal_low": 0.479,
+     "cal_high": 6.37,
+     "cal_inside": true
+    },
+    {
+     "day": 31.299,
+     "remaining": 3.183,
+     "status": "estimate",
+     "low": 1.3,
+     "mid": 1.4,
+     "high": 1.5,
+     "inside": false,
+     "cal_low": 0.479,
+     "cal_high": 6.37,
+     "cal_inside": true
+    },
+    {
+     "day": 31.334,
+     "remaining": 3.148,
+     "status": "estimate",
+     "low": 1.3,
+     "mid": 1.4,
+     "high": 1.5,
+     "inside": false,
+     "cal_low": 0.479,
+     "cal_high": 6.37,
+     "cal_inside": true
+    },
+    {
+     "day": 31.48,
+     "remaining": 3.002,
+     "status": "estimate",
+     "low": 1.2,
+     "mid": 1.3,
+     "high": 1.4,
+     "inside": false,
+     "cal_low": 0.444,
+     "cal_high": 5.915,
+     "cal_inside": true
+    },
+    {
+     "day": 31.514,
+     "remaining": 2.967,
+     "status": "estimate",
+     "low": 1.3,
+     "mid": 1.4,
+     "high": 1.4,
+     "inside": false,
+     "cal_low": 0.479,
+     "cal_high": 6.37,
+     "cal_inside": true
+    },
+    {
+     "day": 31.549,
+     "remaining": 2.933,
+     "status": "estimate",
+     "low": 1.3,
+     "mid": 1.4,
+     "high": 1.5,
+     "inside": false,
+     "cal_low": 0.479,
+     "cal_high": 6.37,
+     "cal_inside": true
+    },
+    {
+     "day": 31.584,
+     "remaining": 2.898,
+     "status": "estimate",
+     "low": 1.4,
+     "mid": 1.5,
+     "high": 1.6,
+     "inside": false,
+     "cal_low": 0.513,
+     "cal_high": 6.825,
+     "cal_inside": true
+    },
+    {
+     "day": 31.618,
+     "remaining": 2.863,
+     "status": "estimate",
+     "low": 1.4,
+     "mid": 1.5,
+     "high": 1.6,
+     "inside": false,
+     "cal_low": 0.513,
+     "cal_high": 6.825,
+     "cal_inside": true
+    },
+    {
+     "day": 31.653,
+     "remaining": 2.828,
+     "status": "estimate",
+     "low": 1.5,
+     "mid": 1.6,
+     "high": 1.7,
+     "inside": false,
+     "cal_low": 0.547,
+     "cal_high": 7.28,
+     "cal_inside": true
+    },
+    {
+     "day": 31.688,
+     "remaining": 2.794,
+     "status": "estimate",
+     "low": 1.5,
+     "mid": 1.6,
+     "high": 1.7,
+     "inside": false,
+     "cal_low": 0.547,
+     "cal_high": 7.28,
+     "cal_inside": true
+    },
+    {
+     "day": 31.723,
+     "remaining": 2.759,
+     "status": "estimate",
+     "low": 1.5,
+     "mid": 1.7,
+     "high": 1.8,
+     "inside": false,
+     "cal_low": 0.581,
+     "cal_high": 7.735,
+     "cal_inside": true
+    },
+    {
+     "day": 31.757,
+     "remaining": 2.724,
+     "status": "estimate",
+     "low": 1.6,
+     "mid": 1.7,
+     "high": 1.8,
+     "inside": false,
+     "cal_low": 0.581,
+     "cal_high": 7.735,
+     "cal_inside": true
+    },
+    {
+     "day": 31.792,
+     "remaining": 2.69,
+     "status": "estimate",
+     "low": 1.6,
+     "mid": 1.7,
+     "high": 1.9,
+     "inside": false,
+     "cal_low": 0.581,
+     "cal_high": 7.735,
+     "cal_inside": true
+    },
+    {
+     "day": 31.827,
+     "remaining": 2.655,
+     "status": "estimate",
+     "low": 1.7,
+     "mid": 1.8,
+     "high": 1.9,
+     "inside": false,
+     "cal_low": 0.615,
+     "cal_high": 8.19,
+     "cal_inside": true
+    },
+    {
+     "day": 31.861,
+     "remaining": 2.62,
+     "status": "estimate",
+     "low": 1.7,
+     "mid": 1.8,
+     "high": 2.0,
+     "inside": false,
+     "cal_low": 0.615,
+     "cal_high": 8.19,
+     "cal_inside": true
+    },
+    {
+     "day": 31.896,
+     "remaining": 2.585,
+     "status": "estimate",
+     "low": 1.8,
+     "mid": 1.9,
+     "high": 2.0,
+     "inside": false,
+     "cal_low": 0.65,
+     "cal_high": 8.645,
+     "cal_inside": true
+    },
+    {
+     "day": 31.931,
+     "remaining": 2.551,
+     "status": "estimate",
+     "low": 1.8,
+     "mid": 1.9,
+     "high": 2.1,
+     "inside": false,
+     "cal_low": 0.65,
+     "cal_high": 8.645,
+     "cal_inside": true
+    },
+    {
+     "day": 31.966,
+     "remaining": 2.516,
+     "status": "estimate",
+     "low": 1.9,
+     "mid": 2.0,
+     "high": 2.1,
+     "inside": false,
+     "cal_low": 0.684,
+     "cal_high": 9.1,
+     "cal_inside": true
+    },
+    {
+     "day": 32.0,
+     "remaining": 2.481,
+     "status": "estimate",
+     "low": 2.0,
+     "mid": 2.1,
+     "high": 2.3,
+     "inside": false,
+     "cal_low": 0.718,
+     "cal_high": 9.555,
+     "cal_inside": true
+    },
+    {
+     "day": 32.035,
+     "remaining": 2.447,
+     "status": "estimate",
+     "low": 2.1,
+     "mid": 2.3,
+     "high": 2.4,
+     "inside": false,
+     "cal_low": 0.786,
+     "cal_high": 10.465,
+     "cal_inside": true
+    },
+    {
+     "day": 32.07,
+     "remaining": 2.412,
+     "status": "estimate",
+     "low": 2.3,
+     "mid": 2.4,
+     "high": 2.6,
+     "inside": true,
+     "cal_low": 0.82,
+     "cal_high": 10.92,
+     "cal_inside": true
+    },
+    {
+     "day": 32.105,
+     "remaining": 2.377,
+     "status": "estimate",
+     "low": 2.5,
+     "mid": 2.7,
+     "high": 2.9,
+     "inside": false,
+     "cal_low": 0.923,
+     "cal_high": 12.285,
+     "cal_inside": true
+    },
+    {
+     "day": 32.139,
+     "remaining": 2.342,
+     "status": "estimate",
+     "low": 2.7,
+     "mid": 2.9,
+     "high": 3.2,
+     "inside": false,
+     "cal_low": 0.991,
+     "cal_high": 13.195,
+     "cal_inside": true
+    },
+    {
+     "day": 32.174,
+     "remaining": 2.308,
+     "status": "estimate",
+     "low": 3.0,
+     "mid": 3.3,
+     "high": 3.6,
+     "inside": false,
+     "cal_low": 1.128,
+     "cal_high": 15.015,
+     "cal_inside": true
+    },
+    {
+     "day": 32.209,
+     "remaining": 2.273,
+     "status": "estimate",
+     "low": 3.4,
+     "mid": 3.7,
+     "high": 4.1,
+     "inside": false,
+     "cal_low": 1.265,
+     "cal_high": 16.835,
+     "cal_inside": true
+    },
+    {
+     "day": 32.33,
+     "remaining": 2.152,
+     "status": "estimate",
+     "low": 5.5,
+     "mid": 6.2,
+     "high": 6.9,
+     "inside": false,
+     "cal_low": 2.12,
+     "cal_high": 28.209,
+     "cal_inside": true
+    },
+    {
+     "day": 32.365,
+     "remaining": 2.117,
+     "status": "estimate",
+     "low": 6.9,
+     "mid": 7.7,
+     "high": 9.0,
+     "inside": false,
+     "cal_low": 2.632,
+     "cal_high": 35.034,
+     "cal_inside": false
+    },
+    {
+     "day": 32.399,
+     "remaining": 2.082,
+     "status": "estimate",
+     "low": 7.2,
+     "mid": 8.3,
+     "high": 9.6,
+     "inside": false,
+     "cal_low": 2.838,
+     "cal_high": 37.764,
+     "cal_inside": false
+    },
+    {
+     "day": 32.434,
+     "remaining": 2.048,
+     "status": "estimate",
+     "low": 7.7,
+     "mid": 8.7,
+     "high": 10.0,
+     "inside": false,
+     "cal_low": 2.974,
+     "cal_high": 39.584,
+     "cal_inside": false
+    },
+    {
+     "day": 32.469,
+     "remaining": 2.013,
+     "status": "estimate",
+     "low": 8.1,
+     "mid": 9.3,
+     "high": 10.6,
+     "inside": false,
+     "cal_low": 3.179,
+     "cal_high": 42.314,
+     "cal_inside": false
+    },
+    {
+     "day": 32.503,
+     "remaining": 1.978,
+     "status": "estimate",
+     "low": 8.9,
+     "mid": 10.4,
+     "high": 12.5,
+     "inside": false,
+     "cal_low": 3.555,
+     "cal_high": 47.319,
+     "cal_inside": false
+    },
+    {
+     "day": 32.538,
+     "remaining": 1.943,
+     "status": "estimate",
+     "low": 10.4,
+     "mid": 12.4,
+     "high": 15.4,
+     "inside": false,
+     "cal_low": 4.239,
+     "cal_high": 56.418,
+     "cal_inside": false
+    },
+    {
+     "day": 32.573,
+     "remaining": 1.909,
+     "status": "estimate",
+     "low": 12.2,
+     "mid": 14.8,
+     "high": 19.0,
+     "inside": false,
+     "cal_low": 5.06,
+     "cal_high": 67.338,
+     "cal_inside": false
+    },
+    {
+     "day": 32.608,
+     "remaining": 1.874,
+     "status": "estimate",
+     "low": 15.3,
+     "mid": 19.2,
+     "high": 26.0,
+     "inside": false,
+     "cal_low": 6.564,
+     "cal_high": 87.357,
+     "cal_inside": false
+    },
+    {
+     "day": 32.642,
+     "remaining": 1.839,
+     "status": "estimate",
+     "low": 19.4,
+     "mid": 26.3,
+     "high": 40.2,
+     "inside": false,
+     "cal_low": 8.991,
+     "cal_high": 119.661,
+     "cal_inside": false
+    },
+    {
+     "day": 32.677,
+     "remaining": 1.805,
+     "status": "no_trend"
+    },
+    {
+     "day": 32.712,
+     "remaining": 1.77,
+     "status": "no_trend"
+    },
+    {
+     "day": 32.747,
+     "remaining": 1.735,
+     "status": "no_trend"
+    },
+    {
+     "day": 32.781,
+     "remaining": 1.7,
+     "status": "no_trend"
+    },
+    {
+     "day": 32.851,
+     "remaining": 1.631,
+     "status": "no_trend"
+    },
+    {
+     "day": 32.885,
+     "remaining": 1.596,
+     "status": "no_trend"
+    },
+    {
+     "day": 32.941,
+     "remaining": 1.541,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.049,
+     "remaining": 1.432,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.084,
+     "remaining": 1.398,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.119,
+     "remaining": 1.363,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.154,
+     "remaining": 1.328,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.188,
+     "remaining": 1.293,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.223,
+     "remaining": 1.259,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.258,
+     "remaining": 1.224,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.292,
+     "remaining": 1.189,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.327,
+     "remaining": 1.154,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.362,
+     "remaining": 1.12,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.397,
+     "remaining": 1.085,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.431,
+     "remaining": 1.05,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.466,
+     "remaining": 1.016,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.945,
+     "remaining": 0.536,
+     "status": "no_trend"
+    },
+    {
+     "day": 33.98,
+     "remaining": 0.502,
+     "status": "no_trend"
+    },
+    {
+     "day": 34.015,
+     "remaining": 0.467,
+     "status": "no_trend"
+    },
+    {
+     "day": 34.049,
+     "remaining": 0.432,
+     "status": "no_trend"
+    },
+    {
+     "day": 34.084,
+     "remaining": 0.398,
+     "status": "no_trend"
+    },
+    {
+     "day": 34.119,
+     "remaining": 0.363,
+     "status": "estimate",
+     "low": 41.0,
+     "mid": 55.5,
+     "high": 84.2,
+     "inside": false,
+     "cal_low": 18.974,
+     "cal_high": 252.518,
+     "cal_inside": false
+    },
+    {
+     "day": 34.154,
+     "remaining": 0.328,
+     "status": "estimate",
+     "low": 26.8,
+     "mid": 33.4,
+     "high": 41.7,
+     "inside": false,
+     "cal_low": 11.419,
+     "cal_high": 151.966,
+     "cal_inside": false
+    },
+    {
+     "day": 34.475,
+     "remaining": 0.007,
+     "status": "estimate",
+     "low": 14.9,
+     "mid": 17.6,
+     "high": 21.0,
+     "inside": false,
+     "cal_low": 6.017,
+     "cal_high": 80.078,
+     "cal_inside": false
+    }
+   ],
+   "classifier_last_5pct": {
+    "class": "ball",
+    "p": {
+     "normal": 0.044,
+     "inner_race": 0.193,
+     "outer_race": 0.082,
+     "ball": 0.681
+    }
+   },
+   "classifier_first_5pct": {
+    "class": "ball",
+    "p": {
+     "normal": 0.225,
+     "inner_race": 0.145,
+     "outer_race": 0.062,
+     "ball": 0.567
+    }
+   }
+  },
+  "2nd_test/b1": {
+   "failed": true,
+   "true_fault": "outer_race",
+   "days": 6.83,
+   "snapshots": 984,
+   "first_alarm_day": 4.868055555555555,
+   "warned_days_before_end": 1.96,
+   "failure_level_used": 2.82,
+   "own_failure_level": 40.32,
+   "window_days_chosen": 3.0,
+   "window_median_abs_log10_error_on_others": {
+    "0.5": 0.5673205039839871,
+    "1.0": 0.6299653182852666,
+    "2.0": 0.5974209235343935,
+    "3.0": 0.4445449033686983
+   },
+   "calibration_log10_ratio_band": [
+    -0.8705932729524248,
+    0.6006695360852529
+   ],
+   "calibration_log10_ratios": [
+    -1.1438,
+    -1.1284,
+    -1.1096,
+    -1.0946,
+    -1.0877,
+    -2.3163,
+    -0.0453,
+    -0.0321,
+    -0.0093,
+    0.0056,
+    0.0213,
+    0.0379,
+    0.0553,
+    0.0885,
+    0.1218,
+    0.1448,
+    0.1694,
+    0.2346,
+    0.2491,
+    0.2833,
+    0.3212,
+    0.3175,
+    0.3361,
+    0.3324,
+    0.3523,
+    0.3733,
+    0.3959,
+    0.3921,
+    0.4163,
+    0.4424,
+    0.4706,
+    0.4668,
+    0.4975,
+    0.4935,
+    0.5272,
+    0.5232,
+    0.5604,
+    0.5562,
+    0.5521,
+    0.5478,
+    0.5892,
+    0.5848,
+    0.6317,
+    0.6272,
+    0.6227,
+    0.6183,
+    0.6137,
+    0.6091,
+    0.6044,
+    0.5997,
+    0.5949,
+    0.6323,
+    0.6272,
+    0.6222,
+    0.559,
+    0.5537,
+    0.5484,
+    0.492,
+    0.4865,
+    0.481,
+    0.4755,
+    0.4241,
+    0.4183,
+    0.4125,
+    0.3653,
+    0.3593,
+    0.3154,
+    0.2747,
+    0.2362,
+    0.1719,
+    0.1391,
+    0.0622,
+    -0.0051,
+    -0.2582,
+    -0.3732,
+    -0.4139,
+    -0.4445,
+    -0.4815,
+    -0.5426,
+    -0.6306,
+    -0.7192,
+    -0.8412,
+    -0.9883,
+    -2.0233,
+    -1.8421,
+    -3.2231,
+    -0.7811,
+    -0.4933,
+    -0.3281,
+    -0.1955,
+    -0.0969,
+    -0.0232,
+    0.0229,
+    0.1134,
+    0.1581,
+    0.2157,
+    0.2932,
+    0.326,
+    0.465
+   ],
+   "days_to_failure": {
+    "checks": 142,
+    "estimates": 42,
+    "inside_range": 1,
+    "coverage": 0.024,
+    "median_abs_error_days": 1.28,
+    "calibrated_inside": 3,
+    "calibrated_coverage": 0.071
+   },
+   "estimates": [
+    {
+     "day": 4.868,
+     "remaining": 1.958,
+     "status": "estimate",
+     "low": 1.7,
+     "mid": 1.8,
+     "high": 2.0,
+     "inside": true,
+     "cal_low": 0.242,
+     "cal_high": 7.177,
+     "cal_inside": true
+    },
+    {
+     "day": 4.882,
+     "remaining": 1.944,
+     "status": "estimate",
+     "low": 1.6,
+     "mid": 1.7,
+     "high": 1.8,
+     "inside": false,
+     "cal_low": 0.229,
+     "cal_high": 6.778,
+     "cal_inside": true
+    },
+    {
+     "day": 4.896,
+     "remaining": 1.931,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 4.91,
+     "remaining": 1.917,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 4.924,
+     "remaining": 1.903,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 4.938,
+     "remaining": 1.889,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 4.951,
+     "remaining": 1.875,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 4.965,
+     "remaining": 1.861,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 4.979,
+     "remaining": 1.847,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 4.993,
+     "remaining": 1.833,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.007,
+     "remaining": 1.819,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.021,
+     "remaining": 1.806,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.035,
+     "remaining": 1.792,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.049,
+     "remaining": 1.778,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.062,
+     "remaining": 1.764,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.076,
+     "remaining": 1.75,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.09,
+     "remaining": 1.736,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.104,
+     "remaining": 1.722,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.118,
+     "remaining": 1.708,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.132,
+     "remaining": 1.694,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.146,
+     "remaining": 1.681,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.16,
+     "remaining": 1.667,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.174,
+     "remaining": 1.653,
+     "status": "estimate",
+     "low": 0.4,
+     "mid": 0.5,
+     "high": 0.5,
+     "inside": false,
+     "cal_low": 0.067,
+     "cal_high": 1.994,
+     "cal_inside": true
+    },
+    {
+     "day": 5.188,
+     "remaining": 1.639,
+     "status": "estimate",
+     "low": 0.4,
+     "mid": 0.4,
+     "high": 0.5,
+     "inside": false,
+     "cal_low": 0.054,
+     "cal_high": 1.595,
+     "cal_inside": false
+    },
+    {
+     "day": 5.201,
+     "remaining": 1.625,
+     "status": "estimate",
+     "low": 0.3,
+     "mid": 0.4,
+     "high": 0.4,
+     "inside": false,
+     "cal_low": 0.054,
+     "cal_high": 1.595,
+     "cal_inside": false
+    },
+    {
+     "day": 5.215,
+     "remaining": 1.611,
+     "status": "estimate",
+     "low": 0.3,
+     "mid": 0.4,
+     "high": 0.4,
+     "inside": false,
+     "cal_low": 0.054,
+     "cal_high": 1.595,
+     "cal_inside": false
+    },
+    {
+     "day": 5.229,
+     "remaining": 1.597,
+     "status": "estimate",
+     "low": 0.3,
+     "mid": 0.3,
+     "high": 0.4,
+     "inside": false,
+     "cal_low": 0.04,
+     "cal_high": 1.196,
+     "cal_inside": false
+    },
+    {
+     "day": 5.243,
+     "remaining": 1.583,
+     "status": "estimate",
+     "low": 0.2,
+     "mid": 0.3,
+     "high": 0.4,
+     "inside": false,
+     "cal_low": 0.04,
+     "cal_high": 1.196,
+     "cal_inside": false
+    },
+    {
+     "day": 5.257,
+     "remaining": 1.569,
+     "status": "estimate",
+     "low": 0.2,
+     "mid": 0.3,
+     "high": 0.3,
+     "inside": false,
+     "cal_low": 0.04,
+     "cal_high": 1.196,
+     "cal_inside": false
+    },
+    {
+     "day": 5.271,
+     "remaining": 1.556,
+     "status": "estimate",
+     "low": 0.2,
+     "mid": 0.3,
+     "high": 0.3,
+     "inside": false,
+     "cal_low": 0.04,
+     "cal_high": 1.196,
+     "cal_inside": false
+    },
+    {
+     "day": 5.285,
+     "remaining": 1.542,
+     "status": "estimate",
+     "low": 0.2,
+     "mid": 0.2,
+     "high": 0.3,
+     "inside": false,
+     "cal_low": 0.027,
+     "cal_high": 0.797,
+     "cal_inside": false
+    },
+    {
+     "day": 5.299,
+     "remaining": 1.528,
+     "status": "estimate",
+     "low": 0.2,
+     "mid": 0.2,
+     "high": 0.3,
+     "inside": false,
+     "cal_low": 0.027,
+     "cal_high": 0.797,
+     "cal_inside": false
+    },
+    {
+     "day": 5.312,
+     "remaining": 1.514,
+     "status": "estimate",
+     "low": 0.1,
+     "mid": 0.2,
+     "high": 0.2,
+     "inside": false,
+     "cal_low": 0.027,
+     "cal_high": 0.797,
+     "cal_inside": false
+    },
+    {
+     "day": 5.326,
+     "remaining": 1.5,
+     "status": "estimate",
+     "low": 0.1,
+     "mid": 0.2,
+     "high": 0.2,
+     "inside": false,
+     "cal_low": 0.027,
+     "cal_high": 0.797,
+     "cal_inside": false
+    },
+    {
+     "day": 5.34,
+     "remaining": 1.486,
+     "status": "estimate",
+     "low": 0.1,
+     "mid": 0.2,
+     "high": 0.2,
+     "inside": false,
+     "cal_low": 0.027,
+     "cal_high": 0.797,
+     "cal_inside": false
+    },
+    {
+     "day": 5.354,
+     "remaining": 1.472,
+     "status": "estimate",
+     "low": 0.1,
+     "mid": 0.1,
+     "high": 0.2,
+     "inside": false,
+     "cal_low": 0.013,
+     "cal_high": 0.399,
+     "cal_inside": false
+    },
+    {
+     "day": 5.368,
+     "remaining": 1.458,
+     "status": "estimate",
+     "low": 0.1,
+     "mid": 0.1,
+     "high": 0.2,
+     "inside": false,
+     "cal_low": 0.013,
+     "cal_high": 0.399,
+     "cal_inside": false
+    },
+    {
+     "day": 5.382,
+     "remaining": 1.444,
+     "status": "estimate",
+     "low": 0.1,
+     "mid": 0.1,
+     "high": 0.2,
+     "inside": false,
+     "cal_low": 0.013,
+     "cal_high": 0.399,
+     "cal_inside": false
+    },
+    {
+     "day": 5.396,
+     "remaining": 1.431,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.1,
+     "high": 0.1,
+     "inside": false,
+     "cal_low": 0.013,
+     "cal_high": 0.399,
+     "cal_inside": false
+    },
+    {
+     "day": 5.41,
+     "remaining": 1.417,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.1,
+     "high": 0.1,
+     "inside": false,
+     "cal_low": 0.013,
+     "cal_high": 0.399,
+     "cal_inside": false
+    },
+    {
+     "day": 5.424,
+     "remaining": 1.403,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.1,
+     "high": 0.1,
+     "inside": false,
+     "cal_low": 0.013,
+     "cal_high": 0.399,
+     "cal_inside": false
+    },
+    {
+     "day": 5.438,
+     "remaining": 1.389,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.1,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.451,
+     "remaining": 1.375,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.1,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.465,
+     "remaining": 1.361,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.1,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.479,
+     "remaining": 1.347,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.493,
+     "remaining": 1.333,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.507,
+     "remaining": 1.319,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.521,
+     "remaining": 1.306,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.535,
+     "remaining": 1.292,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.549,
+     "remaining": 1.278,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.562,
+     "remaining": 1.264,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.576,
+     "remaining": 1.25,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.59,
+     "remaining": 1.236,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.604,
+     "remaining": 1.222,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.618,
+     "remaining": 1.208,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.632,
+     "remaining": 1.194,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.646,
+     "remaining": 1.181,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.66,
+     "remaining": 1.167,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.674,
+     "remaining": 1.153,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.688,
+     "remaining": 1.139,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.701,
+     "remaining": 1.125,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.715,
+     "remaining": 1.111,
+     "status": "estimate",
+     "low": 0.0,
+     "mid": 0.0,
+     "high": 0.0,
+     "inside": false,
+     "cal_low": 0.0,
+     "cal_high": 0.0,
+     "cal_inside": false
+    },
+    {
+     "day": 5.729,
+     "remaining": 1.097,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.743,
+     "remaining": 1.083,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.757,
+     "remaining": 1.069,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.771,
+     "remaining": 1.056,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.785,
+     "remaining": 1.042,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.799,
+     "remaining": 1.028,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.812,
+     "remaining": 1.014,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.826,
+     "remaining": 1.0,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.84,
+     "remaining": 0.986,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.854,
+     "remaining": 0.972,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.868,
+     "remaining": 0.958,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.882,
+     "remaining": 0.944,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.896,
+     "remaining": 0.931,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.91,
+     "remaining": 0.917,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.924,
+     "remaining": 0.903,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.938,
+     "remaining": 0.889,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.951,
+     "remaining": 0.875,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.965,
+     "remaining": 0.861,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.979,
+     "remaining": 0.847,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 5.993,
+     "remaining": 0.833,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.007,
+     "remaining": 0.819,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.021,
+     "remaining": 0.806,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.035,
+     "remaining": 0.792,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.049,
+     "remaining": 0.778,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.062,
+     "remaining": 0.764,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.076,
+     "remaining": 0.75,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.09,
+     "remaining": 0.736,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.104,
+     "remaining": 0.722,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.118,
+     "remaining": 0.708,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.132,
+     "remaining": 0.694,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.146,
+     "remaining": 0.681,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.16,
+     "remaining": 0.667,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.174,
+     "remaining": 0.653,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.188,
+     "remaining": 0.639,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.201,
+     "remaining": 0.625,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.215,
+     "remaining": 0.611,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.229,
+     "remaining": 0.597,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.243,
+     "remaining": 0.583,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.257,
+     "remaining": 0.569,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.271,
+     "remaining": 0.556,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.285,
+     "remaining": 0.542,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.299,
+     "remaining": 0.528,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.312,
+     "remaining": 0.514,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.326,
+     "remaining": 0.5,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.34,
+     "remaining": 0.486,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.354,
+     "remaining": 0.472,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.368,
+     "remaining": 0.458,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.382,
+     "remaining": 0.444,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.396,
+     "remaining": 0.431,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.41,
+     "remaining": 0.417,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.424,
+     "remaining": 0.403,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.438,
+     "remaining": 0.389,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.451,
+     "remaining": 0.375,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.465,
+     "remaining": 0.361,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.479,
+     "remaining": 0.347,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.493,
+     "remaining": 0.333,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.507,
+     "remaining": 0.319,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.521,
+     "remaining": 0.306,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.535,
+     "remaining": 0.292,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.549,
+     "remaining": 0.278,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.562,
+     "remaining": 0.264,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.576,
+     "remaining": 0.25,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.59,
+     "remaining": 0.236,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.604,
+     "remaining": 0.222,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.618,
+     "remaining": 0.208,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.632,
+     "remaining": 0.194,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.646,
+     "remaining": 0.181,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.66,
+     "remaining": 0.167,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.674,
+     "remaining": 0.153,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.688,
+     "remaining": 0.139,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.701,
+     "remaining": 0.125,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.715,
+     "remaining": 0.111,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.729,
+     "remaining": 0.097,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.743,
+     "remaining": 0.083,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.757,
+     "remaining": 0.069,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.771,
+     "remaining": 0.056,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.785,
+     "remaining": 0.042,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.799,
+     "remaining": 0.028,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.812,
+     "remaining": 0.014,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 6.826,
+     "remaining": 0.0,
+     "status": "at_fault_level"
+    }
+   ],
+   "classifier_last_5pct": {
+    "class": "outer_race",
+    "p": {
+     "normal": 0.013,
+     "inner_race": 0.288,
+     "outer_race": 0.414,
+     "ball": 0.285
+    }
+   },
+   "classifier_first_5pct": {
+    "class": "ball",
+    "p": {
+     "normal": 0.221,
+     "inner_race": 0.224,
+     "outer_race": 0.123,
+     "ball": 0.432
+    }
+   }
+  },
+  "3rd_test/b3": {
+   "failed": true,
+   "true_fault": "outer_race",
+   "days": 44.72,
+   "snapshots": 6324,
+   "first_alarm_day": 42.3021875,
+   "warned_days_before_end": 2.42,
+   "failure_level_used": 2.82,
+   "own_failure_level": 13.48,
+   "window_days_chosen": 3.0,
+   "window_median_abs_log10_error_on_others": {
+    "0.5": 0.4782931699332368,
+    "1.0": 0.4194697973571453,
+    "2.0": 0.36194992473728993,
+    "3.0": 0.20569857951302556
+   },
+   "calibration_log10_ratio_band": [
+    -1.24622308648699,
+    0.2380461031287954
+   ],
+   "calibration_log10_ratios": [
+    -1.288,
+    -1.2766,
+    -1.2629,
+    -1.2513,
+    -1.2458,
+    -2.5071,
+    -0.1937,
+    -0.1794,
+    -0.158,
+    -0.1484,
+    -0.1317,
+    -0.114,
+    -0.11,
+    -0.0757,
+    -0.0543,
+    -0.0313,
+    -0.0067,
+    0.0305,
+    0.0495,
+    0.0694,
+    0.1037,
+    0.1134,
+    0.1097,
+    0.1198,
+    0.1304,
+    0.1414,
+    0.1528,
+    0.1491,
+    0.161,
+    0.1735,
+    0.1866,
+    0.2005,
+    0.215,
+    0.2109,
+    0.2261,
+    0.2221,
+    0.218,
+    0.234,
+    0.2298,
+    0.2256,
+    0.2424,
+    0.238,
+    0.256,
+    0.2516,
+    0.2471,
+    0.2426,
+    0.238,
+    0.2334,
+    0.2287,
+    0.2241,
+    0.2193,
+    0.2221,
+    0.1936,
+    0.1886,
+    0.1611,
+    0.1346,
+    0.1293,
+    0.1038,
+    0.079,
+    0.0735,
+    0.0495,
+    0.0439,
+    0.0204,
+    -0.0025,
+    -0.0083,
+    -0.0307,
+    -0.0525,
+    -0.0885,
+    -0.1228,
+    -0.168,
+    -0.2215,
+    -0.2702,
+    -0.3246,
+    -0.5648,
+    -0.6655,
+    -0.7027,
+    -0.7301,
+    -0.7643,
+    -0.821,
+    -0.9047,
+    -0.9887,
+    -1.1056,
+    -1.25,
+    -2.2783,
+    -2.1032,
+    -3.5013,
+    0.0877,
+    1.192,
+    1.1881,
+    1.1841
+   ],
+   "days_to_failure": {
+    "checks": 24,
+    "estimates": 13,
+    "inside_range": 1,
+    "coverage": 0.077,
+    "median_abs_error_days": 0.471,
+    "calibrated_inside": 13,
+    "calibrated_coverage": 1.0
+   },
+   "estimates": [
+    {
+     "day": 42.302,
+     "remaining": 2.417,
+     "status": "estimate",
+     "low": 13.7,
+     "mid": 16.1,
+     "high": 18.9,
+     "inside": false,
+     "cal_low": 0.913,
+     "cal_high": 27.853,
+     "cal_inside": true
+    },
+    {
+     "day": 42.406,
+     "remaining": 2.312,
+     "status": "estimate",
+     "low": 7.1,
+     "mid": 8.0,
+     "high": 9.2,
+     "inside": false,
+     "cal_low": 0.454,
+     "cal_high": 13.84,
+     "cal_inside": true
+    },
+    {
+     "day": 42.511,
+     "remaining": 2.208,
+     "status": "estimate",
+     "low": 4.7,
+     "mid": 5.3,
+     "high": 5.9,
+     "inside": false,
+     "cal_low": 0.301,
+     "cal_high": 9.169,
+     "cal_inside": true
+    },
+    {
+     "day": 42.615,
+     "remaining": 2.104,
+     "status": "estimate",
+     "low": 3.4,
+     "mid": 3.7,
+     "high": 4.1,
+     "inside": false,
+     "cal_low": 0.21,
+     "cal_high": 6.401,
+     "cal_inside": true
+    },
+    {
+     "day": 42.719,
+     "remaining": 2.0,
+     "status": "estimate",
+     "low": 2.6,
+     "mid": 2.9,
+     "high": 3.1,
+     "inside": false,
+     "cal_low": 0.165,
+     "cal_high": 5.017,
+     "cal_inside": true
+    },
+    {
+     "day": 42.823,
+     "remaining": 1.896,
+     "status": "estimate",
+     "low": 2.1,
+     "mid": 2.4,
+     "high": 2.6,
+     "inside": false,
+     "cal_low": 0.136,
+     "cal_high": 4.152,
+     "cal_inside": true
+    },
+    {
+     "day": 42.927,
+     "remaining": 1.792,
+     "status": "estimate",
+     "low": 1.8,
+     "mid": 2.0,
+     "high": 2.2,
+     "inside": false,
+     "cal_low": 0.113,
+     "cal_high": 3.46,
+     "cal_inside": true
+    },
+    {
+     "day": 43.031,
+     "remaining": 1.688,
+     "status": "estimate",
+     "low": 1.5,
+     "mid": 1.6,
+     "high": 1.8,
+     "inside": true,
+     "cal_low": 0.091,
+     "cal_high": 2.768,
+     "cal_inside": true
+    },
+    {
+     "day": 43.136,
+     "remaining": 1.583,
+     "status": "estimate",
+     "low": 1.2,
+     "mid": 1.4,
+     "high": 1.5,
+     "inside": false,
+     "cal_low": 0.079,
+     "cal_high": 2.422,
+     "cal_inside": true
+    },
+    {
+     "day": 43.24,
+     "remaining": 1.479,
+     "status": "estimate",
+     "low": 1.0,
+     "mid": 1.1,
+     "high": 1.3,
+     "inside": false,
+     "cal_low": 0.062,
+     "cal_high": 1.903,
+     "cal_inside": true
+    },
+    {
+     "day": 43.344,
+     "remaining": 1.375,
+     "status": "estimate",
+     "low": 0.9,
+     "mid": 1.0,
+     "high": 1.0,
+     "inside": false,
+     "cal_low": 0.057,
+     "cal_high": 1.73,
+     "cal_inside": true
+    },
+    {
+     "day": 43.448,
+     "remaining": 1.271,
+     "status": "estimate",
+     "low": 0.8,
+     "mid": 0.8,
+     "high": 0.9,
+     "inside": false,
+     "cal_low": 0.045,
+     "cal_high": 1.384,
+     "cal_inside": true
+    },
+    {
+     "day": 43.552,
+     "remaining": 1.167,
+     "status": "estimate",
+     "low": 0.6,
+     "mid": 0.7,
+     "high": 0.8,
+     "inside": false,
+     "cal_low": 0.04,
+     "cal_high": 1.211,
+     "cal_inside": true
+    },
+    {
+     "day": 43.656,
+     "remaining": 1.062,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 43.761,
+     "remaining": 0.958,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 43.865,
+     "remaining": 0.854,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 43.969,
+     "remaining": 0.75,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 44.073,
+     "remaining": 0.646,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 44.177,
+     "remaining": 0.542,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 44.281,
+     "remaining": 0.438,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 44.386,
+     "remaining": 0.333,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 44.49,
+     "remaining": 0.229,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 44.594,
+     "remaining": 0.125,
+     "status": "at_fault_level"
+    },
+    {
+     "day": 44.698,
+     "remaining": 0.021,
+     "status": "at_fault_level"
+    }
+   ],
+   "classifier_last_5pct": {
+    "class": "inner_race",
+    "p": {
+     "normal": 0.178,
+     "inner_race": 0.347,
+     "outer_race": 0.218,
+     "ball": 0.257
+    }
+   },
+   "classifier_first_5pct": {
+    "class": "normal",
+    "p": {
+     "normal": 0.516,
+     "inner_race": 0.128,
+     "outer_race": 0.105,
+     "ball": 0.252
+    }
+   }
+  },
+  "2nd_test/b2": {
+   "failed": false,
+   "snapshots": 984,
+   "alarm_rate_after_baseline": 0.0023,
+   "alarm_rate_without_same_shaft": 0.1242,
+   "first_alarm_day": null
+  },
+  "2nd_test/b3": {
+   "failed": false,
+   "snapshots": 984,
+   "alarm_rate_after_baseline": 0.0023,
+   "alarm_rate_without_same_shaft": 0.1287,
+   "first_alarm_day": null
+  },
+  "2nd_test/b4": {
+   "failed": false,
+   "snapshots": 984,
+   "alarm_rate_after_baseline": 0.0372,
+   "alarm_rate_without_same_shaft": 0.1806,
+   "first_alarm_day": 6.215277777777778
+  }
+ },
+ "note": "v2 scores computed on the Mac from data/raw/ims with the edge/bearings.py v2 recipe (raw vibration is not in the cloud checkout; the scores match docs/runs/bearings_20261208T021845Z.json bearing for bearing: lead 11.4 / 116.8 / 47.0 / 58.0 h, never-failed b2/b3/b4 0.2/0.2/3.7%). Classifier outputs reused from ims_20261116T064406Z.json (same snapshots, same model). Re-run on the Mac with `python -m edge.ims` to regenerate from raw data."
+}
