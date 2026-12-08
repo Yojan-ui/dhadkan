@@ -64,8 +64,13 @@ def slow(n: int, seed: int) -> np.ndarray:
 
 def test_state_gate_idle_is_not_scored_against_the_loaded_normal(tmp_path):
     b = learned(tmp_path)
-    obs = [b.observe("m1", r, OK, ts=60 * 3000.0 + i * 600.0, source="simulated") for i, r in enumerate(slow(6, 9))]
-    assert all(o["risk"] is None and o["excluded"] == "idle_unscored" for o in obs)  # no idle normal: no alarm
+    obs = [
+        b.observe("m1", r, OK, ts=60 * 3000.0 + i * 600.0, source="simulated")
+        for i, r in enumerate(slow(6, 9))
+    ]
+    assert all(
+        o["risk"] is None and o["excluded"] == "idle_unscored" for o in obs
+    )  # no idle normal: no alarm
     assert all(o["operating_state"] == "idle" and not o["clean"] for o in obs)  # and never learned from
     assert "idle" in b.operating_state("m1")["summary"]
     ungated = BaselineStore(tmp_path / "u.db", detectors=["rms", "spectral"], assumptions={"state_gate": 0})
@@ -90,7 +95,9 @@ def test_state_gate_learns_two_speeds_and_still_catches_a_fault(tmp_path):
     t = len(rows) * 3000.0
     idle = [b.observe("m1", r, OK, ts=t + i * 600.0, source="simulated") for i, r in enumerate(slow(6, 11))]
     assert all(o["excluded"] == "idle_state" and o["risk"] < 1.0 for o in idle)  # scored on its own normal
-    bad = [b.observe("m1", fault_row(3.0, s), OK, ts=t + (10 + s) * 600.0, source="simulated") for s in range(3)]
+    bad = [
+        b.observe("m1", fault_row(3.0, s), OK, ts=t + (10 + s) * 600.0, source="simulated") for s in range(3)
+    ]
     assert all(o["risk"] >= 1.0 and o.get("operating_state") is None for o in bad)  # a fault at speed alarms
 
 

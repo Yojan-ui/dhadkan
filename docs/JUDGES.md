@@ -2,12 +2,12 @@
 
 **Problem.** Small Indian factories (powerlooms, flour mills, pumps) run old machines until they
 break. A typical powerloom unit is small: 3,85,596 units ran 24,86,418 looms in the 2013 baseline
-survey ([source](https://www.technicaltextiles.in/?p=29103)), about six per unit. Dhadkan uses a phone
-to hear failures coming, tells the owner on WhatsApp in their language, gets the right repair done,
-and proves it worked. **Only the owner decides; no code path can stop a machine.**
+survey ([source](https://www.technicaltextiles.in/?p=29103)), about six per unit. Dhadkan listens to
+each machine, notices when it moves away from its own normal, tells the owner on WhatsApp in their
+language, gets the right repair done, and proves it worked. **Only the owner decides; no code path can stop a machine.**
 
 **Run it (fresh clone):** `make setup && make demo-data && npm run demo`: the Digital Twin opens, the
-real NASA bearing failure plays as Loom 1, and the agent acts at the alarm. Phone
+real NASA bearing failure plays as Loom 4, and the agent acts at the alarm. Phone
 screens: `?view=owner&f=A&lang=hi` and `?view=mechanic&f=A`. If the internet fails, see
 [DEMO_SCRIPT.md](DEMO_SCRIPT.md). How the parts fit together: [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -16,7 +16,9 @@ screens: `?view=owner&f=A&lang=hi` and `?view=mechanic&f=A`. If the internet fai
 | PS 4.3 requirement | how | evidence |
 |---|---|---|
 | Learn from weeks of normal, unlabelled operation | each machine learns its own normal (learning period, then baseline v1 from that machine's readings only); versions; drift-safe adaptation; owner-approved recalibration | [edge/baseline.py](../edge/baseline.py), [tests/test_baseline.py](../tests/test_baseline.py) |
-| Detect deviations before a breakdown | six unsupervised detectors compared; the one chosen on selection units is reported on held-out units (AUC, pAUC, precision, recall, F1, false-alarm rate) | [edge/compare.py](../edge/compare.py), [RESULTS.md 1c](RESULTS.md) |
+| Detect deviations before a breakdown | six unsupervised detectors compared; the one chosen on selection units is reported on held-out units (AUC, pAUC, precision, recall, F1, false-alarm rate); one clean test on 12 machines no model heard (DCASE 2020 eval IDs): ensemble AUC 82.7%, 62% caught at 9% false alarms; 36 run-to-failure bearings: all 4 IMS failures flagged 0.5-4.9 days before the end, healthy neighbours on the same shaft 0.2-3.7% | [edge/compare.py](../edge/compare.py), [edge/classify.py](../edge/classify.py), [edge/bearings.py](../edge/bearings.py), [RESULTS.md 1c](RESULTS.md), [DATA_MORE_RESULTS.md](DATA_MORE_RESULTS.md), [BEARING_FALSE_ALARMS.md](BEARING_FALSE_ALARMS.md) |
+| Ageing machines that change speed or load | operating-state gate: off is never scored; a running reading 6-20 dB quieter than its learned normal (slower, unloaded) is never scored against the loaded normal; a speed learned during the learning days gets its own normal | [edge/baseline.py](../edge/baseline.py), [tests/test_rerecord.py](../tests/test_rerecord.py) |
+| Anyone could post fake readings | each device signs its readings (HMAC key per device, timestamp, machine bound); unsigned, stale or misdirected posts get 401 and store nothing | [server/devicekeys.py](../server/devicekeys.py), [tests/test_ingest_auth.py](../tests/test_ingest_auth.py) |
 | ... with honest uncertainty | health engine: status, urgency, confidence with reasons; time to *maintenance threshold* with a range, "not enough data" after gaps/restarts | [server/health.py](../server/health.py), [edge/rul.py](../edge/rul.py), [RESULTS.md 3b](RESULTS.md) |
 | Work offline | scoring, health and the agent run locally; outward actions queue and are sent once; audit log syncs idempotently; conflicting decisions asked again | [server/maint/sync.py](../server/maint/sync.py), [RESULTS.md 5-6](RESULTS.md) |
 | Affordable hardware | phone mic; ESP32 + MPU6050 node (untested sketch); device ingest with live/upload/simulated labels; per-reading cost | [hardware/](../hardware/), [server/ingest.py](../server/ingest.py), [RESULTS.md 7](RESULTS.md) |
@@ -102,7 +104,12 @@ The official statement text is not in this repo. These are the requirements as w
   the replay where the score climbs to failure.
 - **Fault naming needs vibration**, and transfer from CWRU to IMS is partial: inner race at the first
   alarm, then outer race.
-- **Time to the maintenance threshold** rests on four real failures, and the ranges span a factor of 10–20.
+- **Early warning is a day or two, on vibration.** The strict alarm rule (chosen on 10 calibration bearings,
+  reported on 26 others) flags IMS failures 0.5-4.9 days before the end; a looser rule warned weeks early but
+  false-alarmed on healthy bearings, so we dropped it. Sound has no run-to-failure data, so no sound lead time.
+- **Time to the maintenance threshold** rests on four real failures, and the ranges span a factor of 10–30.
+- **The operating-state gate reads loudness only** (no speed or current sensor): a fault that makes a machine
+  6 dB quieter is not scored, and a faster, louder setting is not gated.
 - **Not done:** an Android app, a Meta / Twilio WhatsApp send, a full Granite evaluation of the planner, spoken alerts,
   field recordings, owner interviews. Prices are listed prices, downtime cost is an assumption, and
   every factory and owner in the demo is invented.

@@ -56,7 +56,9 @@ HEALTHY = [("2nd_test", "b2"), ("2nd_test", "b3"), ("2nd_test", "b4")]
 DEMO = ("2nd_test", "b1")
 BASELINE_FRAC = 0.10
 WINDOWS = (0.5, 1.0, 2.0, 3.0)  # trend windows (days) tried on the calibration bearings
-ALARM_LEVEL = 8.0  # edge/bearings.py's chosen rule (docs/runs/bearings_20261208T021845Z.json): v2 score >= 8.0
+ALARM_LEVEL = (
+    8.0  # edge/bearings.py's chosen rule (docs/runs/bearings_20261208T021845Z.json): v2 score >= 8.0
+)
 HOLD = 3  # ... on the 3-reading mean, for 3 readings in a row
 
 

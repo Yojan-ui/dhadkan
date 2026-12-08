@@ -41,11 +41,14 @@ the alert is built and shown as a dry run.*
 | The WhatsApp alert and reply loop through the built-in link, tested on a real phone | Growing faults on machines other than the Demo-mode loom (mixes of real recordings, labelled SYNTHETIC) |
 | Prices and warranties in `server/faults.yaml`, each with its Indian source | Downtime cost, output per hour and labour rate (`data/sim/costs.json`) |
 
-**How early does it warn?** Only four bearings in the public data run all the way to failure (NASA IMS). On
-those, the alarm came 3 to 35 days before the end, and the time to the maintenance threshold is a range that
-was often a week or more off. That is four cases, all vibration, so treat "early warning" as promising, not
-proven. On sound alone the detector is much weaker (see [Results](#results)). There are no field recordings
-from a real shed yet.
+**How early does it warn?** Measured on 36 real bearings that were run until they failed (NASA IMS, FEMTO,
+XJTU-SY; all vibration). With the strict rule the product uses, all 4 IMS failures were flagged 0.5 to 4.9
+days before the end (median about 2 days), and the healthy bearings on the same shaft stayed quiet (0.2-3.7%
+of readings). A looser rule warned 3 to 35 days early but alarmed on 33-83% of those healthy bearings' readings,
+so we dropped it ([docs/BEARING_FALSE_ALARMS.md](docs/BEARING_FALSE_ALARMS.md)). On sound, tested once on 12
+machines no model ever heard (DCASE 2020 evaluation IDs), the healthy/faulty ensemble scores AUC 82.7% and
+catches 62% of faulty clips at 9% false alarms. There are no field recordings from a real shed yet, so this is
+"alerts when a machine moves away from its own normal", not "predicts the day it breaks".
 
 ## Run it, step by step
 
@@ -115,8 +118,7 @@ make test              # pytest and the web app tests
 make lint              # ruff + black, eslint + prettier + tsc, zero warnings
 ```
 
-The tests that use DCASE clips need `make demo-data`; three tests in `tests/test_cc_whatsapp.py` are known to
-fail in some cloud sandboxes.
+The tests that use DCASE clips need `make demo-data`; without it they skip and say so.
 
 **If something goes wrong**
 
@@ -320,8 +322,11 @@ flowchart LR
 
 1. **Listen.** Each machine learns its own normal. Its score is measured against its own alarm level
    (1.0 = alarm). The models never see a fault in training. On the test data, the machine's own loudness
-   (RMS) beat our autoencoder on most units, so loudness is the chosen detector for sound; the autoencoder is
-   kept and reported.
+   (RMS) beat our autoencoder on most units, so loudness is the alarm detector for sound; the autoencoder is
+   kept and reported. A second opinion, a healthy/faulty ensemble trained on other machines, gives the
+   verdict the agent reads (AUC 82.7% on 12 unseen machines). An **operating-state gate** keeps a machine that
+   is merely running slower or unloaded (6-20 dB quieter) from being scored against its loaded normal, and a
+   machine that is off is never scored.
 2. **Trend.** The recent trend is projected to the maintenance threshold, set from where real bearings
    reached failure on NASA IMS. The output is a severity band and a range of days, or no estimate when the
    trend is not significant. It is never a failure date.
@@ -395,12 +400,13 @@ The summary below is written by `python -m edge.results` from the records in `do
 
 How to read this honestly:
 
-- **Sound alone is weak.** Every machine type is below the DCASE baseline, and fan and valve are near chance.
-  The chosen sound detector (loudness) has a held-out AUC of 0.72 with 4.9% false alarms (RESULTS.md 1c), and
-  loudness also moves with phone placement and shed noise.
-- **The early-warning numbers are four bearings, all vibration.** They are chosen leave-one-out, but four
-  cases are not enough to promise "days before it breaks", and the bearings that did not fail still raised
-  many false alarms.
+- **Sound alone is weak per machine.** The autoencoders are below the DCASE baseline, and fan and valve are near
+  chance. The loudness detector has a held-out AUC of 0.72 with 4.9% false alarms (RESULTS.md 1c); the
+  ensemble verdict reaches 82.7% on unseen machines ([docs/DATA_MORE_RESULTS.md](docs/DATA_MORE_RESULTS.md)).
+  Loudness also moves with phone placement and shed noise.
+- **Early warning is a day or two, measured on vibration.** With the strict rule the 4 IMS failures were
+  flagged 0.5-4.9 days before the end, and the never-failed bearings on the same shaft stayed quiet. Only
+  vibration has run-to-failure data, so there is no measured lead time for sound.
 - **Fault type works on vibration, not on phone audio**, and fails on a CWRU fault size it never saw.
 
 ## What doesn't work yet

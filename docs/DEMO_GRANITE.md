@@ -21,10 +21,10 @@ A2A → the repair verified. Everything runs on the laptop. WhatsApp is a **dry 
 | 1. Ollama | start the **Ollama** app from the Start menu (or `& "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" serve`) | tray icon |
 | 2. check | `.\dev.ps1 llm-check` | `RESULT : OK, Granite answered through Ollama with a tool call` (this also loads the model into memory) |
 | 3. partners | `.\dev.ps1 demo-agents` (add `--inject` to show a prompt-injection attempt) | `DEMO partner agents on http://127.0.0.1:8701/mechanic and /dealer` |
-| 4. app | `$env:DHADKAN_DRY_RUN = "1"; .\dev.ps1 demo-ims` | the browser opens http://127.0.0.1:8600 and Demo mode starts on Loom 1 |
+| 4. app | `$env:DHADKAN_DRY_RUN = "1"; .\dev.ps1 demo-ims` | the browser opens http://127.0.0.1:8600 and Demo mode starts on Loom 4 |
 
 `demo-ims` builds the web app, starts the backend on :8600 and starts Demo mode (the NASA IMS bearing
-run-to-failure playing as Loom 1, A-G1). For hot reload instead: `.\dev.ps1 dev` (Vite on :5173).
+run-to-failure playing as Loom 4, A-G1). For hot reload instead: `.\dev.ps1 dev` (Vite on :5173).
 
 Second screen / tab: the command centre at **http://127.0.0.1:8600/?view=cc**, section **AI Agents**,
 panel **Planner trace**. Phone (or a narrow tab): the owner screen **?view=owner&f=A&lang=hi_latn**.
@@ -44,7 +44,7 @@ has to decide.
 
 | time | screen | do | what it shows |
 |---|---|---|---|
-| 0:00 | Digital Twin (main) | Click **Loom 1** when its ring turns red | the alarm: Loom 1's score above its own alarm level, on a real NASA bearing failure |
+| 0:00 | Digital Twin (main) | Click **Loom 4** when its ring turns red | the alarm: Loom 4's score above its own alarm level, on a real NASA bearing failure |
 | 0:20 | Command centre → AI Agents → Planner trace, case **A-G1#…** | Open the newest **alarm** step | `fetched by code first: get_machine_health, diagnose_fault, recall, find_mechanics`; **KB:** the chunk ids Granite was given (e.g. `kb/bearing_wear.md#hand-check-machine-off`) and `search_knowledge` if it searched; the model `Granite · ibm/granite4.2…`, tokens, ₹0 |
 | 0:50 | same step | Point at **A2A ramesh_workshop (external, untrusted): Ramesh Motor Works (DEMO): we can come on …** | a friend's agent called over A2A (JSON-RPC `message/send`); its words are shown as untrusted and cannot ground a price or approve anything |
 | 1:10 | same step | Point at **Guardian: N checks passed** (or **Guardian refused …** in orange) | every message to the owner and every paid action was checked by code (no "I stopped the machine", only retrieved citations, only tool-named faults, logged approval before booking) |

@@ -7,8 +7,8 @@ export function forecastWords(f: F | null | undefined): string {
   switch (f.status) {
     case "estimate":
       return f.high == null
-        ? `Likely more than ${f.low} days before it sounds like its recorded fault.`
-        : `Likely ${f.low}–${f.high} days before it sounds like its recorded fault.`;
+        ? `Trend estimate: more than ${f.low} days to its recorded-fault level. A range, not a date.`
+        : `Trend estimate: ${f.low}–${f.high} days to its recorded-fault level. A range, not a date.`;
     case "at_fault_level":
       return "Already sounds like its recorded faulty clips.";
     case "no_trend":
