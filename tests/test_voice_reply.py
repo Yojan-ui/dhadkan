@@ -1,0 +1,172 @@
+"""The owner answers an alert by voice note (server/voice_reply.py, server/stt.py): what a spoken reply means, in
+every owner language; the echo back; and that only the owner's confirmation books a visit."""
+
+import hashlib
+import hmac
+import json
+from string import Formatter
+
+import pytest
+
+from server import diagnosis, regional, stt, voice_reply
+from server.voice_reply import understand
+from tests.conftest import OWNER_A, ims_world, needs_ims
+
+SPOKEN = [  # (transcript, owner language, intent, when)
+    ("haan, kal bulao", "hi_latn", "book", "tomorrow"),
+    ("हाँ, कल बुलाओ", "hi", "book", "tomorrow"),
+    ("ہاں کل بلاؤ", "hi", "book", "tomorrow"),  # Whisper writes Hindi speech in Urdu script too
+    ("ji haan bula lo", "hi_latn", "book", None),
+    ("parso bulana", "hi_latn", "book", "day_after"),
+    ("abhi mat bulao", "hi_latn", "later", None),  # a "no" next to "call" negates it
+    ("bulana nahi hai", "hi_latn", "later", None),
+    ("नहीं, बाद में", "hi", "later", None),
+    ("kal", "hi_latn", "unclear", "tomorrow"),  # tomorrow what? asked, never guessed
+    ("theek hai, baad mein dekhenge", "hi_latn", "unclear", None),  # yes and later together: asked again
+    ("machine band karo", "hi_latn", "stop", None),
+    ("मशीन बंद हो गई", "hi", "unclear", None),  # news, not an order to stop
+    ("mistri kab aayega", "hi_latn", "question", None),
+    ("motor mein khat khat ho raha hai", "hi_latn", "sound", None),
+    ("warranty ka kya", "hi_latn", "claim", None),
+    ("हो, उद्या बोलवा", "mr", "book", "tomorrow"),
+    ("ના, પછી", "gu", "later", None),
+    ("ஆமா, நாளைக்கு கூப்பிடுங்க", "ta", "book", "tomorrow"),
+    ("கூப்பிட வேண்டாம்", "ta", "later", None),
+    ("అవును, రేపు పిలవండి", "te", "book", "tomorrow"),
+    ("ನಾಳೆ ಕರೆಸಿ", "kn", "book", "tomorrow"),
+    ("ಬೇಡ, ಆಮೇಲೆ", "kn", "later", None),
+    ("ശരി, നാളെ വിളിക്കൂ", "ml", "book", "tomorrow"),
+    ("হ্যাঁ, কাল ডাকুন", "bn", "book", "tomorrow"),
+    ("ਹਾਂ ਜੀ ਬੁਲਾਓ", "pa", "book", None),
+    ("ନାହିଁ", "or", "later", None),
+    ("yes call him tomorrow", "en", "book", "tomorrow"),
+    ("don't call, wait", "en", "later", None),
+    ("1", "hi", "book", None),  # the typed reply words still count
+]
+
+
+@pytest.mark.parametrize("text,lang,intent,when", SPOKEN)
+def test_what_a_spoken_reply_means(text, lang, intent, when):
+    got = understand(text, lang)
+    assert (got["intent"], got["when"]) == (intent, when), got
+
+
+def test_marathi_yes_is_not_heard_in_hindi():
+    """ "हो" is yes in Marathi and Nepali but a verb in Hindi: only the owner's own language's lists are used."""
+    assert understand("हो, बोलवा", "mr")["intent"] == "book"
+    assert understand("मशीन फिर से चालू हो गई", "hi")["intent"] != "book"
+
+
+def test_every_owner_language_has_spoken_yes_and_no():
+    lex = voice_reply.lexicon()
+    for lang in diagnosis.LANGS:
+        b = lex[lang]
+        assert b["review"] in ("draft", "thin") and b.get("yes") and b.get("no"), lang
+        assert set(b) <= {"review", *voice_reply.FIELDS}, lang
+
+
+def fields(s: str) -> set[str]:
+    return {f for _, f, _, _ in Formatter().parse(s) if f}
+
+
+@pytest.mark.parametrize("key", list(voice_reply.ECHO))
+def test_echo_exists_in_every_language_with_the_same_placeholders(key):
+    t = voice_reply.ECHO[key]
+    for lang in diagnosis.LANGS:
+        assert fields(t[lang]) == fields(t["en"]), (lang, t[lang])
+    assert set(regional.own("voice_reply")) >= {"ta", "te", "kn", "ml", "bn", "pa", "or", "ur"}
+
+
+def test_engines_by_language(monkeypatch):
+    monkeypatch.delenv("DHADKAN_STT_INDIC", raising=False)
+    monkeypatch.delenv("DHADKAN_STT_CLOUD", raising=False)
+    assert stt.engines("ta") == ["indic-conformer", "whisper"]
+    assert stt.engines("hi_latn") == ["indic-conformer", "whisper"]  # spoken Hindi
+    assert stt.engines("en") == ["whisper"] and stt.engines("kha") == ["whisper"]
+    monkeypatch.setenv("SARVAM_API_KEY", "k")
+    assert "sarvam" not in stt.engines("ta")  # the audio leaves the machine only when the operator opts in
+    monkeypatch.setenv("DHADKAN_STT_CLOUD", "1")
+    assert stt.engines("ta")[-1] == "sarvam"
+
+
+def test_a_failing_engine_falls_through(monkeypatch, tmp_path):
+    monkeypatch.delenv("DHADKAN_STT_INDIC", raising=False)
+
+    def broken(path, lang):
+        raise RuntimeError("no model")
+
+    monkeypatch.setattr(stt, "_indic_conformer", broken)
+    monkeypatch.setattr(stt, "_whisper", lambda path, lang: ("haan bulao", "hi"))
+    got = stt.transcribe(tmp_path / "x.ogg", "hi")
+    assert got["text"] == "haan bulao" and got["engine"] == "whisper"
+    assert got["tried"][0]["engine"] == "indic-conformer" and "error" in got["tried"][0]
+
+
+# ---------------------------------------------------------------------- the whole loop on the demo alert
+def _voice(client, rec, monkeypatch, text, lang="hi"):
+    monkeypatch.setattr(rec, "download", lambda audio: b"OggS-fake", raising=False)
+    monkeypatch.setattr(stt, "transcribe", lambda path, lang_=None, skip=(): {
+        "text": text, "heard": lang, "engine": "test", "tried": []})  # fmt: skip
+    body = {"entry": [{"changes": [{"value": {"messages": [{"from": OWNER_A.replace("+", "").replace(" ", ""),
+            "id": "v", "type": "audio", "audio": {"id": "M1", "mime_type": "audio/ogg"}}]}}]}]}  # fmt: skip
+    raw = json.dumps(body).encode()
+    sig = "sha256=" + hmac.new(b"test-secret", raw, hashlib.sha256).hexdigest()
+    headers = {"X-Hub-Signature-256": sig, "Content-Type": "application/json"}
+    return client.post("/webhooks/whatsapp", content=raw, headers=headers).json()["handled"]
+
+
+def _approved(live):
+    return next(m for m in live.messages() if m["machine"] == "A-G1")["approved"]
+
+
+@needs_ims
+def test_voice_yes_is_echoed_and_books_only_after_confirmation(tmp_path, monkeypatch):
+    mp = pytest.MonkeyPatch()
+    try:
+        _, client, live, rec = ims_world(tmp_path, mp)
+        modes = {m: live.c.mode(m) for m in live.c.machines}
+        got = _voice(client, rec, monkeypatch, "हाँ, कल बुलाओ")[0]
+        assert got["voice_reply"] == "asked_book" and got["when"] == "tomorrow"
+        echo = rec.sent[-1]
+        assert echo["to"] == OWNER_A and "मैंने सुना: “हाँ, कल बुलाओ”" in echo["text"]
+        assert "कल बुलाऊँ" in echo["text"]
+        assert _approved(live) is None  # a voice note alone never books
+        got = _voice(client, rec, monkeypatch, "हाँ")[0]
+        assert got["voice_reply"] == "booked" and got["when"] == "tomorrow"
+        assert _approved(live) == 1  # the owner's confirmed yes: the same logged approval as a typed 1
+        alert = live.alerts.notifier.alert(got["alert"])
+        assert alert["choice"] == "book" and alert["reply"].startswith("[voice]")
+        assert any(e["kind"] == "owner_voice_reply" and e["did"] == "booked" for e in live.events)
+        assert {m: live.c.mode(m) for m in live.c.machines} == modes  # nothing touched a machine
+    finally:
+        mp.undo()
+
+
+@needs_ims
+def test_voice_no_unclear_and_stop(tmp_path, monkeypatch):
+    mp = pytest.MonkeyPatch()
+    try:
+        _, client, live, rec = ims_world(tmp_path, mp)
+        modes = {m: live.c.mode(m) for m in live.c.machines}
+        got = _voice(client, rec, monkeypatch, "हम्म देखते")[0]
+        assert got["voice_reply"] == "asked_again" and "समझ नहीं आया" in rec.sent[-1]["text"]
+        got = _voice(client, rec, monkeypatch, "मशीन बंद करो")[0]
+        assert got["voice_reply"] == "explained_stop" and "Dhadkan किसी मशीन को बंद" in rec.sent[-1]["text"]
+        assert {m: live.c.mode(m) for m in live.c.machines} == modes  # only words: nothing can stop a machine
+        severe = live.alerts.notifier.alert(got["alert"])["severity"] in voice_reply.SEVERE
+        got = _voice(client, rec, monkeypatch, "नहीं, अभी मत बुलाओ")[0]
+        if severe:  # a "not now" on a Stop-now / Replace alert is asked once more
+            assert got["voice_reply"] == "asked_later" and "पक्का" in rec.sent[-1]["text"]
+            got = _voice(client, rec, monkeypatch, "नहीं")[0]
+        assert got["voice_reply"] == "later" and _approved(live) != 1
+        assert "मिस्त्री नहीं बुलाया" in rec.sent[-1]["text"]
+    finally:
+        mp.undo()
+
+
+def test_coverage_says_who_hears_each_language():
+    rows = {r["lang"]: r for r in voice_reply.coverage()}
+    assert set(rows) == set(diagnosis.LANGS)
+    assert rows["ta"]["indian_model"] and rows["ta"]["echo"] == "own" and rows["ta"]["words"] == "draft"
+    assert not rows["kha"]["indian_model"] and rows["kha"]["echo"] == "from en"
+    assert rows["kok"]["echo"] == "from mr" and rows["as"]["echo"] == "from bn"
