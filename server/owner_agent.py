@@ -74,9 +74,16 @@ def ist(dt: datetime) -> str:
 SCRIPTS = [("ta", r"[஀-௿]"), ("kn", r"[ಀ-೿]"), ("te", r"[ఀ-౿]"), ("ml", r"[ഀ-ൿ]"), ("as", r"[ৰৱ]"),
            ("bn", r"[ঀ-৿]"), ("pa", r"[਀-੿]"), ("or", r"[଀-୿]"), ("gu", r"[઀-૿]"), ("ur", r"[؀-ۿݐ-ݿ]"),
            ("sat", r"[᱐-᱿]"), ("mni", r"[ꯀ-꯿]"), ("dev", r"[ऀ-ॿ]")]  # Assamese: ৰ / ৱ, which Bengali lacks  # fmt: skip
-MARATHI_WORDS = {"आहे", "का", "नाही", "काय", "झाला", "झाली", "आवाज", "मशीनचा", "कशामुळे", "बदलला"}
+MARATHI_WORDS = {"आहे", "का", "नाही", "काय", "झाला", "झाली", "आवाज", "मशीनचा", "कशामुळे", "बदलला", "आहेत", "तुमच्या",
+                 "मी", "ठेवतो", "आत्ता", "नंतर", "बोलावू", "होईल", "चा", "ची", "चे"}  # fmt: skip
+# Hindi words Marathi does not use: "का" alone is Hindi's "of" as often as Marathi's question word
+HINDI_WORDS = {"है", "हैं", "नहीं", "की", "के", "में", "को", "से", "रहा", "रही", "था", "थी", "क्या", "मैं", "हूँ",
+               "हूं", "आपके", "बुलाऊँ", "बुलाऊं", "अभी", "रखूँगा", "क्यों", "गया", "गई", "गयी", "कैसी", "कैसा"}  # fmt: skip
 HINGLISH_WORDS = {"kyun", "kyon", "kya", "hai", "nahi", "awaaz", "aawaz", "badal", "gayi", "gaya", "kaisa", "mein",
-                  "theek", "kab", "kitna", "bulao", "machine ki", "ki", "ka", "ho"}  # fmt: skip
+                  "theek", "kab", "kitna", "bulao", "machine ki", "ki", "ka", "ho", "hain", "ko", "se", "aap", "aapka",
+                  "aapke", "abhi", "mistri", "bulaun", "bulayein", "zarurat", "chahiye", "raha", "rahi", "rakhunga",
+                  "haan", "baad", "karein", "karo", "chal", "kal", "aaj", "maine", "kar", "di", "diya", "mat", "band",
+                  "kijiye", "lagenge", "lagega", "milega", "hoga"}  # fmt: skip
 
 
 def detect_lang(text: str) -> str:
@@ -84,7 +91,7 @@ def detect_lang(text: str) -> str:
         if re.search(rx, text):
             if code == "dev":
                 words = set(re.findall(r"[ऀ-ॿ]+", text))
-                return "mr" if words & MARATHI_WORDS else "hi"
+                return "mr" if len(words & MARATHI_WORDS) > len(words & HINDI_WORDS) else "hi"
             return code
     words = set(re.findall(r"[a-z]+", text.lower()))
     return "hi_latn" if len(words & HINGLISH_WORDS) >= 2 else "en"

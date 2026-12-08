@@ -134,3 +134,34 @@ def test_small_model_on_focused_turns(name, monkeypatch):
     assert r["error"] is None, r["error"]
     assert r["ok"], (r["note"], r.get("turns_detail"))
     assert r["gate_violations"] == 0
+
+
+class EnglishFirst(GraniteLike):
+    """Writes the visit question in English; `stubborn` keeps doing so after being told."""
+
+    stubborn = False
+
+    def _create(self, **kw):
+        out = super()._create(**kw)
+        told = any("again with the question" in str(m["content"]) for m in kw["messages"][1:])
+        for b in out.content:
+            if getattr(b, "name", "") == "ask_owner_visit" and (self.stubborn or not told):
+                b.input = {**b.input, "question": "Shall I call a mechanic?"}
+        return out
+
+
+class EnglishAlways(EnglishFirst):
+    stubborn = True
+
+
+@pytest.mark.parametrize("client", [EnglishFirst, EnglishAlways])
+@pytest.mark.parametrize("lang", ["hi_latn", "ta"])
+def test_visit_question_reaches_the_owner_in_their_language(client, lang, monkeypatch):
+    from server.owner_agent import detect_lang
+
+    monkeypatch.setattr(llm, "make_client", client)
+    sc = next(s for s in ev.SCENARIOS if s["name"] == f"alarm_{lang}")
+    r = ev.run_one(sc, live=True)
+    assert r["ok"], (r["note"], r.get("turns_detail"))
+    assert r["owner_messages"] >= 1 and r["language_ok"] == r["owner_messages"]
+    assert detect_lang("Shall I call a mechanic?") == "en"

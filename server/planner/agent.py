@@ -157,6 +157,18 @@ LANG_WORDS = {
     "ml": "Malayalam in Malayalam script", "bn": "Bengali in Bengali script", "pa": "Punjabi in Gurmukhi script",
     "or": "Odia in Odia script", "ur": "Urdu in Perso-Arabic script", "en": "simple English",
 }  # fmt: skip
+# the visit question code sends when the model wrote it twice in the wrong language (owner_agent's own wording)
+ASK_Q = {
+    "en": "{m}: its sound has changed. Shall I call a mechanic?",
+    "hi_latn": "{m} ki awaaz badal gayi hai. Mistri ko bulaun?",
+    "hi": "{m} की आवाज़ बदल गई है। मिस्त्री को बुलाऊँ?",
+    "mr": "{m} चा आवाज बदलला आहे. मिस्त्रीला बोलावू का?",
+    "gu": "{m} નો અવાજ બદલાયો છે. મિસ્ત્રીને બોલાવું?",
+    "ta": "{m} ஒலி மாறியுள்ளது. மெக்கானிக்கை அழைக்கவா?",
+    "kn": "{m}: ಶಬ್ದ ಬದಲಾಗಿದೆ. ನಿಮ್ಮ ಮೆಕ್ಯಾನಿಕ್ ಅನ್ನು ಕರೆಯಲೇ?",
+    "te": "{m}: శబ్దం మారింది. మీ మెకానిక్‌ని పిలవనా?",
+}  # fmt: skip
+TEXT_ARG = {"ask_owner": "question", "ask_owner_visit": "question", "tell_owner": "text"}
 OUT_TOKENS = {"chat": 300, "decide": 600, "book": 400, "later": 300, "parts": 400}  # per model call
 ROUTINE_ON_LOCAL = "daily_tick,network_restored"  # rules handle these; see _routine_reason
 DAY_WORDS = {"sunday": "Sunday", "ravivar": "Sunday", "रविवार": "Sunday", "રવિવાર": "Sunday", "ஞாயிறு": "Sunday",
@@ -1164,8 +1176,40 @@ class Planner:
         seen = {k: v for k, v in observed.items() if k in REPEAT_FREE} if mid else {}
 
         acted: list[str] = []
+        wrong_lang: dict[str, int] = {}
+        want_lang = str(ctx.get("owner_language") or "")
+
+        def in_language(name: str, args: dict[str, Any]) -> dict[str, Any] | None:
+            """An owner-facing message must be in the owner's language and script, checked on the whole message as it
+            will be sent (the question with its option labels). Wrong: the model is told and may write it once more;
+            wrong again, the visit question uses code's wording, and any other message goes out as written (logged).
+            """
+            from server.owner_agent import detect_lang
+
+            key = TEXT_ARG.get(name)
+            if not kind or not key or not want_lang:
+                return None
+            text = str(args.get(key) or "")
+            opts = args.get("options") or (ctx.get("next_step") or {}).get("suggested_options") or []
+            labels = " ".join(str(o.get("label", "")) for o in opts) if name.startswith("ask_owner") else ""
+            got = detect_lang(f"{text} {labels}")
+            if got == want_lang:
+                return None
+            wrong_lang[name] = wrong_lang.get(name, 0) + 1
+            self.s.log("planner", "wrong_language", (case or {}).get("id"), tool=name, want=want_lang, got=got,
+                       attempt=wrong_lang[name])  # fmt: skip
+            if wrong_lang[name] == 1:
+                return {"error": f"this message is in {got}, the owner reads {LANG_WORDS.get(want_lang, want_lang)}: "
+                                 f"call {name} again with the {key} written that way"}  # fmt: skip
+            if name.startswith("ask_owner") and case is not None:
+                args[key] = ASK_Q.get(want_lang, ASK_Q["en"]).format(
+                    m=self.s.machine(case["machine"])["name"]
+                )
+            return None
 
         def model_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
+            if (bad := in_language(name, args)) is not None:
+                return bad
             if kind == "decide" and name in OWNER_FACING:
                 held = (
                     name.startswith("ask_owner")
