@@ -1,6 +1,10 @@
 """`make demo`: serve the API and the built web app on one port, start the replay, open the browser.
 
-python -m server.demo [--port 8600] [--no-replay] [--no-open] [--ims]
+python -m server.demo [--port 8600] [--host 127.0.0.1] [--no-replay] [--no-open] [--ims]
+
+Public website (docs/HOSTING.md): the host sets PORT and DHADKAN_PUBLIC=1 and runs
+`python -m server.demo --host 0.0.0.0 --ims --no-open --no-tunnel`; PUBLIC_BASE_URL falls back to the host's
+own address (RENDER_EXTERNAL_URL), so the phone recorder's QR code points at the public site.
 
 --ims (what `npm run demo` uses): instead of the scripted MIMII replay, start Demo mode: the real NASA IMS
 bearing run-to-failure plays as Loom 4 (Shed A), the fault grows, and the WhatsApp flow messages owner,
@@ -74,7 +78,8 @@ def _kick(url: str, replay: bool, open_browser: bool, ims: bool = False) -> None
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", type=int, default=8600)
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT") or 8600))
+    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 only on a hosting service (docs/HOSTING.md)")
     ap.add_argument("--no-replay", action="store_true")
     ap.add_argument("--no-open", action="store_true")
     ap.add_argument("--ims", action="store_true", help="start Demo mode (NASA IMS bearing failure + agent)")
@@ -83,10 +88,12 @@ def main() -> None:
     url = f"http://127.0.0.1:{args.port}"
     if not args.no_tunnel:
         _tunnel(args.port)
+    if not env.get("PUBLIC_BASE_URL") and (hosted := os.environ.get("RENDER_EXTERNAL_URL")):
+        os.environ["PUBLIC_BASE_URL"] = hosted.rstrip("/")
     threading.Thread(
         target=_kick, args=(url, not args.no_replay, not args.no_open, args.ims), daemon=True
     ).start()
-    uvicorn.run(create_app(), host="127.0.0.1", port=args.port, log_level="warning")
+    uvicorn.run(create_app(), host=args.host, port=args.port, log_level="warning")
 
 
 if __name__ == "__main__":
