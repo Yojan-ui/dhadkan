@@ -1,7 +1,13 @@
 // Demo mode: replay the real NASA IMS bearing failure on Loom 1 and send the alert to a judge's WhatsApp.
 import { useEffect, useState } from "react";
 import { get, post, type State } from "../api";
-import { LANG_GROUPS } from "../langs";
+import { LANG_GROUPS, LANG_LIST } from "../langs";
+
+const LANG_KEY = "dhadkan.demoLang"; // the judge's language survives a reload, so Start never sends a stale pick
+const langName = (code?: string) => {
+  const l = LANG_LIST.find((x) => x.code === code);
+  return l ? (l.label === l.native ? l.label : `${l.label} (${l.native})`) : (code ?? "");
+};
 import { alertWord } from "./Diagnosis";
 import { VoiceTry } from "./VoiceTry";
 
@@ -117,7 +123,11 @@ function DemoMechanic({ factory, tick }: { factory: string; tick: number }) {
 
 export function DemoMode({ state }: { state: State }) {
   const [to, setTo] = useState("");
-  const [lang, setLang] = useState("hi");
+  const [lang, setLangState] = useState(() => localStorage.getItem(LANG_KEY) || "hi");
+  const setLang = (v: string) => {
+    localStorage.setItem(LANG_KEY, v);
+    setLangState(v);
+  };
   const [err, setErr] = useState<string | null>(null);
   const d = state.demo;
   const link = state.whatsapp.link;
@@ -176,7 +186,7 @@ export function DemoMode({ state }: { state: State }) {
       </label>
       <div className="row gap">
         <button className="btn yes" onClick={() => start(true)} disabled={d.on}>
-          {d.on ? "Running…" : "Start Demo mode"}
+          {d.on ? "Running…" : `Start Demo mode in ${langName(lang).split(" (")[0]}`}
         </button>
         <button className="btn ghost" onClick={() => start(false)} disabled={!d.on}>
           Stop
@@ -195,6 +205,7 @@ export function DemoMode({ state }: { state: State }) {
             {d.phase}
             {d.readings ? ` · reading ${d.at ?? 0} of ${d.readings}` : ""}
           </div>
+          {d.lang && <div>every WhatsApp message in: {langName(d.lang)}</div>}
           {d.classified && (
             <div>
               classifier: {d.classified.class.replace("_", " ")} (

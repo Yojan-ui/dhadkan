@@ -205,7 +205,8 @@ def compose(flow: Any, machine: str, stage: str, roles: set[str], client: Any = 
     handlers = {t["name"]: getattr(h, t["name"]) for t in TOOLS}
     from .factory.flow import say
 
-    lang = flow.lang(machine)  # Demo mode's choice, else the owner's own language
+    # Demo mode's choice, else the owner's own language (a flow without lang(): the owner contact's)
+    lang = flow.lang(machine) if hasattr(flow, "lang") else flow.contact("owner")["language"]
     d = flow.display(machine)
     task = (f"Machine {machine} ({d['name']}, {d['shed']}) has reached stage '{stage}'. Look at its health and "
             f"diagnosis, then send WhatsApp messages to these roles: {sorted(roles)}. The owner's message: in "

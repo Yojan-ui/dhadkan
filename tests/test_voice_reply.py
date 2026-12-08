@@ -230,3 +230,23 @@ def test_try_endpoint_previews_without_sending(monkeypatch, tmp_path):
     u = voice_reply.understand("haan, kal bulao", "hi_latn")
     p = voice_reply.preview(u, "hi_latn", "Loom 4")
     assert "kal bulaun" in p["says"] and "Loom 4" in p["says"] and "yes" in p["does"]
+
+
+@needs_ims
+def test_a_hindi_answer_to_a_kannada_alert_is_heard_on_the_second_try(tmp_path, monkeypatch):
+    """8 Dec: the judge picked one language and answered in another; the first hearing (in the alert's language)
+    was nonsense and the reply only said "unclear". The note is now heard again as Hindi before giving up."""
+    from tests.test_repair_loop import make_world
+
+    def fake(path, lang=None, skip=()):
+        if lang == "kn":
+            return {"text": "ರಿಕನಡಿಂಿರಂ ರಮರೆ ಕಾರ್ತಚಲ", "heard": "kn", "engine": "whisper", "tried": []}
+        return {"text": "haan, kal bulao", "heard": "hi", "engine": "whisper", "tried": []}
+
+    mp, (_app, client, _live, _rec) = make_world(tmp_path)
+    try:
+        monkeypatch.setattr(stt, "transcribe", fake)
+        got = client.post("/api/voice/try?lang=kn", content=b"RIFF").json()
+        assert got["intent"] == "book" and got["when"] == "tomorrow"
+    finally:
+        mp.undo()

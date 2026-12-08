@@ -649,11 +649,7 @@ class OwnerAlerts:
         if a is not None and a["kind"] in ("alert", "escalation") and not a.get("reply") and text.strip():
             # an answer to the open alert ("haan, kal bulao"): understood, echoed back, confirmed before booking
             def second() -> dict[str, Any] | None:
-                return (
-                    stt.transcribe(path, lang, skip=("indic-conformer", "whisper"))
-                    if stt.cloud_ok()
-                    else None
-                )
+                return stt.second_opinion(path, lang)
 
             got = vr.handle(phone, a, text, heard, heard_, second)
             if got is not None:
