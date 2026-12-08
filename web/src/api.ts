@@ -165,6 +165,7 @@ export interface DemoState {
   on: boolean;
   phase: string;
   machine?: string;
+  lang?: string;
   readings?: number;
   at?: number;
   alerted?: boolean;

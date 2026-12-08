@@ -159,6 +159,16 @@ def transcribe(path: str | Path, lang: str | None = None, skip: tuple[str, ...] 
     return {"text": "", "heard": s or "", "engine": None, "tried": tried}
 
 
+def second_opinion(path: str | Path, lang: str | None) -> dict[str, Any] | None:
+    """When the first hearing could not be understood: the cloud engine if the operator opted in, else the note heard
+    again as Hindi (owners and judges often answer a Kannada or Bengali alert in Hindi), or as English for a
+    Hindi owner. None when there is nothing else to try."""
+    if cloud_ok():
+        return transcribe(path, lang, skip=("indic-conformer", "whisper"))
+    other = "en" if spoken(lang) == "hi" else "hi"
+    return transcribe(path, other)
+
+
 def status() -> dict[str, Any]:
     """For /api/voice/status and the docs: which engines this machine can use."""
     import importlib.util
