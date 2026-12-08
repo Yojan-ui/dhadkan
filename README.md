@@ -21,6 +21,7 @@ the alert is built and shown as a dry run.*
 ## Contents
 
 [What is real, what is simulated](#what-is-real-what-is-simulated) ·
+[Latest results](#latest-results-8-dec-2026) ·
 [Run it](#run-it-step-by-step) ·
 [WhatsApp](#whatsapp-alerts-from-your-own-number) ·
 [The factory screen](#the-factory-screen) ·
@@ -30,7 +31,8 @@ the alert is built and shown as a dry run.*
 [Warranty and insurance](#warranty-and-insurance-can-i-claim-this-repair) ·
 [Results](#results) ·
 [Limits](#what-doesnt-work-yet) ·
-[Repo layout](#what-is-in-here)
+[Repo layout](#what-is-in-here) ·
+[References](#references)
 
 ## What is real, what is simulated
 
@@ -49,6 +51,19 @@ so we dropped it ([docs/BEARING_FALSE_ALARMS.md](docs/BEARING_FALSE_ALARMS.md)).
 machines no model ever heard (DCASE 2020 evaluation IDs), the healthy/faulty ensemble scores AUC 82.7% and
 catches 62% of faulty clips at 9% false alarms. There are no field recordings from a real shed yet, so this is
 "alerts when a machine moves away from its own normal", not "predicts the day it breaks".
+
+## Latest results (8 Dec 2026)
+
+| what | measured | the catch |
+|---|---|---|
+| The agent on **IBM Granite, live** (local Ollama, one Mac, `make eval-agent LIVE=1`, run 6) | **54 of 54** scenarios on the demo factory (simulated data and clock): 42/42 decided by Granite, 12/12 misbehaviour checks caught by the guardrails, 9/9 re-plans, **0** approval-gate violations, median 36 s per turn | one run on one machine; owner language is checked by script (86% of 72 messages), so some Gujarati, Marathi and Hinglish replies pass the check but read badly |
+| **Healthy machines flagged** (12 machines no model was trained on, 400 machine-days each) | **0%** of healthy days, also **0%** after a speed / load change (was 28.8%) | it now catches 67.5% of faulty days instead of 69.5%, and waits 6.2 readings instead of 4.6 ([docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md)) |
+| **Voice-note alerts** in the owner's language | a natural voice in **29 of 31** languages (Indic Parler-TTS, local) | Khasi and Mizo get text only; no native speaker has listened yet ([docs/VOICE_NOTES.md](docs/VOICE_NOTES.md)) |
+| **Owners reply by voice note** | speech to text (IndicConformer, local), Dhadkan says back what it heard, and books only after a yes | speech-to-text accuracy on real shed noise is not measured ([docs/VOICE_REPLIES.md](docs/VOICE_REPLIES.md)) |
+| **Sound detection vs the DCASE 2020 baseline** | below the baseline on fan, pump and valve, level on slider (table in [Results](#results)) | the top DCASE systems score 94-98% AUC; closing that gap is open work |
+
+The screen also works on a phone or tablet: a List / 3D switch and a bottom sheet for the machine panel.
+The live run record is `docs/runs/planner_20261208T101449Z.json`.
 
 ## Run it, step by step
 
@@ -178,6 +193,12 @@ for a native speaker's review**. Seven (Tamil to Odia) and Urdu are complete; As
 fault text too; the rest carry the alert frame (wording, buttons, reply words) and take the fault names from
 the language their owners most often also read (Hindi, Marathi, Bengali, Urdu, Kannada or English).
 
+**Voice notes, both ways.** Each alert can go with a voice note read by AI4Bharat's Indic Parler-TTS on the
+laptop (29 of 31 languages; Khasi and Mizo text only; [docs/VOICE_NOTES.md](docs/VOICE_NOTES.md)). An owner who
+does not read or type answers with a voice note ("haan, kal bulao"): IndicConformer turns it into text, simple
+rules read what they want, and Dhadkan says back what it heard and books only after a yes. A voice note never
+books a paid visit on its own ([docs/VOICE_REPLIES.md](docs/VOICE_REPLIES.md)).
+
 What the owner receives (Hindi, from `server/faults.yaml`, not from a language model):
 
 > बंद करने का सोचिए · लूम 1 – मोटर का बेयरिंग घिस रहा है। 2 दिन से आवाज़ बढ़ रही है। अभी ठीक हो सकता है:
@@ -279,6 +300,10 @@ mechanic goes quiet or says 2 ─► reminder, then the next mechanic; the owner
   ([tests/test_guardrails.py](tests/test_guardrails.py)).
 - **The trace** (event → reasoning → tool calls → approval → outcome, with the engine, tokens and ₹ of each
   step) is on the command centre's AI Agents page and in the machine panel.
+- **Measured on Granite, live.** Run 6 of `make eval-agent LIVE=1` (IBM Granite 4.2 8B through Ollama, on a
+  Mac) passed all 54 scenarios, played on the demo factory with simulated readings: Granite decided 42 of 42, the guardrails caught 12 of 12 scripted misbehaviours,
+  it re-planned 9 of 9 times, and no action got past the approval gate. Median turn 36 s, 95th percentile 85 s.
+  Record: `docs/runs/planner_20261208T101449Z.json`, with the earlier live runs beside it.
 
 ![Planner trace for Loom 4's case: alarm, owner replied 1, part out of stock, mechanic replied, repair done, repair verified](docs/screenshots/agentic/a1-one-case.png)
 
@@ -365,7 +390,8 @@ advice; the line always tells the owner to confirm with the company.
 make data        # real data: DCASE 2020 Task 2, NASA IMS, CWRU, MIMII DUE gearbox
 make train       # anomaly models, CWRU fault classifier, IMS calibration, docs/RESULTS.md
 make results     # regenerate docs/RESULTS.md and the table below from docs/runs/
-make eval-agent  # the planner's 40 scenarios on a scripted policy; LIVE=1 runs them on Granite
+make eval-agent  # the planner's 54 scenarios on a scripted policy; LIVE=1 runs them on Granite
+make false-alarms # how often a healthy machine would be flagged, and the faults caught (docs/FALSE_ALARMS.md)
 make mill        # the flour-mill story headless
 ```
 
@@ -418,10 +444,14 @@ How to read this honestly:
 - **The repair loop has only run on the Demo-mode replay and simulated phones.** Mechanics, dealers and orders
   are DEMO / MOCK: an order is recorded, never sent to a shop. In Demo mode the repair is "verified" against
   the healthy start of the same NASA IMS run, labelled SIMULATED in the signed record.
-- **The planner has not been evaluated on Granite for the record.** Its 40 scenarios (0 gate violations,
-  RESULTS.md 8) use a scripted policy, so they test the gate, grounding and re-planning code, not Granite's
-  judgement. `make eval-agent LIVE=1` is the live run. Granite's diagnosis (`server/understand.py`) is not
-  evaluated on CWRU yet.
+- **Granite has one full live pass, on one Mac.** Run 6 passed 54 of 54, but the owner-language check looks
+  at the script, not the quality: some Gujarati replies open in Devanagari, some Marathi reads garbled, and
+  Hinglish replies are mostly English. Granite's diagnosis (`server/understand.py`) is not evaluated on CWRU yet.
+- **Fewer false alarms cost some faults.** The rule that flags no healthy day on the 12 unseen machines catches
+  67.5% of their faulty days (62.1% on the held-out ones) and waits about 6 readings. A better detector, not a
+  stricter rule, is what would lift both.
+- **Sound detection is below the DCASE 2020 baseline** on fan, pump and valve under the official rules. The
+  best published systems reach 94-98% AUC on the same machines.
 - **WhatsApp has been used through the built-in link only**, on one Mac. It is unofficial; Meta and Twilio are
   coded and tested with fakes. Meta templates still need approval.
 - **DCASE training subset.** Bandwidth limited training to the first 100 normal clips per machine ID (about a
@@ -476,3 +506,29 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/JUDGES.md](docs/JUDG
 - Price and warranty sources: listed per entry in `server/faults.yaml`.
 
 The clips in `docs/media/` are unmodified channel-0 extracts from MIMII (CC BY-SA 4.0).
+
+## References
+
+1. H. Purohit, R. Tanabe, K. Ichige, T. Endo, Y. Nikaido, K. Suefusa, Y. Kawaguchi. *MIMII Dataset: Sound
+   Dataset for Malfunctioning Industrial Machine Investigation and Inspection.* DCASE 2019 Workshop.
+   [arXiv:1909.09347](https://arxiv.org/abs/1909.09347)
+2. Y. Koizumi, Y. Kawaguchi, K. Imoto, et al. *Description and Discussion on DCASE2020 Challenge Task2:
+   Unsupervised Anomalous Sound Detection for Machine Condition Monitoring.* DCASE 2020 Workshop.
+   [arXiv:2006.05822](https://arxiv.org/abs/2006.05822)
+3. W. A. Smith, R. B. Randall. *Rolling element bearing diagnostics using the Case Western Reserve University
+   data: A benchmark study.* Mechanical Systems and Signal Processing 64-65, 2015.
+4. H. Qiu, J. Lee, J. Lin, G. Yu. *Wavelet filter-based weak signature detection method and its application on
+   rolling element bearing prognostics.* Journal of Sound and Vibration 289, 2006. (NASA IMS data)
+5. P. Nectoux, R. Gouriveau, K. Medjaher, et al. *PRONOSTIA: An experimental platform for bearings accelerated
+   degradation tests.* IEEE International Conference on Prognostics and Health Management, Denver, 2012.
+   [HAL](https://hal.archives-ouvertes.fr/hal-00719503/) (FEMTO-ST bearings)
+6. B. Wang, Y. Lei, N. Li, N. Li. *A Hybrid Prognostics Approach for Estimating Remaining Useful Life of Rolling
+   Element Bearings.* IEEE Transactions on Reliability 69(1), 401-412, 2020 (online 2018).
+   doi:10.1109/TR.2018.2882682 (XJTU-SY bearings)
+7. F. T. Liu, K. M. Ting, Z.-H. Zhou. *Isolation Forest.* IEEE International Conference on Data Mining (ICDM),
+   2008.
+8. T. Javed, J. Nawale, E. George, et al. *IndicVoices: Towards building an Inclusive Multilingual Speech
+   Dataset for Indian Languages.* Findings of ACL 2024, 10740-10782.
+   [ACL Anthology](https://aclanthology.org/2024.findings-acl.639) (the data behind IndicConformer)
+9. D. Lyth, S. King. *Natural language guidance of high-fidelity text-to-speech with synthetic annotations.*
+   2024. [arXiv:2402.01912](https://arxiv.org/abs/2402.01912) (Parler-TTS)
