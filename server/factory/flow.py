@@ -38,6 +38,10 @@ from ..modules import codes
 from ..notify import env
 
 CONTACTS = Path(__file__).with_name("contacts.yaml")
+# the flow's own lines in all 31 owner languages; Demo mode sends every one in the language picked on the screen
+FLOW_TEXT: dict[str, dict[str, str]] = yaml.safe_load(
+    (Path(__file__).parents[1] / "flow_langs.yaml").read_text(encoding="utf-8")
+)
 ORDER = ["watch", "repair_soon", "stop_now", "replace"]
 ROLES_FOR = {"watch": {"owner"}, "repair_soon": {"owner", "supervisor"}, "stop_now": {"owner", "supervisor"},
              "replace": {"owner", "supervisor"}}  # fmt: skip
@@ -70,6 +74,11 @@ def expand(value: str) -> str:
     return re.sub(r"\$\{([^}]+)\}", sub, value)
 
 
+def say(lang: str, key: str, **kw: Any) -> str:
+    """One flow line in `lang` (server/flow_langs.yaml); English only if a language has no block at all."""
+    return (FLOW_TEXT.get(lang) or FLOW_TEXT["en"])[key].format(**kw)
+
+
 def parse_choice(text: str) -> str | None:
     if codes.find(text):  # a module question's code: server/modules/replies.py
         return None
@@ -100,6 +109,22 @@ class Flow:
         if override:
             c["phone"] = expand(str(override))
         return c
+
+    def lang(self, mid: str | None = None, role: str = "owner") -> str:
+        """The language of a message about `mid`: Demo mode's choice for that machine (every message of the demo goes
+        to the judge's phone, whatever the role tag says), else the contact's own language from contacts.yaml."""
+        over = getattr(self.live.alerts, "lang_override", {}).get(mid) if mid else None
+        lang = over or str(self.cfg["contacts"].get(role, {}).get("language") or "hi_latn")
+        return lang if lang in FLOW_TEXT else "en"
+
+    def what(self, mid: str, lang: str) -> str:
+        """What is wrong, in `lang` (the diagnosis card), or the unknown-fault line."""
+        c = self.card(mid, lang) or {}
+        return (c.get("what") or {}).get(lang) or (c.get("unknown") or {}).get(lang) or self.diagnosis(mid).get("what") or ""
+
+    def part(self, mid: str, lang: str) -> str:
+        c = self.card(mid, lang) or {}
+        return ((c.get("fix") or {}).get("part") or {}).get(lang) or self.diagnosis(mid).get("part") or "inspection only"
 
     def display(self, mid: str) -> dict[str, str]:
         m = self.live.c.machines[mid]
@@ -347,7 +372,8 @@ class Flow:
             self.live.c.db.commit()
         d = self.display(mid)
         tag = f"{d['name']} ({d['shed']}):"
-        text = self.template(mid, "owner", stage).replace(tag, f"{tag} Update, kharabi pehchan li.", 1)
+        upd = say(self.lang(mid), "update")
+        text = self.template(mid, "owner", stage).replace(tag, f"{tag} {upd}", 1)
         self.send(mid, "owner", text, stage=stage, by="update", expects="decision")
 
     def tick(self) -> list[int]:
@@ -360,12 +386,16 @@ class Flow:
             self.live.c.db.execute("UPDATE wa_threads SET reminded=1 WHERE id=?", (t["id"],))
             self.live.c.db.commit()
             d = self.display(t["machine"])
-            self.send(t["machine"], "owner", f"[Owner] Yaad dila rahe hain: {d['name']} ({d['shed']}) par aapka jawab baaki hai. "
-                      f"{wa_agent_options(self)}", stage=t["stage"], by="reminder")  # fmt: skip
+            lang = self.lang(t["machine"])
+            self.send(t["machine"], "owner", f"[Owner] {say(lang, 'remind', m=d['name'], shed=d['shed'])} "
+                      f"{wa_agent_options(self, t['machine'])}", stage=t["stage"], by="reminder")  # fmt: skip
         return [int(t["id"]) for t in due]
 
     # ---------------------------------------------------------------- templates (also the API-failure fallback)
     def template(self, mid: str, role: str, stage: str) -> str:
+        lang = self.lang(mid, role)
+        if lang != "hi_latn":
+            return self._template_in(mid, role, stage, lang)
         d = self.display(mid)
         c = self.card(mid, "hi_latn") or {}
         dx = self.diagnosis(mid)
@@ -416,18 +446,33 @@ class Flow:
                 parts.append(f"Dhyan rakhein: {cause}.")
             if warr:
                 parts.append(f"Warranty: {warr}.")
-            parts.append(wa_agent_options(self))
+            parts.append(wa_agent_options(self, mid))
             text = " ".join(parts)
             return (
                 text
                 if len(text) <= 700
-                else " ".join([parts[0], parts[1], parts[2] if fixc else "", wa_agent_options(self)])
+                else " ".join([parts[0], parts[1], parts[2] if fixc else "", wa_agent_options(self, mid)])
             )
         if role == "supervisor":
             if stage in ("stop_now", "replace"):
                 return (f"{tag} URGENT. {what} Maalik ko bata diya hai. Unke faisle tak load kam rakhein, har ghante aawaz aur garmi check "
                         "karein. Machine band karne ka faisla maalik ka hai.")  # fmt: skip
             return f"{tag} {what} Is shift me load kam rakhein aur har 2 ghante aawaz aur garmi check karein. Faisla maalik ka hai."
+        return f"{tag} {what}"
+
+    def _template_in(self, mid: str, role: str, stage: str, lang: str) -> str:
+        """The stage message in any owner language but Hinglish: the owner gets the same alert text the alert
+        pipeline sends (server/diagnosis.py templates, all 31 languages, ending in the 1 / 2 / 3 options); the
+        supervisor gets the shift note from server/flow_langs.yaml."""
+        d = self.display(mid)
+        tag = f"[{role.capitalize()}] {d['name']} ({d['shed']}):"
+        what = self.what(mid, lang)
+        if role == "owner":
+            body = self.live.alerts.text(mid, lang) or f"{what} {say(lang, 'options')}"
+            return f"{tag} {body}"
+        if role == "supervisor":
+            key = "sup_urgent" if stage in ("stop_now", "replace") else "sup_shift"
+            return f"{tag} {say(lang, key, what=what)}"
         return f"{tag} {what}"
 
     # ---------------------------------------------------------------- replies
@@ -492,7 +537,7 @@ class Flow:
                 self.send(
                     mid,
                     "owner",
-                    "[Owner] " + self.live.alerts.details(mid, "hi_latn")[:1400],
+                    "[Owner] " + self.live.alerts.details(mid, self.lang(mid))[:1400],
                     stage=t["stage"],
                     by="details",
                 )
@@ -502,7 +547,7 @@ class Flow:
                 self.send(
                     mid,
                     "owner",
-                    "[Owner] Theek hai, baad mein yaad dilayenge.",
+                    "[Owner] " + say(self.lang(mid), "later"),
                     stage=t["stage"],
                     by="flow",
                     expects="decision",
@@ -514,14 +559,14 @@ class Flow:
             self.send(
                 mid,
                 "mechanic",
-                "[Mechanic] Shukriya. Kaam ho jaye to 'done' bhejein.",
+                "[Mechanic] " + say(self.lang(mid, "mechanic"), "mech_ok"),
                 stage=t["stage"],
                 by="flow",
                 expects="done",
             )
             return {"choice": "mechanic_accepted"}
         if t["expects"] == "reserve" and choice == "1":
-            self.send(mid, "dealer", "[Dealer] Shukriya, part reserve ho gaya.", stage=t["stage"], by="flow")
+            self.send(mid, "dealer", "[Dealer] " + say(self.lang(mid, "dealer"), "dealer_ok"), stage=t["stage"], by="flow")
             return {"choice": "dealer_reserved"}
         return {"choice": choice, "role": role}
 
@@ -549,22 +594,25 @@ class Flow:
         qty = 2 if dx.get("fault") == "bearing_wear" else 1
         stock = self.stock(mid, part)
         addr = self.cfg["factory"]["address"]
-        self.send(mid, "owner", f"[Owner] Theek hai. {mech['name']} ko {mech['free_slot']} ke liye bula rahe hain, dealer se part reserve "
-                  "karwa rahe hain.", stage=t["stage"], by="flow")  # fmt: skip
-        self.send(mid, "dealer", f"[Dealer] {self.contact('dealer')['name']}: {self.cfg['factory']['name']} ke liye {part} x{qty} reserve "
-                  f"karein ({mech['free_slot']} tak). Stock (demo): {stock['stock']}. Reserve karne ke liye 1 bhejein.",
+        fname, slot = self.cfg["factory"]["name"], mech["free_slot"]
+        lo, ld, lm = self.lang(mid), self.lang(mid, "dealer"), self.lang(mid, "mechanic")
+        self.send(mid, "owner", "[Owner] " + say(lo, "booked", mech=mech["name"], slot=slot), stage=t["stage"], by="flow")
+        self.send(mid, "dealer", "[Dealer] " + say(ld, "dealer_ask", dealer=self.contact("dealer")["name"], factory=fname,
+                  part=self.part(mid, ld) if ld != "hi_latn" and dx.get("part") else part, qty=qty, slot=slot, stock=stock["stock"]),
                   stage=t["stage"], by="flow", expects="reserve")  # fmt: skip
-        self.send(mid, "mechanic", f"[Mechanic] Kaam: {d['name']}, {d['shed']}, {self.cfg['factory']['name']}, {addr}. Kharabi: "
-                  f"{dx.get('what') or 'awaaz badli hai, check karein'}. Part: {part} x{qty}. Tools: {', '.join(dx.get('tools') or ['spanner set'])}. "
-                  f"Slot: {mech['free_slot']}. Accept karne ke liye 1 bhejein.", stage=t["stage"], by="flow", expects="accept")  # fmt: skip
+        what = (dx.get("what") or "awaaz badli hai, check karein") if lm == "hi_latn" else self.what(mid, lm)
+        self.send(mid, "mechanic", "[Mechanic] " + say(lm, "mech_job", m=d["name"], shed=d["shed"], factory=fname, addr=addr,
+                  what=what, part=self.part(mid, lm) if lm != "hi_latn" and dx.get("part") else part, qty=qty,
+                  tools=", ".join(dx.get("tools") or ["spanner set"]), slot=slot),
+                  stage=t["stage"], by="flow", expects="accept")  # fmt: skip
         return {"choice": "book", "booked": True}
 
     def _ask_recording(self, t: Any) -> dict[str, Any]:
         self._close(t["id"])
         mid = t["machine"]
         d = self.display(mid)
-        self.send(mid, "owner", f"[Owner] {d['name']} ki repair ho gayi. Machine chalu karke phone uske paas rakhein aur 60 second ki "
-                  "recording (voice note) bhejein, hum check karenge.", stage=t["stage"], by="flow", expects="recording")  # fmt: skip
+        self.send(mid, "owner", "[Owner] " + say(self.lang(mid), "ask_rec", m=d["name"]), stage=t["stage"], by="flow",
+                  expects="recording")  # fmt: skip
         return {"choice": "repair_done"}
 
     def _verify(self, t: Any, audio: bytes) -> dict[str, Any]:
@@ -578,7 +626,8 @@ class Flow:
         after, note = prove.demo_after_readings(self.live, mid)
         rec = prove.make_record(self.live, mid, after, self.contact("mechanic")["name"], None, demo_note=note)
         ok = rec["record"]["verification"]["outcome"] == "fixed"
-        text = "Theek ho gaya" if ok else "Repair theek nahi laga, part check karein"
+        lang = self.lang(mid)
+        text = say(lang, "fixed" if ok else "not_fixed")
         self.log(
             mid,
             "agent",
@@ -587,7 +636,7 @@ class Flow:
             f"verify_repair: {rec['record']['verification']['outcome']} ({note})",
             kind="tool",
         )
-        self.send(mid, "owner", f"[Owner] {text}. (Demo: checked on the replay's readings; record {rec['sha256'][:10]})",
+        self.send(mid, "owner", f"[Owner] {text}. {say(lang, 'demo_note', sha=rec['sha256'][:10])}",
                   stage=t["stage"], by="flow")  # fmt: skip
         return {"choice": "verified", "outcome": rec["record"]["verification"]["outcome"]}
 
@@ -598,7 +647,7 @@ class Flow:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(audio)
         try:
-            text, _ = folk.transcribe(str(path), language="hi")
+            text, _ = folk.transcribe(str(path), language=whisper_code(self.lang(self._default_machine())))
             return text
         except Exception as e:
             return f"(could not transcribe: {type(e).__name__})"
@@ -617,15 +666,16 @@ class Flow:
             return {"choice": "current_alert", "stage": st}
         d = self.display(mid)
         text = (self.template(mid, "owner", st) if st == "watch"
-                else f"[Owner] {d['name']} ({d['shed']}): abhi sab theek chal raha hai. Kuch badla to yahin batayenge.")  # fmt: skip
+                else f"[Owner] {say(self.lang(mid), 'all_ok', m=d['name'], shed=d['shed'])}")  # fmt: skip
         self.send(mid, "owner", text, stage=st, by="current")
         return {"choice": "current_status", "stage": st}
 
     def _ask_agent(self, mid: str, text: str) -> dict[str, Any]:
         from .. import owner_agent
 
+        over = getattr(self.live.alerts, "lang_override", {}).get(mid)  # Demo mode: answer in the language picked
         out = owner_agent.chat(
-            self.live, text or self.display(mid)["name"], self.live.c.machines[mid]["factory"], None
+            self.live, text or self.display(mid)["name"], self.live.c.machines[mid]["factory"], over
         )
         for s in out["steps"]:
             self.log(mid, "agent", "agent", None, f"{s['tool']}: {s['summary']}", kind="tool")
@@ -647,6 +697,14 @@ class Flow:
             self.live.c.db.executescript("DELETE FROM wa_log; DELETE FROM wa_threads; DELETE FROM wa_stages;")
 
 
+def whisper_code(lang: str) -> str | None:
+    """Whisper's language hint for a voice note in `lang` (None: let Whisper detect it)."""
+    from .. import regional
+
+    base = {"hi_latn": "hi", "hi": "hi", "mr": "mr", "gu": "gu", "en": "en"}
+    return base.get(lang) or regional.own("whisper").get(lang)
+
+
 def inr(v: int) -> str:
     """Indian digit grouping, as on the phone screen: 156960 -> '₹1,56,960'."""
     d = str(abs(int(v)))
@@ -665,7 +723,6 @@ def mask(phone: str | None) -> str | None:
     return f"+{d[:2]}•••••{d[-5:]}" if len(d) > 7 else phone
 
 
-def wa_agent_options(flow: Flow) -> str:
-    from ..wa_agent import OPTIONS, OPTIONS_MR
-
-    return OPTIONS_MR if flow.contact("owner")["language"] == "mr" else OPTIONS
+def wa_agent_options(flow: Flow, mid: str | None = None) -> str:
+    """The 1 / 2 / 3 line in the owner's language (Demo mode's choice for `mid`)."""
+    return say(flow.lang(mid), "options")
