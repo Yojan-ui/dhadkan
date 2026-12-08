@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { get, post, type State } from "../api";
 import { LANG_GROUPS } from "../langs";
 import { alertWord } from "./Diagnosis";
+import { VoiceTry } from "./VoiceTry";
 
 // server/curveballs.py: [kind, button, what the agent should do]
 const CURVEBALLS: [string, string, string][] = [
@@ -229,6 +230,11 @@ export function DemoMode({ state }: { state: State }) {
           tick={state.tick}
         />
       )}
+      <VoiceTry
+        lang={lang}
+        factory={state.machines.find((m) => m.id === (d.machine ?? "A-G1"))?.factory ?? "A"}
+        dryRun={state.whatsapp.provider === "dry_run"}
+      />
       {err && <p className="small accent">{err}</p>}
     </div>
   );

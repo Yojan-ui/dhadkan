@@ -46,6 +46,19 @@ export class Mic {
     return to16k(all, rate);
   }
 
+  /** Everything heard since start() (or the last take), at 16 kHz: a recording of any length. */
+  async take(): Promise<Float32Array | null> {
+    if (!this.ctx || !this.chunks.length) return null;
+    const all = new Float32Array(this.chunks.reduce((n, c) => n + c.length, 0));
+    let o = 0;
+    for (const c of this.chunks) {
+      all.set(c, o);
+      o += c.length;
+    }
+    this.chunks = [];
+    return to16k(all, this.ctx.sampleRate);
+  }
+
   stop() {
     this.node?.disconnect();
     this.stream?.getTracks().forEach((tr) => tr.stop());

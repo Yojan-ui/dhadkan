@@ -325,7 +325,9 @@ class OwnerAlerts:
         from . import voice
 
         spoken = self.voice_text(mid, lang, text) if mid in self.live.c.machines else text
-        v = voice.note(template, {"machine": mid, "text": spoken}, lang, spoken)
+        # an answer inside a conversation (the voice-reply echo) skips the "Namaste, Dhadkan here" opening line
+        v = voice.note(template, {"machine": mid, "text": spoken}, lang, spoken,
+                       greet=not template.startswith("voice_reply"))  # fmt: skip
         if not v or not v.get("path"):
             if v and v.get("error"):
                 self.live.event("voice_failed", machine=mid, error=v["error"])
@@ -629,6 +631,21 @@ class OwnerAlerts:
         text, heard = heard_["text"], heard_["heard"]
         from .wa_loops import command_of
 
+        vr = voice_reply.VoiceReplies(self)
+        owner = self.factory_of_owner(phone) or (a or {}).get("factory")
+        if not text.strip():  # nothing heard: say so, never silence
+            self.live.event("owner_voice_unheard", tried=heard_["tried"])
+            if owner:
+                vr.tell(
+                    phone,
+                    owner,
+                    (a or {}).get("lang") or self.live.c.factories[owner]["language"],
+                    "not_heard",
+                )
+            return {"voice_reply": "not_heard", "tried": heard_["tried"]}
+        got = vr.module_answer(phone, text, heard, heard_)  # an answer to a coded follow-up ("1 Q4B7")
+        if got is not None:
+            return got
         if a is not None and a["kind"] in ("alert", "escalation") and not a.get("reply") and text.strip():
             # an answer to the open alert ("haan, kal bulao"): understood, echoed back, confirmed before booking
             def second() -> dict[str, Any] | None:
@@ -638,7 +655,7 @@ class OwnerAlerts:
                     else None
                 )
 
-            got = voice_reply.VoiceReplies(self).handle(phone, a, text, heard, heard_, second)
+            got = vr.handle(phone, a, text, heard, heard_, second)
             if got is not None:
                 return got
         if a is None or is_question(text) or command_of(text):
@@ -655,6 +672,8 @@ class OwnerAlerts:
         self._to_planner("owner_voice_note", phone, a["machine"], a["factory"],
                          {"text": text, "audio_path": str(path), "sound": lab.get("sound"), "fault": lab.get("fault"),
                           "channel": "whatsapp", "alert": a["id"]})  # fmt: skip
+        # say back what was heard and kept, so the owner is never left without a reply
+        vr.noted_sound(phone, a, text)
         return {"alert": a["id"], "machine": a["machine"], "text": text, "label": lab}
 
     def voice_question(self, phone: str, text: str, heard: str) -> dict[str, Any] | None:

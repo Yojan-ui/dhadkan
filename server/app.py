@@ -1857,7 +1857,34 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
 
         if lang not in diagnosis.LANGS:
             raise HTTPException(400, "unknown language")
-        return voice_reply.understand(text[:500], lang)
+        u = voice_reply.understand(text[:500], lang)
+        return {**u, "preview": voice_reply.preview(u, lang)}
+
+    @app.post("/api/voice/try")
+    async def voice_try(request: Request, lang: str = "hi") -> dict[str, Any]:
+        """The site's "try a voice reply": a recording (raw audio body, WAV from the browser) heard by the same
+        speech-to-text and rules as an owner's WhatsApp voice note. Changes nothing and sends nothing."""
+        from . import stt, voice_reply
+
+        if lang not in diagnosis.LANGS:
+            raise HTTPException(400, "unknown language")
+        raw = await request.body()
+        if not raw or len(raw) > 8_000_000:
+            raise HTTPException(400, "send 1 byte to 8 MB of audio")
+        ALERT_DIR.mkdir(parents=True, exist_ok=True)
+        path = ALERT_DIR / f"voice_try_{time.time_ns()}.wav"
+        path.write_bytes(raw)
+        try:
+            heard = await asyncio.to_thread(stt.transcribe, path, lang)
+        finally:
+            path.unlink(missing_ok=True)  # a try is not kept
+        u = voice_reply.understand(heard["text"], lang, heard["heard"])
+        return {
+            **u,
+            "heard_by": heard["engine"],
+            "tried": heard["tried"],
+            "preview": voice_reply.preview(u, lang),
+        }
 
     @app.get("/api/voice/machine/{mid}.ogg")
     async def voice_for_machine(mid: str, lang: str | None = None) -> Response:

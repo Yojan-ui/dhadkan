@@ -252,6 +252,34 @@ ECHO: dict[str, dict[str, str]] = {
         "gu": "મશીન બંધ કરવું ફક્ત તમારો નિર્ણય છે. Dhadkan કોઈ મશીન બંધ કે ચાલુ કરી શકતું નથી. બંધ કરવું હોય તો જાતે "
               "સ્વિચથી બંધ કરો. મેં આ નોંધી લીધું છે.",
     },
+    "ask_option": {
+        "en": 'Did you mean: {label}? Say yes, or send {how}.',
+        "hi_latn": 'Aapka matlab: {label}? Haan boliye, ya {how} bhejiye.',
+        "hi": 'आपका मतलब: {label}? हाँ बोलिए, या {how} भेजिए।',
+        "mr": 'तुम्हाला म्हणायचे आहे: {label}? हो म्हणा, किंवा {how} पाठवा.',
+        "gu": 'તમારો મતલબ: {label}? હા બોલો, અથવા {how} મોકલો.',
+    },
+    "unclear_option": {
+        "en": 'Sorry, I did not understand. Say yes or no, or send {how}.',
+        "hi_latn": 'Maaf kijiye, samajh nahi aaya. Haan ya nahi boliye, ya {how} bhejiye.',
+        "hi": 'माफ़ कीजिए, समझ नहीं आया। हाँ या नहीं बोलिए, या {how} भेजिए।',
+        "mr": 'माफ करा, समजले नाही. हो किंवा नको म्हणा, किंवा {how} पाठवा.',
+        "gu": 'માફ કરશો, સમજાયું નહીં. હા કે ના બોલો, અથવા {how} મોકલો.',
+    },
+    "noted_sound": {
+        "en": 'I noted this as how {machine} sounds. To call a mechanic, say yes, call, or send 1.',
+        "hi_latn": 'Ise {machine} ki aawaz ke roop mein note kar liya. Mistri bulana ho to haan, bulao boliye ya 1 bhejiye.',
+        "hi": 'इसे {machine} की आवाज़ के रूप में नोट कर लिया। मिस्त्री बुलाना हो तो हाँ, बुलाओ बोलिए या 1 भेजिए।',
+        "mr": 'हे {machine} चा आवाज म्हणून नोंदवले. मिस्त्री बोलवायचा असेल तर हो, बोलवा म्हणा किंवा 1 पाठवा.',
+        "gu": 'આને {machine} ના અવાજ તરીકે નોંધી લીધું. મિસ્ત્રી બોલાવવો હોય તો હા, બોલાવો બોલો અથવા 1 મોકલો.',
+    },
+    "not_heard": {
+        "en": 'I could not hear that voice note clearly. Please send it again, or type your answer.',
+        "hi_latn": 'Voice note saaf sunai nahi diya. Phir se bhejiye, ya jawab likh dijiye.',
+        "hi": 'वॉइस नोट साफ़ सुनाई नहीं दिया। फिर से भेजिए, या जवाब लिख दीजिए।',
+        "mr": 'व्हॉइस नोट नीट ऐकू आली नाही. पुन्हा पाठवा, किंवा उत्तर लिहा.',
+        "gu": 'વૉઇસ નોટ બરાબર સંભળાઈ નહીં. ફરી મોકલો, અથવા જવાબ લખો.',
+    },
 }  # fmt: skip
 WHEN: dict[str, dict[str, str]] = {
     "today": {"en": " today", "hi_latn": "aaj ", "hi": "आज ", "mr": "आज ", "gu": "આજે "},
@@ -417,6 +445,74 @@ class VoiceReplies:
                 "reply_alert": (sent or {}).get("id"),
                 "reply": (sent or {}).get("body")}  # fmt: skip
 
+    # ---------------------------------------------------------------- a coded follow-up question ("1 Q4B7")
+    def module_answer(self, phone: str, text: str, heard: str, stt: dict[str, Any]) -> dict[str, Any] | None:
+        """A voice note while exactly one coded module question (order the part? allow?) waits for this phone and
+        nothing else does: the same rules, the same echo. A yes is asked back once ("Did you mean: order it?"),
+        then answered as the typed "1 Q4B7" would be; a no is answered at once (nothing is spent). None: not
+        for a module question (the other paths take it)."""
+        brain = getattr(self.a.live, "brain", None)
+        reps = getattr(getattr(brain, "modules", None), "replies", None)
+        if reps is None or not text.strip():
+            return None
+        factories = reps.factories_of(phone)
+        mine = [q for q in reps.open_for(phone) if q["factory"] in factories] if factories else []
+        if len(mine) != 1 or reps.other_open(phone, factories):
+            return None
+        q = mine[0]
+        lang = q["lang"]
+        u = understand(text, lang, heard)
+        if u["intent"] in ("question", "sound", "stop", "details", "claim"):
+            return None
+        by = {o.get("means"): o for o in q["options"]}
+        yes, no = by.get("approve"), by.get("decline")
+        how = " / ".join(f"{o['n']} {q['ref']}" for o in q["options"])
+        r = self.db.execute("SELECT * FROM voice_pending WHERE phone=?", (_digits(phone),)).fetchone()
+        pend = (r is not None and r["intent"] == f"mod:{q['ref']}"
+                and self.a.notifier.clock() - r["asked"] <= PENDING_S)  # fmt: skip
+        kw = {"heard": text.strip()[:200]}
+        did, chose = "asked_again", None
+        if u["intent"] == "later" and no:
+            chose, did = no, "declined"
+        elif u["intent"] == "book" and yes and pend:
+            chose, did = yes, "approved"
+        elif u["intent"] == "book" and yes:
+            self.db.execute("INSERT OR REPLACE INTO voice_pending VALUES (?,?,?,?,?,?,?)",
+                            (_digits(phone), 0, f"mod:{q['ref']}", None, text, self.a.notifier.clock(), 1))  # fmt: skip
+            self.db.commit()
+            body = " ".join([say("heard", lang, **kw), say("ask_option", lang, label=yes["label"], how=how)])
+            did = "asked_option"
+        else:
+            body = " ".join([say("heard", lang, **kw), say("unclear_option", lang, how=how)])
+        if chose is not None:
+            self._clear(phone)
+            got = reps._answer(phone, q, int(chose["n"]), None)  # the typed "n CODE" path: logged approval
+        else:
+            self._note(phone, q["factory"], lang, body, f"voice_reply_{did}")
+            got = {}
+        self.a.live.event("owner_voice_reply", machine="-", text=text, intent=u["intent"], when=u["when"], did=did,
+                          heard_by=stt.get("engine"), intent_source="rules", words=u["words"], question=q["ref"])  # fmt: skip
+        return {"module_question": q["ref"], "text": text, "intent": u["intent"], "voice_reply": did,
+                "heard_by": stt.get("engine"), "answer": got}  # fmt: skip
+
+    def _note(self, phone: str, factory: str, lang: str, body: str, template: str) -> dict[str, Any]:
+        """A reply that belongs to no alert (a coded question, nothing heard), in text and a voice note."""
+        spoken_lang = "hi" if lang == "hi_latn" else lang
+        vm = self.a.voice_media(template, "-", spoken_lang, body) if lang != "hi_latn" else []
+        return self.a.notifier.send(machine="-", factory=factory, severity="info", to=phone, lang=lang, body=body,
+                                    kind="voice_reply", media=vm)  # fmt: skip
+
+    def noted_sound(self, phone: str, a: dict[str, Any], text: str) -> dict[str, Any]:
+        """A voice note kept as the owner's description of the machine's sound: said back, with how to book."""
+        lang = a["lang"]
+        body = " ".join([say("heard", lang, heard=text.strip()[:200]),
+                         say("noted_sound", lang, machine=self._name(a["machine"], lang))])  # fmt: skip
+        return self._note(phone, a["factory"], lang, body, "voice_reply_noted_sound")
+
+    def tell(self, phone: str, factory: str, lang: str, key: str, **kw: Any) -> dict[str, Any]:
+        """One of the echo lines on its own (nothing heard; a sound noted), so a voice note never meets silence."""
+        return self._note(phone, factory, lang, say(key, lang, **kw), f"voice_reply_{key}")
+
     def _stop(self, phone: str, a: dict[str, Any], text: str) -> None:
         """No tool, no action: an explanation and a log line. Nothing here can stop a machine."""
         brain = getattr(self.a.live, "brain", None)
@@ -446,3 +542,26 @@ def coverage() -> list[dict[str, Any]]:
 def _echo_src(lang: str) -> str:
     own = regional.own("voice_reply")
     return next(c for c in regional.chain(lang) if c in regional.BASE or c in own)
+
+
+DOES = {  # what Dhadkan would do with each intent, for the site's "try a voice reply" box (English: a screen label)
+    "book": "asks back, then books the mechanic only on the owner's yes",
+    "later": "no mechanic; says so (a Stop-now / Replace alert is asked once more)",
+    "stop": "explains only the owner can stop a machine; logs it; nothing else",
+    "details": "sends the details card (as a typed 3)",
+    "claim": "sends the warranty / insurance claim steps (as a typed 4)",
+    "question": "the owner agent answers in text and a voice note",
+    "sound": "noted as the owner's description of the machine's sound (a weak label)",
+    "unclear": "asks again: say yes, call, or no; or send 1 or 2. Never guesses",
+    "none": "asks again: nothing was heard",
+}
+
+
+def preview(u: dict[str, Any], lang: str, machine: str = "Loom 1") -> dict[str, Any]:
+    """What Dhadkan would send back for this understood reply, without sending anything."""
+    intent = u["intent"] if u["intent"] in DOES else "unclear"
+    kw = {"heard": (u.get("text") or "").strip()[:200], "machine": machine}
+    keys = {"book": ["heard", "ask_book"], "later": ["heard", "later_done"], "stop": ["heard", "stop"],
+            "unclear": ["heard", "unclear"], "none": ["unclear"]}.get(intent)  # fmt: skip
+    says = " ".join(say(k, lang, **kw, when=when_words(u.get("when"), lang)) for k in keys) if keys else None
+    return {"does": DOES[intent], "says": says}

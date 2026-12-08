@@ -56,7 +56,7 @@ def synth(text: str, lang: str) -> tuple[np.ndarray, int, str] | None:
 
     for eng in voice.engines_for(lang):
         try:
-            got = voice._speak(eng, text, lang)
+            got = voice._speak(eng, text, lang, greet=False)  # the reply alone, as an owner says it
         except Exception as e:
             print(f"  {eng}: {type(e).__name__}: {e}"[:160], flush=True)
             continue

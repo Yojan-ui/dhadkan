@@ -170,3 +170,63 @@ def test_coverage_says_who_hears_each_language():
     assert rows["ta"]["indian_model"] and rows["ta"]["echo"] == "own" and rows["ta"]["words"] == "draft"
     assert not rows["kha"]["indian_model"] and rows["kha"]["echo"] == "from en"
     assert rows["kok"]["echo"] == "from mr" and rows["as"]["echo"] == "from bn"
+
+
+@needs_ims
+def test_voice_answers_the_coded_parts_question_after_the_alerts_1(tmp_path, monkeypatch):
+    """The live miss of 8 Dec: the owner's 1 booked the visit, Dhadkan asked "order the part? 1 Q4B7 / 2 Q4B7", the
+    owner sent a voice note and heard nothing back. Now: asked back once, then the coded yes; never silence.
+    """
+    from tests.test_repair_loop import make_world
+
+    mp, (app, client, _live, rec) = make_world(tmp_path)
+    try:
+        brain = app.state.brain
+        r = client.post("/api/alerts/reply", json={"phone": OWNER_A, "text": "1"})
+        assert r.json()["choice"] == "book"
+        q = brain.modules.replies.open_for(OWNER_A)[0]
+        assert brain.store.approval(q["approval"])["status"] == "requested"
+        got = _voice(client, rec, monkeypatch, "हाँ, मंगवा लो")[0]
+        assert got["module_question"] == q["ref"] and got["voice_reply"] == "asked_option"
+        assert q["ref"] in rec.sent[-1]["text"] and "मैंने सुना" in rec.sent[-1]["text"]
+        assert (
+            brain.store.approval(q["approval"])["status"] == "requested"
+        )  # not ordered on a voice note alone
+        got = _voice(client, rec, monkeypatch, "हाँ")[0]
+        assert got["voice_reply"] == "approved" and got["answer"]["means"] == "approve"
+        assert brain.store.approval(q["approval"])["status"] == "approved"
+        # after that, a voice note that is only a sound description is said back, not met with silence
+        n = len(rec.sent)
+        got = _voice(client, rec, monkeypatch, "मोटर में खट-खट की आवाज़ है")[0]
+        assert got["label"]["sound"] == "khat-khat" and len(rec.sent) == n + 1
+        assert "खट-खट" in rec.sent[-1]["text"]
+        monkeypatch.setattr(
+            stt, "transcribe", lambda *a, **k: {"text": "", "heard": "hi", "engine": None, "tried": []}
+        )
+        got = client.post("/api/voice/try?lang=hi", content=b"RIFF").json()
+        assert got["intent"] == "none" and got["preview"]["says"]
+    finally:
+        mp.undo()
+
+
+@needs_ims
+def test_voice_no_to_the_coded_parts_question_orders_nothing(tmp_path, monkeypatch):
+    from tests.test_repair_loop import make_world
+
+    mp, (app, client, _live, rec) = make_world(tmp_path)
+    try:
+        brain = app.state.brain
+        client.post("/api/alerts/reply", json={"phone": OWNER_A, "text": "1"})
+        q = brain.modules.replies.open_for(OWNER_A)[0]
+        got = _voice(client, rec, monkeypatch, "नहीं, अभी नहीं")[0]
+        assert (
+            got["voice_reply"] == "declined" and brain.store.approval(q["approval"])["status"] == "rejected"
+        )
+    finally:
+        mp.undo()
+
+
+def test_try_endpoint_previews_without_sending(monkeypatch, tmp_path):
+    u = voice_reply.understand("haan, kal bulao", "hi_latn")
+    p = voice_reply.preview(u, "hi_latn", "Loom 4")
+    assert "kal bulaun" in p["says"] and "Loom 4" in p["says"] and "yes" in p["does"]

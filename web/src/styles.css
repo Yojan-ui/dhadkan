@@ -1172,6 +1172,22 @@ kbd {
 .demo-curveballs .row {
   flex-wrap: wrap;
 }
+/* Try a voice reply (server/voice_reply.py) */
+.voice-try summary {
+  cursor: pointer;
+}
+.voice-try > * + * {
+  margin-top: 8px;
+}
+.voice-try-out {
+  display: grid;
+  gap: 4px;
+  border-left: 3px solid var(--accent);
+  padding-left: 8px;
+}
+.voice-try-says {
+  font-style: italic;
+}
 
 /* ---- phone screens for the owner and the mechanic: white, local language, big type ---- */
 .lite {

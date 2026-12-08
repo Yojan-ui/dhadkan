@@ -583,8 +583,9 @@ def to_ogg(wav: np.ndarray, sr: int) -> bytes:
     return buf.getvalue()
 
 
-def _speak(engine: str, text: str, vlang: str) -> dict[str, Any] | None:
-    """Synthesise this text with one engine: {"wav", "sr", "parts", "of", "intro"}. Raises on failure."""
+def _speak(engine: str, text: str, vlang: str, greet: bool = True) -> dict[str, Any] | None:
+    """Synthesise this text with one engine: {"wav", "sr", "parts", "of", "intro"}. Raises on failure.
+    greet=False leaves out the opening line (a short answer in a conversation already going on)."""
     say = load(engine)
     parts, sr = [], 16000
     for s in sentences(text):  # the template's own sentences, marked before they are spelled out
@@ -598,7 +599,7 @@ def _speak(engine: str, text: str, vlang: str) -> dict[str, Any] | None:
     if not parts:
         return None
     hello = []
-    if line := intro(vlang):
+    if greet and (line := intro(vlang)):
         wav, r = say(speakable(line, vlang, engine))
         if r == sr:
             hello = [{"text": line, "wav": tidy(wav, sr), "seconds": len(wav) / sr + GAP_S}]
@@ -608,7 +609,7 @@ def _speak(engine: str, text: str, vlang: str) -> dict[str, Any] | None:
 
 
 def note(
-    template: str, values: dict[str, Any], lang: str, text: str, engine: str | None = None
+    template: str, values: dict[str, Any], lang: str, text: str, engine: str | None = None, greet: bool = True
 ) -> dict[str, Any] | None:
     """The voice note for this template text, from the cache or synthesised now, by the first engine of the
     language's chain that works. None when switched off or when nothing covers the language (text only);
@@ -626,7 +627,7 @@ def note(
         if path.exists() and meta.exists():
             return {**json.loads(meta.read_text(encoding="utf-8")), "path": str(path), "cached": True}
         try:
-            got = _speak(eng, text, vlang)
+            got = _speak(eng, text, vlang, greet)
         except Exception as e:  # a voice that cannot be made must never block the alert: try the next one
             errors.append(f"{eng}: {type(e).__name__}: {e}"[:200])
             if not isinstance(e, OSError | TimeoutError) and eng.split("-")[0] in ("parler", "piper", "mms"):
