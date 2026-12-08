@@ -197,3 +197,35 @@
     border: 1px dashed #999;
   }
 }
+
+/* "Or upload a recording": a plain file button under the big Check button */
+.ph-upload {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  min-height: 44px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.ph-upload.off {
+  opacity: 0.5;
+}
+.ph-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.ph-verdict .ph-head {
+  display: block;
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+.ph-verdict small {
+  display: block;
+  margin-top: 6px;
+}

@@ -2266,3 +2266,29 @@ body:has(.lite) {
     padding-bottom: 12px;
   }
 }
+
+/* "Record with phone" panel (web/src/ui/PhonePanel.tsx) */
+.phone-qr {
+  display: grid;
+  grid-template-columns: 168px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.phone-qr .qr svg {
+  width: 168px;
+  height: 168px;
+  display: block;
+  border-radius: 8px;
+}
+.phone-qr ol {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.phone-qr .break {
+  word-break: break-all;
+}
+@media (max-width: 420px) {
+  .phone-qr {
+    grid-template-columns: 1fr;
+  }
+}

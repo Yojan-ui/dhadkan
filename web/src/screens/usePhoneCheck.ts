@@ -2,11 +2,14 @@
 // a signed upload to /api/ingest/reading, and an offline queue in IndexedDB that is resent oldest first.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post } from "../api";
-import { Mic } from "./mic";
+import { decodeAudioFile, Mic } from "./mic";
 import {
   audioProblem,
   CHECK_S,
+  middle,
+  MIN_UPLOAD_S,
   motionStats,
+  NO_MOTION,
   offline,
   phoneBody,
   SR,
@@ -23,7 +26,24 @@ export interface PhoneState {
   checks: { done: number; target: number };
   learn_label?: string | null;
 }
+export interface Verdict {
+  kind: "learning" | "normal" | "off";
+  text: string;
+  left?: number;
+  risk?: number;
+  likely?: string[];
+  change?: { word: string; louder: boolean; lo_hz: number; hi_hz: number; hint: string } | null;
+}
+export interface WaSent {
+  to: string;
+  lang: string;
+  status: string;
+  body: string;
+}
 export interface CheckOut extends PhoneState {
+  verdict: Verdict;
+  verdict_hi: Verdict;
+  whatsapp?: WaSent | null;
   duplicate: boolean;
   risk: number | null;
   flagged: boolean;
@@ -32,7 +52,8 @@ export interface CheckOut extends PhoneState {
   accel_note: string;
   check: { id: number; seq: number; motion: MotionStats; trial: string | null; phase: string | null };
 }
-export type Problem = "moved" | "too_loud" | "too_quiet" | "micDenied" | "recorderFeeds" | null;
+export type Problem =
+  "moved" | "too_loud" | "too_quiet" | "micDenied" | "recorderFeeds" | "tooShort" | "decodeFailed" | null;
 
 // ---------------------------------------------------------------- one upload
 export function pending(
@@ -278,7 +299,47 @@ export function usePhoneCheck(machine: string | null) {
     [machine, busy, send],
   );
 
-  return { busy, bar, left, result, problem, error, queued, state, run };
+  /** An uploaded recording instead of a live check: the middle 10 s, no motion sensor. */
+  const upload = useCallback(
+    async (file: File): Promise<CheckOut | null> => {
+      if (!machine || busy !== "idle") return null;
+      setProblem(null);
+      setError(null);
+      setBusy("sending");
+      try {
+        let x: Float32Array;
+        try {
+          x = await decodeAudioFile(file);
+        } catch {
+          setProblem("decodeFailed");
+          return null;
+        }
+        if (x.length < MIN_UPLOAD_S * SR) {
+          setProblem("tooShort");
+          return null;
+        }
+        const cut = middle(x, CHECK_S * SR);
+        const ap = audioProblem(cut);
+        if (ap) {
+          setProblem(ap);
+          return null;
+        }
+        const out = await send(pending(cut, machine, device.current, nextSeq(), NO_MOTION));
+        setResult(out);
+        setState(out);
+        return out;
+      } catch (e) {
+        if ((e as { status?: number }).status === 409) setProblem("recorderFeeds");
+        else setError(String((e as Error).message));
+        return null;
+      } finally {
+        setBusy("idle");
+      }
+    },
+    [machine, busy, send],
+  );
+
+  return { busy, bar, left, result, problem, error, queued, state, run, upload };
 }
 
 // ---------------------------------------------------------------- the pages' shared bits

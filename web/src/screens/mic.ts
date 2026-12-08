@@ -83,3 +83,20 @@ export async function to16k(x: Float32Array, rate: number): Promise<Float32Array
     return resample(x, rate);
   }
 }
+
+/** An uploaded recording (any format the phone's browser can play: m4a, mp3, ogg, wav, webm), mono, 16 kHz. */
+export async function decodeAudioFile(file: Blob): Promise<Float32Array> {
+  const data = await file.arrayBuffer();
+  const ctx = new AudioContext();
+  try {
+    const buf = await ctx.decodeAudioData(data);
+    const mono = new Float32Array(buf.length);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const x = buf.getChannelData(ch);
+      for (let i = 0; i < x.length; i++) mono[i] += x[i] / buf.numberOfChannels;
+    }
+    return await to16k(mono, buf.sampleRate);
+  } finally {
+    void ctx.close();
+  }
+}
