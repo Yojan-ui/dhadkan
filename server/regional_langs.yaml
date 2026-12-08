@@ -20,7 +20,9 @@
 #
 # group: official (Eighth Schedule) or regional, for the language picker. dir: rtl for Perso-Arabic script.
 # whisper: Whisper's language code, null where it has no model (the voice note is then transcribed with
-# language detection). tts: the voice-note engine (server/voice.py), null = text only for now.
+# language detection). tts: the small local fallback voice (MMS-TTS, robotic), null = none; the natural voices
+# (Indic Parler-TTS, optional Sarvam / Google) are chosen per language in server/voice.py, see docs/VOICE_NOTES.md.
+# voice_intro: the greeting a voice note opens with (a fixed line, like every other string here).
 
 ta:
   name: Tamil
@@ -29,6 +31,7 @@ ta:
   meta: ta            # WhatsApp (Meta) template language
   whisper: ta         # speech-to-text language hint for voice notes
   tts: mms-ta         # voice-note engine (server/voice.py)
+  voice_intro: "வணக்கம், தட்கன்லிருந்து பேசுகிறோம். உங்கள் இயந்திரம் பற்றி ஒரு முக்கியமான செய்தி."   # the voice note's opening line (server/voice.py)
   spoken: {approx: "சுமார் ", rupee: " ரூபாய் ", to: " முதல் "}
   digits: "பூஜ்ஜியம் ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது"
   faults:
@@ -108,6 +111,7 @@ te:
   meta: te
   whisper: te
   tts: mms-te
+  voice_intro: "నమస్కారం, ధడ్కన్ నుండి మాట్లాడుతున్నాం. మీ యంత్రం గురించి ఒక ముఖ్యమైన విషయం."
   spoken: {approx: "సుమారు ", rupee: " రూపాయలు ", to: " నుండి "}
   digits: "సున్నా ఒకటి రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది"
   faults:
@@ -187,6 +191,7 @@ kn:
   meta: kn
   whisper: kn
   tts: mms-kn
+  voice_intro: "ನಮಸ್ಕಾರ, ಧಡ್ಕನ್‌ನಿಂದ ಮಾತನಾಡುತ್ತಿದ್ದೇವೆ. ನಿಮ್ಮ ಯಂತ್ರದ ಬಗ್ಗೆ ಒಂದು ಮುಖ್ಯ ವಿಷಯ."
   spoken: {approx: "ಸುಮಾರು ", rupee: " ರೂಪಾಯಿ ", to: " ರಿಂದ "}
   digits: "ಸೊನ್ನೆ ಒಂದು ಎರಡು ಮೂರು ನಾಲ್ಕು ಐದು ಆರು ಏಳು ಎಂಟು ಒಂಬತ್ತು"
   faults:
@@ -266,6 +271,7 @@ ml:
   meta: ml
   whisper: ml
   tts: mms-ml
+  voice_intro: "നമസ്കാരം, ധഡ്കനിൽ നിന്നാണ് സംസാരിക്കുന്നത്. നിങ്ങളുടെ യന്ത്രത്തെക്കുറിച്ച് ഒരു പ്രധാന കാര്യം."
   spoken: {approx: "ഏകദേശം ", rupee: " രൂപ ", to: " മുതൽ "}
   digits: "പൂജ്യം ഒന്ന് രണ്ട് മൂന്ന് നാല് അഞ്ച് ആറ് ഏഴ് എട്ട് ഒമ്പത്"
   faults:
@@ -345,6 +351,7 @@ bn:
   meta: bn
   whisper: bn
   tts: mms-bn
+  voice_intro: "নমস্কার, ধড়কন থেকে বলছি। আপনার মেশিন নিয়ে একটা জরুরি কথা আছে।"
   spoken: {approx: "প্রায় ", rupee: " টাকা ", to: " থেকে "}
   digits: "শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয়"
   faults:
@@ -424,6 +431,7 @@ pa:
   meta: pa
   whisper: pa
   tts: mms-pa
+  voice_intro: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ, ਧੜਕਨ ਤੋਂ ਬੋਲ ਰਹੇ ਹਾਂ। ਤੁਹਾਡੀ ਮਸ਼ੀਨ ਬਾਰੇ ਇੱਕ ਜ਼ਰੂਰੀ ਗੱਲ ਹੈ।"
   spoken: {approx: "ਲਗਭਗ ", rupee: " ਰੁਪਏ ", to: " ਤੋਂ "}
   digits: "ਸਿਫ਼ਰ ਇੱਕ ਦੋ ਤਿੰਨ ਚਾਰ ਪੰਜ ਛੇ ਸੱਤ ਅੱਠ ਨੌਂ"
   faults:
@@ -503,6 +511,7 @@ or:
   meta: en            # no Odia template language at WhatsApp: the template goes out in the English bucket
   whisper: null       # Whisper has no Odia: the voice note is transcribed with language detection
   tts: mms-or
+  voice_intro: "ନମସ୍କାର, ଧଡ଼କନରୁ କହୁଛୁ। ଆପଣଙ୍କ ମେସିନ ବିଷୟରେ ଗୋଟିଏ ଜରୁରୀ କଥା ଅଛି।"
   spoken: {approx: "ପ୍ରାୟ ", rupee: " ଟଙ୍କା ", to: " ରୁ "}
   digits: "ଶୂନ ଏକ ଦୁଇ ତିନି ଚାରି ପାଞ୍ଚ ଛଅ ସାତ ଆଠ ନଅ"
   faults:
@@ -587,6 +596,7 @@ as:
   meta: en
   whisper: as
   tts: null           # no evaluated Assamese voice yet: text only
+  voice_intro: "নমস্কাৰ, ধড়কনৰ পৰা কৈছোঁ। আপোনাৰ মেচিনৰ বিষয়ে এটা জৰুৰী কথা আছে।"
   faults:
     disclaimer: "আনুমানিক দাম আৰু ৱাৰেণ্টি, ডিলাৰৰ পৰা নিশ্চিত কৰক।"
     severity: {watch: "নজৰ ৰাখক", repair_soon: "সোনকালে মেৰামতি কৰক", stop_now: "বন্ধ কৰাৰ কথা ভাবক", replace: "মেৰামতি নহয়, সলনি কৰক"}
@@ -617,6 +627,7 @@ brx:
   meta: en
   whisper: null       # no Whisper model: the voice note is transcribed with language detection
   tts: null
+  voice_intro: "खुलुमबाय, धड़कन निफ्राय बुङो। नोंथांनि मेसिननि सोमोन्दै मोनसे गोनांथार खौरां दं।"
   faults:
     disclaimer: "बेसेन आरो वारेन्टि, डिलारनिफ्राय गोसोखां खालाम।"
     severity: {watch: "नायनो थाख", repair_soon: "गोख्रै मेरामत खालाम", stop_now: "बन्द खालामनो सान", replace: "मेरामत जायाखै, सोलाय"}
@@ -640,6 +651,7 @@ doi:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "नमस्ते जी, धड़कन थमां गल्ल करा दे आं। तुंदी मशीन बारै इक जरूरी गल्ल ऐ।"
   faults:
     disclaimer: "अंदाजन कीमत ते वारंटी, डीलर कोला पक्की करो।"
     severity: {watch: "ध्यान रक्खो", repair_soon: "जल्दी मरम्मत करवाओ", stop_now: "बंद करने बारै सोचो", replace: "मरम्मत नेईं होनी, बदलो"}
@@ -664,6 +676,7 @@ ks:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "السلام علیکم، دھڑکن پؠٹھ چھِ کتھ کران۔ تُہٕنٛدِس مشینس متعلق چھےٚ اکھ ضروری کتھ۔"
   faults:
     disclaimer: "اندازٕ قیمت تہٕ وارنٹی، ڈیلرس نِش پکٕ کٔرِو۔"
     severity: {watch: "دھیان تھٲوِو", repair_soon: "جلد مرمت کٔرِو", stop_now: "بند کرنچ سوچ کٔرِو", replace: "مرمت گژھِ نہٕ، بدلٲوِو"}
@@ -687,6 +700,7 @@ kok:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "नमस्कार, धडकनांतल्यान उलयतात। तुमच्या मशिना विशीं एक गरजेची गजाल आसा।"
   faults:
     disclaimer: "अदमासाचें मोल आनी वॉरंटी, डीलराकडल्यान पक्की करात।"
     severity: {watch: "लक्ष दवरात", repair_soon: "बेगीन दुरुस्त करात", stop_now: "बंद करपाचो विचार करात", replace: "दुरुस्त जावचें ना, बदलात"}
@@ -710,6 +724,7 @@ mai:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "प्रणाम, धड़कन सँ बाजि रहल छी। अहाँक मशीनक बारे मे एकटा जरूरी बात अछि।"
   faults:
     disclaimer: "अनुमानित दाम आ वारंटी, डीलर सँ पक्का करू।"
     severity: {watch: "ध्यान दिअ", repair_soon: "जल्दी मरम्मत कराउ", stop_now: "बन्द करबाक सोचू", replace: "मरम्मत नहि हएत, बदलू"}
@@ -733,6 +748,7 @@ mni:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "ꯈꯨꯔꯨꯝꯖꯔꯤ꯫"
   faults:
     disclaimer: "ꯃꯃꯜ ꯑꯃꯁꯨꯡ ꯋꯥꯔꯦꯟꯇꯤ ꯑꯁꯤ ꯈꯟꯅꯕ ꯃꯇꯧꯅꯤ, ꯗꯤꯂꯔꯗ ꯆꯦꯛꯁꯤꯟꯅ ꯍꯪꯕꯤꯌꯨ꯫"
     severity: {watch: "ꯌꯦꯡꯁꯤꯟꯕꯤꯌꯨ", repair_soon: "ꯊꯨꯅ ꯁꯦꯝꯕꯤꯌꯨ", stop_now: "ꯊꯤꯡꯕ ꯈꯟꯕꯤꯌꯨ", replace: "ꯁꯦꯝꯕ ꯌꯥꯔꯣꯏ, ꯍꯣꯡꯗꯣꯛꯄꯤꯌꯨ"}
@@ -756,6 +772,7 @@ ne:
   meta: en
   whisper: ne
   tts: null
+  voice_intro: "नमस्ते, धड्कनबाट बोल्दैछौं। तपाईंको मेसिनबारे एउटा जरुरी कुरा छ।"
   faults:
     disclaimer: "अनुमानित मूल्य र वारेन्टी, डिलरसँग पक्का गर्नुहोस्।"
     severity: {watch: "ध्यान दिनुहोस्", repair_soon: "छिट्टै मर्मत गर्नुहोस्", stop_now: "बन्द गर्ने विचार गर्नुहोस्", replace: "मर्मत हुँदैन, फेर्नुहोस्"}
@@ -786,6 +803,7 @@ sa:
   meta: en
   whisper: sa
   tts: null
+  voice_intro: "नमस्ते, धड़कनतः वदामः। भवतः यन्त्रस्य विषये एकः महत्त्वपूर्णः सन्देशः अस्ति।"
   faults:
     disclaimer: "मूल्यं प्रतिभूतिः च अनुमानिते, विक्रेतृतः निश्चिनोतु।"
     severity: {watch: "अवधानं ददातु", repair_soon: "शीघ्रं सन्धानं करोतु", stop_now: "स्थगनं विचारयतु", replace: "सन्धानम् असम्भवम्, परिवर्तयतु"}
@@ -809,6 +827,7 @@ sat:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "ᱡᱚᱦᱟᱨ᱾"
   faults:
     disclaimer: "ᱫᱟᱢ ᱟᱨ ᱣᱟᱨᱮᱱᱴᱤ ᱟᱱᱫᱟᱡ ᱜᱮ, ᱰᱤᱞᱟᱨ ᱴᱷᱮᱱ ᱯᱚᱠᱟ ᱢᱮ᱾"
     severity: {watch: "ᱧᱮᱞ ᱛᱟᱦᱮᱸ ᱢᱮ", repair_soon: "ᱞᱚᱜᱚᱱ ᱵᱮᱥ ᱢᱮ", stop_now: "ᱵᱚᱸᱫᱚ ᱞᱟᱹᱜᱤᱫ ᱩᱭᱦᱟᱹᱨ ᱢᱮ", replace: "ᱵᱮᱥ ᱵᱟᱝ ᱦᱩᱭᱩᱜᱟ, ᱵᱚᱫᱚᱞ ᱢᱮ"}
@@ -833,6 +852,7 @@ sd:
   meta: en
   whisper: sd
   tts: null
+  voice_intro: "سلام، ڌڙڪن مان ڳالهائي رهيا آهيون. توهان جي مشين بابت هڪ ضروري ڳالهه آهي."
   faults:
     disclaimer: "اندازي قيمت ۽ وارنٽي، ڊيلر کان پڪ ڪريو."
     severity: {watch: "ڌيان ڏيو", repair_soon: "جلد مرمت ڪرايو", stop_now: "بند ڪرڻ تي سوچيو", replace: "مرمت نه ٿيندي، بدلايو"}
@@ -857,6 +877,7 @@ ur:
   meta: ur
   whisper: ur
   tts: null
+  voice_intro: "آداب، دھڑکن سے بول رہے ہیں۔ آپ کی مشین کے بارے میں ایک ضروری بات ہے۔"
   faults:
     disclaimer: "اندازاً قیمت اور وارنٹی، ڈیلر سے پکّا کریں۔"
     severity: {watch: "دھیان دیں", repair_soon: "جلد مرمت کرائیں", stop_now: "بند کرنے پر غور کریں", replace: "مرمت نہیں ہوگی، بدلیں"}
@@ -939,6 +960,7 @@ bho:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "प्रणाम, धड़कन से बोलत बानी। रउरा मशीन के बारे में एगो जरूरी बात बा।"
   faults:
     disclaimer: "अंदाजा दाम आ वारंटी, डीलर से पक्का कर लीं।"
     severity: {watch: "धियान दीं", repair_soon: "जल्दी मरम्मत कराईं", stop_now: "बंद करे के सोचीं", replace: "मरम्मत ना होई, बदलीं"}
@@ -962,6 +984,7 @@ raj:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "राम राम सा, धड़कन सूं बोल रिया हां। थांरी मशीन रै बारै में एक जरूरी बात है।"
   faults:
     disclaimer: "अंदाजै दाम अर वारंटी, डीलर सूं पक्को करो।"
     severity: {watch: "ध्यान राखो", repair_soon: "बेगो सुधार करावो", stop_now: "बंद करण री सोचो", replace: "सुधार कोनी होवै, बदलो"}
@@ -985,6 +1008,7 @@ hne:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "जय जोहार, धड़कन ले गोठियावत हन। तुंहर मशीन के बारे म एक जरूरी बात हे।"
   faults:
     disclaimer: "अंदाजन दाम अउ वारंटी, डीलर ले पक्का करव।"
     severity: {watch: "धियान देव", repair_soon: "जल्दी सुधरवाव", stop_now: "बंद करे के सोचव", replace: "सुधरे नइ, बदलव"}
@@ -1008,6 +1032,7 @@ bgc:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "राम राम जी, धड़कन तै बोल रहे सां। थारी मशीन बारे एक जरूरी बात सै।"
   faults:
     disclaimer: "अंदाजे तै दाम अर वारंटी, डीलर तै पक्का कर ल्यो।"
     severity: {watch: "ध्यान राक्खो", repair_soon: "जल्दी ठीक करवाओ", stop_now: "बंद करण की सोच्चो", replace: "ठीक कोनी होवैगी, बदलो"}
@@ -1031,6 +1056,7 @@ tcy:
   meta: kn
   whisper: null
   tts: null
+  voice_intro: "ನಮಸ್ಕಾರ, ಧಡ್ಕನ್‌ಡ್ದ್ ಪಾತೆರೊಂದುಲ್ಲ. ಇರೆನ ಮೆಸಿನ್‌ದ ವಿಸಯೊಡು ಒಂಜಿ ಮುಖ್ಯ ವಿಸಯ ಉಂಡು."
   faults:
     disclaimer: "ಅಂದಾಜು ಕ್ರಯ ಬುಕ್ಕ ವಾರಂಟಿ, ಡೀಲರೆಡ್ ಖಚಿತ ಮಲ್ಪುಲೆ."
     severity: {watch: "ಗಮನ ಕೊರ್ಲೆ", repair_soon: "ಬೇಗ ರಿಪೇರಿ ಮಲ್ಪುಲೆ", stop_now: "ನಿಲ್ಪಾವುನ ಬಗ್ಗೆ ಯೋಚನೆ ಮಲ್ಪುಲೆ", replace: "ರಿಪೇರಿ ಆಪುಜಿ, ಬದಲ್ ಮಲ್ಪುಲೆ"}
@@ -1054,6 +1080,7 @@ kha:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "Khublei, ngi kren na ka Dhadkan. Don ka khubor kaba donkam shaphang ka mashin jong phi."
   faults:
     disclaimer: "Ka dor bad ka warranty ki dei tang ka jingkhmih lynti, pynshisha noh bad u dealer."
     severity: {watch: "Peit bha", repair_soon: "Pynbeit kloi", stop_now: "Pyrkhat ban pynsangeh", replace: "Ym lah pynbeit, kylla thymmai"}
@@ -1077,6 +1104,7 @@ lus:
   meta: en
   whisper: null
   tts: null
+  voice_intro: "Chibai, Dhadkan atangin kan be a. I machine chungchang thu pawimawh a awm."
   faults:
     disclaimer: "Man leh warranty hi chhut dan mai a ni, dealer hnenah fiah rawh."
     severity: {watch: "Ngaihven rawh", repair_soon: "Thuai takin siam rawh", stop_now: "Tihtawp ngaihtuah rawh", replace: "Siam theih a ni tawh lo, thlak rawh"}

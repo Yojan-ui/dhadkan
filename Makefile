@@ -5,7 +5,7 @@ PYTHON  ?= $(shell command -v python3.12 2>/dev/null || command -v python3 2>/de
 PORT    ?= 8600
 WEB_SRC := $(shell find web/src web/index.html web/public -type f 2>/dev/null) web/package.json web/vite.config.ts
 
-.PHONY: setup data data-more more-data bearings before-after classifiers demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models tts-eval wa-web lyzr-setup device-key
+.PHONY: setup data data-more more-data bearings before-after classifiers demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples tts-eval wa-web lyzr-setup device-key
 
 setup:                       ## venv, Python and web dependencies
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 12) else "Python 3.12+ needed: make setup PYTHON=/path/to/python3.12")'
@@ -94,10 +94,13 @@ eval-agent:                  ## the planner's scenarios on the mock policy; LIVE
 llm-check:                   ## is Granite answering through Ollama? provider, model, latency, one real tool call
 	$(PY) -m server.llm_check
 
-voice-models:                ## optional voice notes: CPU torch, sherpa-onnx, transformers and the speech models
+voice-models:                ## optional voice notes: CPU torch, Indic Parler-TTS, sherpa-onnx, MMS and the speech models
 	$(PY) -m pip install -q torch --index-url https://download.pytorch.org/whl/cpu
 	$(PY) -m pip install -q -r requirements-voice.txt
 	$(PY) -m scripts.fetch_voice_models
+
+voice-samples:               ## the alert voice note in every owner language -> data/tts/samples, docs/runs/voice_<UTC>.json
+	$(PY) -m scripts.voice_samples $(ARGS)
 
 tts-eval:                    ## compare the TTS engines on this machine -> docs/runs/tts_<UTC>.json
 	$(PY) -m scripts.tts_eval

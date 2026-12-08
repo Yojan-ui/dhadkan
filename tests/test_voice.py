@@ -92,6 +92,54 @@ def test_a_broken_engine_never_blocks_the_alert(fake, monkeypatch):
     assert v["path"] is None and "model missing" in v["error"]
 
 
+def test_amounts_are_said_as_people_say_them_and_part_numbers_digit_by_digit():
+    said = voice.speakable(voice.spoken("~₹1,200-2,400 · बेयरिंग 6205, 2-4 घंटे", "hi"), "hi", "parler-hi")
+    assert "बारह सौ से चौबीस सौ रुपये" in said and "छह दो ज़ीरो पाँच" in said and "दो से चार घंटे" in said
+    assert (
+        voice.hindi_number(156960) == "एक लाख छप्पन हज़ार नौ सौ साठ"
+        and voice.hindi_number(315) == "तीन सौ पंद्रह"
+    )
+    en = voice.speakable(voice.spoken("~₹1,315 · bearing 6205", "en"), "en", "parler-en")
+    assert "one thousand three hundred fifteen rupees" in en and "six two zero five" in en
+
+
+def test_every_language_has_a_chain_and_only_khasi_and_mizo_have_no_voice(monkeypatch):
+    from server import diagnosis
+
+    rows = {r["lang"]: r for r in voice.coverage()}
+    assert set(rows) == set(diagnosis.LANGS) and len(rows) == 31
+    assert {c for c, r in rows.items() if r["best"] != "natural"} == {"kha", "lus"}
+    assert voice.chain("hi")[0] == "parler-hi" and voice.chain("bho") == [
+        "parler-bho"
+    ]  # Hindi voice, own text
+    assert voice.PARLER["tcy"][1] == "borrowed" and voice.PARLER["pa"][1] == "unofficial"
+    assert all(voice.intro(c) for c in diagnosis.LANGS)  # every note opens with a greeting in its language
+    # cloud voices only with their key; DHADKAN_VOICE_PREFER=cloud puts them first
+    monkeypatch.setattr(voice, "_parler_ready", lambda: False)
+    assert "sarvam-hi" not in voice.engines_for("hi")
+    monkeypatch.setenv("SARVAM_API_KEY", "x")
+    assert voice.engine_for("hi") == "sarvam-hi" and voice.engine_for("ur") is None
+    monkeypatch.setenv("GOOGLE_TTS_API_KEY", "y")
+    assert voice.engine_for("ur") == "google-ur"
+    monkeypatch.setenv("DHADKAN_VOICE_PREFER", "cloud")
+    assert voice.chain("hi")[:2] == ["sarvam-hi", "google-hi"]
+    monkeypatch.setenv("DHADKAN_VOICE_GENDER", "male")
+    assert voice.parler_speaker("hi") == "Rohit" and "Rohit's voice is warm" in voice.describe("hi")
+
+
+def test_a_failing_voice_hands_over_to_the_next_one_and_the_note_opens_with_the_greeting(fake, monkeypatch):
+    def broken(text):
+        raise RuntimeError("weights missing")
+
+    monkeypatch.delenv("DHADKAN_TTS_HI")
+    monkeypatch.setattr(voice, "engines_for", lambda lang: ["parler-hi", "fake"])
+    monkeypatch.setitem(voice._engines, "parler-hi", broken)
+    v = voice.note("alert_repair", {"text": ALERT_HI}, "hi", ALERT_HI)
+    assert v["engine"] == "fake" and v["intro"] and v["spoken"].startswith("नमस्ते जी")
+    assert v["seconds"] <= voice.MAX_SECONDS and "बेयरिंग छह दो ज़ीरो पाँच" in v["spoken"]
+    voice._broken.pop("parler-hi", None)
+
+
 # ---------------------------------------------------------------- in the owner's loop
 @pytest.fixture()
 def world(tmp_path, monkeypatch, fake):
@@ -122,6 +170,8 @@ def test_the_suno_button_reads_the_alert_aloud(world):
     r = c.get("/api/voice/machine/A-G1.ogg?lang=hi")
     assert r.status_code == 200 and r.content[:4] == b"OggS" and r.headers["x-voice-engine"] == "fake"
     assert c.get("/api/voice/note/../../etc.ogg").status_code == 404
+    cov = c.get("/api/voice/coverage").json()
+    assert len(cov["languages"]) == 31 and cov["languages"][0]["lang"]
 
 
 def test_a_question_by_voice_is_answered_as_text_and_a_template_voice(world, monkeypatch):

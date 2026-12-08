@@ -1833,6 +1833,15 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             raise HTTPException(404, "no such voice note")
         return Response((voice.CACHE / name).read_bytes(), media_type="audio/ogg")
 
+    @app.get("/api/voice/coverage")
+    def voice_coverage() -> dict[str, Any]:
+        """Which voice reads each owner language on this machine now, and whether it sounds natural."""
+        from . import voice
+
+        rows = voice.coverage()
+        return {"enabled": voice.enabled(), "languages": rows,
+                "natural_now": sum(r["sounds"] == "natural" for r in rows), "doc": "docs/VOICE_NOTES.md"}  # fmt: skip
+
     @app.get("/api/voice/machine/{mid}.ogg")
     async def voice_for_machine(mid: str, lang: str | None = None) -> Response:
         """The owner screen's "suno": this machine's alert text, read aloud from the same template."""
