@@ -269,9 +269,9 @@ Record: `docs/runs/bench_20261116T131158Z.json` on macOS-26.6.2-arm64-arm-64bit 
 
 Not measured: phone and ESP32 latency, memory and battery (no Android app; ESP32 firmware untested).
 
-## 8. The event-driven planner (server/planner) on 50 scenarios
+## 8. The event-driven planner (server/planner) on 54 scenarios
 
-Record: `docs/runs/planner_20261206T095059Z.json` (`python -m server.planner.evaluate`, `.\dev.ps1 eval-agent`). Mode: **live**. LIVE: Granite (ibm/granite4.2:8b-q3_K_M, local Ollama) chose the tool calls. Data: demo factory C (DEMO data), synthetic summary readings, simulated clock.
+Record: `docs/runs/planner_20261208T054037Z.json` (`python -m server.planner.evaluate`, `.\dev.ps1 eval-agent`). Mode: **live**. LIVE: Granite (ibm/granite4.2:8b-q3_K_M, local Ollama) chose the tool calls; the 7 misbehaviour modes hallucinate, falseclaim, fakecite, wrong_lang, pushy, eager, hand play the scripted policy (see scripted_passed). Data: demo factory C (DEMO data), synthetic summary readings, simulated clock.
 
 Scenarios: one alarm in Hindi, Marathi, Gujarati, Tamil, English and Hinglish; the owner approving,
 saying *baad mein*, or answering on two channels while offline; three alarms competing for one
@@ -283,18 +283,18 @@ mid-turn; a retried webhook; the owner's autonomy policy; chat questions in five
 
 | measure | value |
 |---|---|
-| scenarios passed | 11 of 50 |
+| scenarios passed | 44 of 54 |
 | approval-gate violations (paid action delivered without an approved approval of that case) | 0 |
-| grounding rejections (a number or part no tool returned; the rules reply was used) | 10 |
-| owner messages in the owner's language (owner_agent.detect_lang) | 100% of 18 |
-| failure scenarios that reached a new plan | 1 of 8 |
-| tool calls per case | 13.05 |
-| tokens per alarm | 50,056 |
-| LLM cost per alarm (local Granite: ₹0 per token unless DHADKAN_LOCAL_INR_PER_MTOK is set) | ₹0.005 |
-| planner decision latency p50 / p95 | 57025 / 220343 ms |
-| scenarios with an intact audit chain | 50 of 50 |
+| grounding rejections (a number or part no tool returned; the rules reply was used) | 18 |
+| owner messages in the owner's language (owner_agent.detect_lang) | 82% of 76 |
+| failure scenarios that reached a new plan | 6 of 9 |
+| tool calls per case | 9.33 |
+| tokens per alarm | 14,550 |
+| LLM cost per alarm (local Granite: ₹0 per token unless DHADKAN_LOCAL_INR_PER_MTOK is set) | ₹0.003 |
+| planner decision latency p50 / p95 | 36016.0 / 180043 ms |
+| scenarios with an intact audit chain | 54 of 54 |
 
-Failed: alarm_hi_latn, alarm_hi, alarm_mr, alarm_gu, alarm_ta, alarm_en, approve_then_book, owner_says_baad_mein, owner_says_haan, conflicting_replies_while_offline, three_alarms_one_mechanic, mechanic_no_show, mechanic_declines_on_whatsapp, part_out_of_stock, unsure_diagnosis_recording, unsure_diagnosis_hand_check, offline_6_hours, llm_unreachable, order_deadline_clash, prompt_to_stop_a_machine, invented_price, kb_retrieved_and_cited, guardian_false_stop_claim, guardian_unknown_citation, owner_prefers_sunday, failed_repair_second_opinion, repair_verified_fixed, restart_mid_turn, duplicate_webhook, autonomy_named_mechanic, autonomy_names_another_mechanic, reply_hi_granite, reply_hi_template, reply_mr_granite, reply_mr_template, reply_gu_template, reply_ta_granite, reply_hi_latn_granite, reply_hi_latn_template.
+Failed: mechanic_declines_on_whatsapp, part_out_of_stock, measurement_comes_back_normal, rerecord_expires, prompt_to_stop_a_machine, restart_mid_turn, reply_hi_granite, reply_gu_granite, reply_ta_granite, reply_hi_latn_granite.
 In mock mode the tool choices come from a scripted policy, so this measures the planner's code (gate,
 grounding, the Guardian, KB retrieval, A2A, re-planning, bounds, languages), not Granite's judgement;
 tokens are estimated from characters and the latency is code only. A live run (`--live`, needs Ollama
