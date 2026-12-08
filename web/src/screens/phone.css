@@ -229,3 +229,20 @@
   display: block;
   margin-top: 6px;
 }
+
+.ph-why {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.ph-why li {
+  margin: 2px 0;
+}
+/* the check inside the app's "Record with phone" panel (web/src/ui/PhonePanel.tsx) */
+.ph.ph-embed {
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  background: transparent;
+}
