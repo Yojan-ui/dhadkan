@@ -166,3 +166,42 @@ def test_every_follow_up_goes_out_in_the_demo_language(demo_kn, lang, monkeypatc
     assert {"details", "flow", "reminder", "current"} <= kinds, kinds  # every follow-up path ran
     bad = [(t[:80], why) for t in texts if (why := wrong_language(t, lang))]
     assert not bad, (lang, bad)
+
+
+@needs_ims
+def test_a_slow_voice_note_never_holds_up_the_alert(demo_kn, monkeypatch):
+    """8 Dec: with the big natural voice loading, the alert text and the before/now image waited for the voice and
+    only the flow's message reached the judge. Now the alert goes at once and the voice note follows."""
+    import threading
+    import time
+
+    from server import owner_alerts
+
+    _, _, live, rec = demo_kn
+    a = live.alerts
+    gate = threading.Event()
+
+    def slow_voice(template, mid, lang, text):
+        gate.wait(5)
+        return [{"path": "voice.ogg", "mime": "audio/ogg", "caption": "", "voice": True}]
+
+    monkeypatch.setattr(owner_alerts, "VOICE_WAIT_S", 0.05)
+    monkeypatch.setattr(a, "voice_media", slow_voice)
+    monkeypatch.setattr(
+        a, "media", lambda mid: [{"path": "spec.png", "mime": "image/png", "caption": "before | now"}]
+    )
+    before = len(rec.sent)
+    t0 = time.monotonic()
+    got = a.send_for(MID, to=JUDGE, lang="kn")
+    assert time.monotonic() - t0 < 2 and got["status"] not in ("held", "digest")
+    a.notifier.retry()
+    first = rec.sent[before:]
+    assert first and first[0]["media"] == ["image/png"] and not wrong_language(first[0]["text"], "kn")
+    gate.set()
+    for _ in range(50):
+        a.notifier.retry()
+        if any("audio/ogg" in s["media"] for s in rec.sent[before:]):
+            break
+        time.sleep(0.05)
+    voice = [s for s in rec.sent[before:] if "audio/ogg" in s["media"]]
+    assert voice and voice[0]["to"] == first[0]["to"]

@@ -155,7 +155,8 @@ T: dict[str, dict[str, str]] = {
 
 def _more_langs() -> None:
     """The reply lines in the owner languages T does not carry itself (server/agent_reply_langs.yaml), so a
-    Bengali or Bodo owner (or a judge who picked one in Demo mode) is answered in that language, not Hinglish."""
+    Bengali or Bodo owner (or a judge who picked one in Demo mode) is answered in that language, not Hinglish.
+    """
     import yaml
 
     from .config import ROOT
@@ -553,7 +554,9 @@ def on_alarm(live: Any, mid: str, alert: bool = False) -> dict[str, Any]:
     decision of the trace), then the planner (Granite, or the rules without it) takes the next step.
     """
     f = live.c.machines[mid]["factory"]
-    lang = live.alerts.owner_lang(mid)  # Demo mode's choice first: every one of the 31 languages has its lines
+    lang = live.alerts.owner_lang(
+        mid
+    )  # Demo mode's choice first: every one of the 31 languages has its lines
     lang = lang if lang in T["why"] else "en"
     brain = getattr(live, "brain", None)
     if brain is None:  # no planner attached (some tests): the fixed plan alerts and the rules reply

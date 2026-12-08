@@ -112,7 +112,8 @@ class Flow:
 
     def lang(self, mid: str | None = None, role: str = "owner") -> str:
         """The language of a message about `mid`: Demo mode's choice for that machine (every message of the demo goes
-        to the judge's phone, whatever the role tag says), else the contact's own language from contacts.yaml."""
+        to the judge's phone, whatever the role tag says), else the contact's own language from contacts.yaml.
+        """
         over = getattr(self.live.alerts, "lang_override", {}).get(mid) if mid else None
         lang = over or str(self.cfg["contacts"].get(role, {}).get("language") or "hi_latn")
         return lang if lang in FLOW_TEXT else "en"
@@ -120,11 +121,20 @@ class Flow:
     def what(self, mid: str, lang: str) -> str:
         """What is wrong, in `lang` (the diagnosis card), or the unknown-fault line."""
         c = self.card(mid, lang) or {}
-        return (c.get("what") or {}).get(lang) or (c.get("unknown") or {}).get(lang) or self.diagnosis(mid).get("what") or ""
+        return (
+            (c.get("what") or {}).get(lang)
+            or (c.get("unknown") or {}).get(lang)
+            or self.diagnosis(mid).get("what")
+            or ""
+        )
 
     def part(self, mid: str, lang: str) -> str:
         c = self.card(mid, lang) or {}
-        return ((c.get("fix") or {}).get("part") or {}).get(lang) or self.diagnosis(mid).get("part") or "inspection only"
+        return (
+            ((c.get("fix") or {}).get("part") or {}).get(lang)
+            or self.diagnosis(mid).get("part")
+            or "inspection only"
+        )
 
     def display(self, mid: str) -> dict[str, str]:
         m = self.live.c.machines[mid]
@@ -566,7 +576,13 @@ class Flow:
             )
             return {"choice": "mechanic_accepted"}
         if t["expects"] == "reserve" and choice == "1":
-            self.send(mid, "dealer", "[Dealer] " + say(self.lang(mid, "dealer"), "dealer_ok"), stage=t["stage"], by="flow")
+            self.send(
+                mid,
+                "dealer",
+                "[Dealer] " + say(self.lang(mid, "dealer"), "dealer_ok"),
+                stage=t["stage"],
+                by="flow",
+            )
             return {"choice": "dealer_reserved"}
         return {"choice": choice, "role": role}
 
@@ -596,7 +612,13 @@ class Flow:
         addr = self.cfg["factory"]["address"]
         fname, slot = self.cfg["factory"]["name"], mech["free_slot"]
         lo, ld, lm = self.lang(mid), self.lang(mid, "dealer"), self.lang(mid, "mechanic")
-        self.send(mid, "owner", "[Owner] " + say(lo, "booked", mech=mech["name"], slot=slot), stage=t["stage"], by="flow")
+        self.send(
+            mid,
+            "owner",
+            "[Owner] " + say(lo, "booked", mech=mech["name"], slot=slot),
+            stage=t["stage"],
+            by="flow",
+        )
         self.send(mid, "dealer", "[Dealer] " + say(ld, "dealer_ask", dealer=self.contact("dealer")["name"], factory=fname,
                   part=self.part(mid, ld) if ld != "hi_latn" and dx.get("part") else part, qty=qty, slot=slot, stock=stock["stock"]),
                   stage=t["stage"], by="flow", expects="reserve")  # fmt: skip
@@ -673,7 +695,9 @@ class Flow:
     def _ask_agent(self, mid: str, text: str) -> dict[str, Any]:
         from .. import owner_agent
 
-        over = getattr(self.live.alerts, "lang_override", {}).get(mid)  # Demo mode: answer in the language picked
+        over = getattr(self.live.alerts, "lang_override", {}).get(
+            mid
+        )  # Demo mode: answer in the language picked
         out = owner_agent.chat(
             self.live, text or self.display(mid)["name"], self.live.c.machines[mid]["factory"], over
         )
