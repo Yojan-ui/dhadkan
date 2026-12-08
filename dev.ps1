@@ -11,7 +11,7 @@
   Tasks: setup data data-more more-data bearings before-after classifiers demo-data train results demo demo-ims serve dev
          test lint fmt clean compare rul
          mill mill-pack eval-agent llm-check kb-build
-         kb-search demo-agents tunnel live-trial fan-trial voice-models
+         kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples
          tts-eval wa-web lyzr-setup device-key help.  $env:PORT overrides the port (default 8600).
   Exits non-zero when any step fails.
 #>
@@ -144,12 +144,13 @@ switch ($Task) {
     "live-trial" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.live_trial") + $Rest) }
     "fan-trial" { Assert-Venv; Invoke-Native $Py (@("-m", "tools.fan_trial") + $Rest) }
     "voice-models" {
-        # optional: voice notes. CPU torch (PyTorch's CPU index), sherpa-onnx, transformers, then the models
+        # optional: voice notes. CPU torch (PyTorch's CPU index), Indic Parler-TTS, sherpa-onnx, transformers, then the models
         Assert-Venv
         Invoke-Native $Py @("-m", "pip", "install", "-q", "torch", "--index-url", "https://download.pytorch.org/whl/cpu")
         Invoke-Native $Py @("-m", "pip", "install", "-q", "-r", (Join-Path $Root "requirements-voice.txt"))
         Invoke-Native $Py @("-m", "scripts.fetch_voice_models")
     }
+    "voice-samples" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.voice_samples") + $Rest) }
     "tts-eval" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.tts_eval") + $Rest) }
     "kb-search" { Assert-Venv; Invoke-Native $Py (@("-m", "server.kb", "search") + $Rest) }
     "mill" { Assert-Venv; Invoke-Native $Py @("-m", "server.flourmill", "--auto") }
