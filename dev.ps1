@@ -9,7 +9,7 @@
   .\dev.ps1 demo-ims     # Digital Twin + NASA IMS bearing failure + agent (what npm run demo runs)
 
   Tasks: setup data data-more more-data bearings before-after classifiers demo-data train results demo demo-ims serve dev
-         test lint fmt clean compare rul
+         test lint fmt clean compare rul bench-before bench
          mill mill-pack eval-agent llm-check kb-build
          kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples
          tts-eval wa-web lyzr-setup device-key help.  $env:PORT overrides the port (default 8600).
@@ -108,6 +108,12 @@ switch ($Task) {
         finally { if (-not $backend.HasExited) { Stop-Process -Id $backend.Id -Force } }
     }
     "compare" { Assert-Venv; Invoke-Native $Py @("-m", "edge.compare") }
+    "bench-before" { Assert-Venv; Invoke-Native $Py @("-m", "edge.dcase_official", "before") }
+    "bench" {
+        Assert-Venv
+        Invoke-Native $Py @("-m", "pip", "install", "-q", "-r", "requirements-bench.txt")
+        Invoke-Native $Py @("-u", "-m", "edge.idclf", "--seeds", "0", "1", "2")
+    }
     "rul" { Assert-Venv; Invoke-Native $Py @("-m", "edge.rul") }
     "data-more" { Assert-Venv; Invoke-Native $Py @("-m", "data.real", "dcase2020-full", "dcase2020-eval", "femto", "xjtu") }
     "bearings" { Assert-Venv; Invoke-Native $Py @("-m", "edge.bearings") }

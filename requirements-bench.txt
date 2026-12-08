@@ -1,0 +1,2 @@
+# Benchmark training only (make bench / .\dev.ps1 bench): never needed by the app or the edge box.
+torch==2.15.0
