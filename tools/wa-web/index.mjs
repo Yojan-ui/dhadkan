@@ -19,7 +19,12 @@
 import http from "node:http";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from "@whiskeysockets/baileys";
+import makeWASocket, {
+  DisconnectReason,
+  downloadMediaMessage,
+  fetchLatestBaileysVersion,
+  useMultiFileAuthState,
+} from "@whiskeysockets/baileys";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
 
@@ -68,17 +73,31 @@ const bare = (id) => String(id || "").split(":")[0].split("@")[0];
 // WhatsApp may address a chat by a private "lid" instead of the phone number; use the number when given
 const phoneOf = (key) => bare([key.senderPn, key.remoteJidAlt, key.participantPn, key.remoteJid].find((j) => String(j || "").endsWith("@s.whatsapp.net")) || key.remoteJid);
 
+const MAX_AUDIO = 5_000_000; // bytes; a voice note is ~10 kB a second, so this is minutes of speech
+
 async function forward(msg) {
   const text = msg.message?.conversation || msg.message?.extendedTextMessage?.text;
-  if (!text) return;
+  const voice = msg.message?.audioMessage; // a voice note (or an audio file) the owner sent back
+  if (!text && !voice) return;
   const from = msg.key.fromMe ? bare(sock.user?.id) : phoneOf(msg.key);
+  const body = { from, id: msg.key.id };
+  if (text) body.text = text;
+  else {
+    try {
+      const buf = await downloadMediaMessage(msg, "buffer", {}, { logger, reuploadRequest: sock.updateMediaMessage });
+      if (buf.length > MAX_AUDIO) return console.log(`voice note from +${from.slice(0, 2)}...${from.slice(-3)} too long, skipped`);
+      body.audio = { data: buf.toString("base64"), mime: voice.mimetype || "audio/ogg" };
+    } catch (e) {
+      return console.log(`could not download a voice note: ${e.message}`);
+    }
+  }
   try {
     const r = await fetch(`${DHADKAN_URL}/webhooks/waweb`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}) },
-      body: JSON.stringify({ from, text, id: msg.key.id }),
+      body: JSON.stringify(body),
     });
-    console.log(`reply from +${from.slice(0, 2)}...${from.slice(-3)} -> Dhadkan (${r.status})`);
+    console.log(`${text ? "reply" : "voice note"} from +${from.slice(0, 2)}...${from.slice(-3)} -> Dhadkan (${r.status})`);
   } catch (e) {
     console.log(`could not reach Dhadkan at ${DHADKAN_URL}: ${e.message}`);
   }
