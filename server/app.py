@@ -43,7 +43,7 @@ from edge.config import latest_eval as merged_eval
 from edge.outbox import Outbox
 from edge.runtime import EdgeModel
 
-from . import agent, auth, costs, diagnosis, folk, forecast, provider, registry, report, route
+from . import agent, auth, costs, diagnosis, folk, forecast, provider, public, registry, report, route
 from . import explain as sound
 from .config import NODE_DB, VOICE_NOTE, WEB_DIST
 from .notify import env, whatsapp
@@ -1160,6 +1160,8 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if stream:
             tasks["loop"] = asyncio.create_task(hub.loop())
+        if public.on() and public.reset_minutes() > 0:
+            tasks["public_reset"] = asyncio.create_task(public_reset_loop())
         yield
         for t in tasks.values():
             t.cancel()
@@ -1186,7 +1188,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
 
     @app.get("/api/meta")
     def meta() -> dict[str, Any]:
-        return live.meta()
+        return {**live.meta(), "site": public.info()}
 
     @app.get("/api/state")
     def state() -> dict[str, Any]:
@@ -1327,6 +1329,9 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
     @app.post("/api/demo", dependencies=[Depends(auth.owner)])
     async def demo(body: DemoIn) -> dict[str, Any]:
         """Demo mode: replay the NASA IMS bearing failure on Loom 1 and alert `to` on WhatsApp."""
+        return await start_demo(body)
+
+    async def start_demo(body: DemoIn) -> dict[str, Any]:
         for name in ("replay", "demo"):
             t = tasks.get(name)
             if t and not t.done():
@@ -1347,6 +1352,16 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             raise HTTPException(409, f"WhatsApp not sent: {link['hint']}, then start Demo mode again.")
         tasks["demo"] = asyncio.create_task(live.run_ims_demo(to, body.lang))
         return {"on": True, "to": bool(to), "provider": live.alerts.provider}
+
+    async def public_reset_loop() -> None:
+        """Public site only (server/public.py): restart the DEMO every few minutes, from a clean state."""
+        while True:
+            await asyncio.sleep(public.reset_minutes() * 60)
+            try:
+                await start_demo(DemoIn(on=False))
+                await start_demo(DemoIn(on=True, lang="hi_latn"))
+            except Exception as e:  # a failed restart must not stop the site; the next one tries again
+                print(f"public demo restart failed: {type(e).__name__}: {e}", flush=True)
 
     @app.post("/api/demo/curveball/{kind}", dependencies=[Depends(auth.owner)])
     async def curveball(kind: str) -> dict[str, Any]:
@@ -1602,6 +1617,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         request: Request, factory: str | None = None, lang: str | None = None
     ) -> dict[str, Any]:
         """A voice note (raw audio body): local Whisper -> the same agent. lang = Whisper's language hint."""
+        public.no_voice_upload()
         from . import folk, owner_agent
 
         raw = await request.body()
@@ -1866,6 +1882,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
     async def voice_try(request: Request, lang: str = "hi") -> dict[str, Any]:
         """The site's "try a voice reply": a recording (raw audio body, WAV from the browser) heard by the same
         speech-to-text and rules as an owner's WhatsApp voice note. Changes nothing and sends nothing."""
+        public.no_voice_upload()
         from . import stt, voice_reply
 
         if lang not in diagnosis.LANGS:
