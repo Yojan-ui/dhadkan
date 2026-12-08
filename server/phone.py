@@ -175,7 +175,9 @@ def mel_hz() -> list[float]:
     return [float(x) for x in librosa.mel_frequencies(n_mels=N_MELS + 2, fmin=0, fmax=SR / 2)[1:-1]]
 
 
-def sound_change(band_z: list[float] | None, mtype: str) -> dict[str, Any] | None:
+def sound_change(
+    band_z: list[float] | None, mtype: str, band_db: list[float] | None = None
+) -> dict[str, Any] | None:
     """The band furthest from this machine's own normal, in plain words, and the faults it often means."""
     from . import explain
 
@@ -193,12 +195,32 @@ def sound_change(band_z: list[float] | None, mtype: str) -> dict[str, Any] | Non
     key = word if louder else "quieter"
     faults = (PUMP_FAULTS if mtype == "pump" else {}).get(key) or BAND_FAULTS[key]
     hint = explain.words()["louder"][word] if louder else explain.words()["quieter"]
+    db = round(float(np.mean(band_db[lo : hi + 1])), 1) if band_db else None
     return {"word": word, "louder": louder, "lo_hz": round(hz[lo]), "hi_hz": round(hz[hi]), "hint": hint,
-            "faults": list(faults)}  # fmt: skip
+            "db": db, "faults": list(faults)}  # fmt: skip
+
+
+def why_text(why: dict[str, Any]) -> str:
+    """Why the verdict, in numbers: the band that moved (Hz, dB against this machine's own normal), the detector's
+    score and the classifier's second opinion. Numbers and model names only, the same in every language."""
+    parts = []
+    ch = why.get("change")
+    if ch:
+        khz = lambda x: f"{x / 1000:.1f} kHz" if x >= 1000 else f"{x} Hz"  # noqa: E731
+        db = f" {ch['db']:+.0f} dB" if ch.get("db") is not None else ""
+        parts.append(f"{khz(ch['lo_hz'])}-{khz(ch['hi_hz'])}{db}")
+    if why.get("risk") is not None:
+        r = why["risk"]
+        parts.append(f"detector {r:.2f}×" if r < 100 else "detector >100×")
+    c = why.get("classifier")
+    if c:
+        parts.append(f"classifier: {c['says']} {round(c['p_faulty'] * 100)}%")
+    return " · ".join(parts)
 
 
 def verdict(name: str, mtype: str, risk: float | None, flagged: bool, done: int, target: int,
-            band_z: list[float] | None, lang: str) -> dict[str, Any]:  # fmt: skip
+            band_z: list[float] | None, lang: str, band_db: list[float] | None = None,
+            classifier: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
     """What a check says: still learning (honest about how many more), sounds normal, or sounds off (likely X)."""
     kb = diagnosis.load()
     say = lambda t: t.get(lang) or t["en"]  # noqa: E731
@@ -206,9 +228,12 @@ def verdict(name: str, mtype: str, risk: float | None, flagged: bool, done: int,
         left = max(0, target - done)
         return {"kind": "learning", "left": left, "done": done, "target": target,
                 "text": say(SAY_LEARNING).format(m=name, done=done, target=target)}  # fmt: skip
+    change = sound_change(band_z, mtype, band_db)
+    clf = {k: classifier[k] for k in ("says", "p_faulty", "confidence")} if classifier else None
+    why = {"risk": round(risk, 2), "change": change, "classifier": clf}
     if not flagged:
-        return {"kind": "normal", "risk": round(risk, 2), "text": say(SAY_OK).format(m=name)}
-    change = sound_change(band_z, mtype)
+        return {"kind": "normal", "risk": round(risk, 2), "text": say(SAY_OK).format(m=name),
+                "why": {**why, "change": None}, "why_text": why_text({**why, "change": None})}  # fmt: skip
     faults = (change or {}).get("faults") or []
     names = [kb["faults"][f]["name"].get(lang) or kb["faults"][f]["name"]["en"] for f in faults]
     lines = [say(SAY_OFF).format(m=name)]
@@ -217,7 +242,7 @@ def verdict(name: str, mtype: str, risk: float | None, flagged: bool, done: int,
     else:
         lines.append(say(SHOW_MECHANIC))
     return {"kind": "off", "risk": round(risk, 2), "change": change, "likely": faults, "likely_names": names,
-            "text": " ".join(lines)}  # fmt: skip
+            "text": " ".join(lines), "why": why, "why_text": why_text(why)}  # fmt: skip
 
 
 ACTIVE: "PhoneChecks | None" = None  # this process's phone checks, for link_for (the planner's tools)
@@ -285,6 +310,7 @@ class PhoneChecks:
         self.db = brain.store.db
         self.db.executescript(SCHEMA)
         self.db.commit()
+        self.evidence: dict[str, dict[str, Any]] = {}  # machine -> the last check's band dB and classifier
         ACTIVE = self
 
     # ------------------------------------------------------------------ stickers
@@ -313,6 +339,10 @@ class PhoneChecks:
 
     def link(self, mid: str, base: str) -> str:
         return f"{base}/record?m={quote(mid)}#t={self.token(mid)}"
+
+    def app_link(self, mid: str, base: str) -> str:
+        """The whole app on the phone, with the "Record with phone" panel open on this machine."""
+        return f"{base}/?panel=record&rm={quote(mid)}#t={self.token(mid)}"
 
     def stickers(self, base: str) -> list[dict[str, Any]]:
         import segno
@@ -391,6 +421,8 @@ class PhoneChecks:
             f.start(mid, device, quick=True, target=BASELINE_CHECKS * WINDOWS, source="phone")
         learned_by = f.rows[mid].get("device")
         res = f.readings(mid, windows(audio, sr), device, seq, ts=ts)
+        self.evidence[mid] = {"band_db": self.band_db(mid, audio),
+                              "classifier": (b.health.get(mid) or {}).get("classifier")}  # fmt: skip
         st = f.status(mid)
         risk = (
             res.get("risk") if st["state"] == "monitoring" and res.get("observation") != "learning" else None
@@ -415,16 +447,31 @@ class PhoneChecks:
 
     def _out(self, mid: str, row: dict[str, Any], duplicate: bool) -> dict[str, Any]:
         h = self.b.health.get(mid, {})
-        st = self.state(mid)
-        m = self.b.c.machines[mid]
-        band_z = (self.b.live.cache.get(mid) or {}).get("band_z")
-        say = {lang: verdict(self.name_in(mid, lang), m["type"],
-                             row["risk"], row["flagged"], st["checks"]["done"], st["checks"]["target"], band_z, lang)
-               for lang in ("en", "hi")}  # fmt: skip
+        say = {lang: self.say(mid, row["risk"], row["flagged"], lang) for lang in ("en", "hi")}
         return {"verdict": say["en"], "verdict_hi": say["hi"], "duplicate": duplicate, "check": row, "machine": mid, "name": self.b.c.machines[mid]["name"],
                 "risk": row["risk"], "flagged": row["flagged"], "other_phone": row["other_phone"],
                 "health": {k: h.get(k) for k in ("status", "urgency", "confidence")},
                 "label": LIVE_PHONE, "accel_note": ACCEL_NOTE, **self.state(mid)}  # fmt: skip
+
+    def band_db(self, mid: str, audio: np.ndarray) -> list[float] | None:
+        """Per mel band: this check's loudness minus the machine's learned normal, in dB."""
+        from edge import features
+        from edge.summary import S
+
+        v = self.b.base.versions(mid)
+        if not v:
+            return None
+        learned = np.median(self.b.base.vectors(v[-1]["reading_ids"])[:, S.mel_mean], axis=0)
+        now = features.log_mel(audio).mean(axis=1)
+        return np.round(10.0 * (now - learned), 1).tolist()
+
+    def say(self, mid: str, risk: float | None, flagged: bool, lang: str) -> dict[str, Any]:
+        m = self.b.c.machines[mid]
+        st = self.state(mid)
+        ev = self.evidence.get(mid) or {}
+        return verdict(self.name_in(mid, lang), m["type"], risk, flagged, st["checks"]["done"], st["checks"]["target"],
+                       (self.b.live.cache.get(mid) or {}).get("band_z"), lang, ev.get("band_db"),
+                       ev.get("classifier"))  # fmt: skip
 
     # ------------------------------------------------------------------ the verdict on WhatsApp
     def name_in(self, mid: str, lang: str) -> str:
@@ -466,13 +513,10 @@ class PhoneChecks:
             to = owner_phone(alerts, m["factory"], mid)
         lang = target["lang"] or alerts.owner_lang(mid)
         lang = lang if lang in diagnosis.LANGS else "en"
-        name = self.name_in(mid, lang)
-        st = self.state(mid)
-        v = verdict(name, m["type"], out["risk"], out["flagged"], st["checks"]["done"], st["checks"]["target"],
-                    (self.b.live.cache.get(mid) or {}).get("band_z"), lang)  # fmt: skip
-        r = out["risk"]
-        score = "" if r is None else f" ({r:.2f}×)" if r < 100 else " (>100×)"
-        body = f"Dhadkan · {LIVE_PHONE}{score}\n{v['text']}"
+        v = self.say(mid, out["risk"], out["flagged"], lang)
+        body = f"Dhadkan · {LIVE_PHONE}\n{v['text']}"
+        if v.get("why_text"):
+            body += f"\n({v['why_text']})"
         if off and (link := link_for(mid)):
             body += f"\n{OPEN_LINK.get(lang, OPEN_LINK['en'])} {link}"
         a = alerts.notifier.send(machine=mid, factory=m["factory"], severity="phone_check", to=to, lang=lang,
@@ -609,7 +653,7 @@ def router(brain: Any) -> APIRouter:
         mids = [m for m in ph.machines() if not m["recorder"]]
         mid = machine if machine in brain.c.machines else (next(iter(brain.live.alerts.contact_override), None)
                                                             or (mids[0]["id"] if mids else None))  # fmt: skip
-        url = ph.link(mid, base) if base and mid else None
+        url = ph.app_link(mid, base) if base and mid else None
         qr = (
             segno.make(url, error="m").svg_inline(scale=5, dark="#111", light="#fff", border=2)
             if url

@@ -32,7 +32,20 @@ export interface Verdict {
   left?: number;
   risk?: number;
   likely?: string[];
-  change?: { word: string; louder: boolean; lo_hz: number; hi_hz: number; hint: string } | null;
+  change?: {
+    word: string;
+    louder: boolean;
+    lo_hz: number;
+    hi_hz: number;
+    hint: string;
+    db: number | null;
+  } | null;
+  why?: {
+    risk: number;
+    change: Verdict["change"];
+    classifier: { says: "faulty" | "healthy"; p_faulty: number; confidence: string } | null;
+  };
+  why_text?: string;
 }
 export interface WaSent {
   to: string;

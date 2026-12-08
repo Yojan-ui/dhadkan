@@ -10,6 +10,7 @@ import {
   usePwa,
   type CheckOut,
   type PhoneMachine,
+  type Verdict,
 } from "./usePhoneCheck";
 import "./phone.css";
 
@@ -34,11 +35,7 @@ function Verdict({ r, lang }: { r: CheckOut; lang: Lang }) {
     <div className={`ph-verdict ${v.kind === "off" ? "flag" : ""}`} aria-live="polite">
       <b className="ph-head">{head}</b>
       <span>{v.text}</span>
-      {r.risk !== null && (
-        <small className="ph-muted">
-          {Math.max(0, r.risk).toFixed(2)} {p("score", lang)}
-        </small>
-      )}
+      {v.why && <Why why={v.why} lang={lang} />}
       {r.whatsapp && (
         <small className="ph-muted">
           {r.whatsapp.status === "queued" || r.whatsapp.status === "sent"
@@ -54,7 +51,36 @@ function Verdict({ r, lang }: { r: CheckOut; lang: Lang }) {
   );
 }
 
-/** The check itself: shared by /record and the fan trial. */
+const khz = (x: number) => (x >= 1000 ? `${(x / 1000).toFixed(1)} kHz` : `${x} Hz`);
+
+/** Why the verdict: what changed in the sound, the detector against this machine's normal, the classifier. */
+function Why({ why, lang }: { why: NonNullable<Verdict["why"]>; lang: Lang }) {
+  const ch = why.change;
+  const c = why.classifier;
+  return (
+    <ul className="ph-why">
+      {ch && (
+        <li>
+          <b>{p("whySound", lang)}</b> {ch.word} ({khz(ch.lo_hz)}–{khz(ch.hi_hz)})
+          {ch.db !== null ? ` ${ch.db > 0 ? "+" : ""}${ch.db.toFixed(0)} dB` : ""} {p("vsNormal", lang)} ·{" "}
+          {ch.hint}
+        </li>
+      )}
+      <li>
+        <b>{p("whyDetector", lang)}</b> {why.risk < 100 ? why.risk.toFixed(2) : ">100"} {p("score", lang)}
+      </li>
+      {c && (
+        <li>
+          <b>{p("whyClassifier", lang)}</b>{" "}
+          {c.says === "faulty" ? p("clfFaulty", lang) : p("clfHealthy", lang)} {Math.round(c.p_faulty * 100)}%
+          ({c.confidence})
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/** The check itself: shared by /record, the fan trial and the app's "Record with phone" panel. */
 export function CheckPanel({
   machine,
   lang,
