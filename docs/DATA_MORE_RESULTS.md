@@ -60,24 +60,24 @@ Recall and false alarms at the alarm level (risk >= 1). In %.
 
 ## Early warning on run-to-failure bearings
 
-Record: `docs/runs/bearings_20261207T115317Z.json`. Rule before: 3-snapshot mean >= 1.0 held 6 snapshots. Rule after (chosen on calibration bearings only): smoothed over 3 snapshots >= 8.0 held 3.
-Lead share = (end of run - first alarm) / life. Early-alarm share = alarm on between the healthy start and half the life (a proxy for false alarms: no set labels when wear began).
+Record: `docs/runs/bearings_20261208T021845Z.json`. Three systems on the same bearings: **before** = health score v1 with the dashboard's old rule (smoothed over 3 snapshots >= 1.0 held 6); **PR #51** = v1 with the rule chosen on calibration bearings (smoothed over 3 snapshots >= 8.0 held 3); **now** = v2 (robust healthy baseline, spread floor 0.05 log10) with same-shaft attribution (a bearing keeps its alarm only at >= 0.5 x the loudest on its shaft) and the rule chosen on calibration bearings (smoothed over 3 snapshots >= 8.0 held 3).
+Lead share = (end of run - first alarm) / life. Early-alarm share = alarm on between the healthy start and half the life (counts real early wear as false). Quiet-alarm share = the same window, cut where the bearing's broadband RMS first reaches 1.5x its healthy level (the nearest thing to a false-alarm rate these sets allow; no set labels when wear began). Mean over bearings.
 
-| bearings | n | warned before -> after | median lead (h) | median lead share | early-alarm share |
-|---|---|---|---|---|---|
-| ims_only | 4 | 4 -> 4 | 620.836 -> 57.416 | 0.75 -> 0.1 | 0.4662 -> 0.0 |
-| calibration | 10 | 10 -> 10 | 5.271 -> 2.843 | 0.812 -> 0.051 | 0.6267 -> 0.003 |
-| held_out | 26 | 26 -> 25 | 2.949 -> 0.978 | 0.82 -> 0.402 | 0.7736 -> 0.1518 |
-| all | 36 | 36 -> 35 | 3.425 -> 1.617 | 0.82 -> 0.341 | 0.7328 -> 0.1105 |
-| FEMTO-ST PRONOSTIA | 17 | 17 -> 16 | 2.936 -> 0.232 | 0.835 -> 0.141 | 0.7108 -> 0.0384 |
-| NASA IMS | 4 | 4 -> 4 | 620.836 -> 57.416 | 0.75 -> 0.1 | 0.4662 -> 0.0 |
-| XJTU-SY | 15 | 15 -> 15 | 2.383 -> 1.65 | 0.868 -> 0.437 | 0.8288 -> 0.2216 |
+| bearings | n | warned before / PR #51 / now | median lead (h) | median lead share | early-alarm share | quiet-alarm share | bearings with quiet alarms |
+|---|---|---|---|---|---|---|---|
+| ims_only | 4 | 4 / 4 / 4 | 620.836 / 57.416 / 52.5 | 0.75 / 0.1 / 0.098 | 0.4662 / 0.0 / 0.0 | 0.4662 / 0.0 / 0.0 | 4 / 0 / 0 |
+| calibration | 10 | 10 / 10 / 10 | 5.271 / 2.843 / 1.511 | 0.812 / 0.051 / 0.045 | 0.6267 / 0.003 / 0.0 | 0.5959 / 0.0046 / 0.0 | 10 / 1 / 0 |
+| held_out | 26 | 26 / 25 / 25 | 2.949 / 0.978 / 0.858 | 0.82 / 0.402 / 0.304 | 0.7736 / 0.1518 / 0.092 | 0.7411 / 0.1063 / 0.0527 | 25 / 8 / 5 |
+| all | 36 | 36 / 35 / 35 | 3.425 / 1.617 / 0.858 | 0.82 / 0.341 / 0.216 | 0.7328 / 0.1105 / 0.0664 | 0.7008 / 0.078 / 0.0381 | 35 / 9 / 5 |
+| FEMTO-ST PRONOSTIA | 17 | 17 / 16 / 16 | 2.936 / 0.232 / 0.05 | 0.835 / 0.141 / 0.032 | 0.7108 / 0.0384 / 0.0002 | 0.648 / 0.0424 / 0.0 | 16 / 3 / 0 |
+| NASA IMS | 4 | 4 / 4 / 4 | 620.836 / 57.416 / 52.5 | 0.75 / 0.1 / 0.098 | 0.4662 / 0.0 / 0.0 | 0.4662 / 0.0 / 0.0 | 4 / 0 / 0 |
+| XJTU-SY | 15 | 15 / 15 / 15 | 2.383 / 1.65 / 1.617 | 0.868 / 0.437 / 0.339 | 0.8288 / 0.2216 / 0.1593 | 0.8231 / 0.1392 / 0.0914 | 15 / 6 / 5 |
 
-IMS test-2 bearings that never failed (every alarm is false), alarm share after the healthy start:
+IMS test-2 bearings that never failed (every alarm is false), alarm share after the healthy start, before / PR #51 / now:
 
-- ims/2nd_test/b2: 36.2% -> 14.6%
-- ims/2nd_test/b3: 85.4% -> 14.3%
-- ims/2nd_test/b4: 45.3% -> 29.0%
+- ims/2nd_test/b2: 36.2% / 14.6% / 0.2%
+- ims/2nd_test/b3: 85.4% / 14.3% / 0.2%
+- ims/2nd_test/b4: 45.3% / 29.0% / 3.7%
 
 ## Healthy or faulty: classifiers on unseen machines
 

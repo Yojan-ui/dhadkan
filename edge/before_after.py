@@ -128,6 +128,63 @@ def compare_section(before: dict[str, Any], after: dict[str, Any], bname: str, a
 
 
 def bearings_section(rec: dict[str, Any], name: str) -> list[str]:
+    if "pr51_rule" not in rec:  # records from before 8 Dec 2026: two systems
+        return _bearings_section_v1(rec, name)
+    r, p, b = rec["chosen_rule"], rec["pr51_rule"], rec["before_rule"]
+    c = rec["constants"]
+
+    def rule(x: dict[str, Any]) -> str:
+        return f"smoothed over {x['smooth_snapshots']} snapshots >= {x['level']} held {x['hold_snapshots']}"
+
+    out = [
+        f"Record: `docs/runs/{name}`. Three systems on the same bearings: **before** = health score v1 with the "
+        f"dashboard's old rule ({rule(b)}); **PR #51** = v1 with the rule chosen on calibration bearings ({rule(p)}); "
+        f"**now** = v2 (robust healthy baseline, spread floor {c['sd_floor_log10']} log10) with same-shaft "
+        f"attribution (a bearing keeps its alarm only at >= {c['shaft_ratio']} x the loudest on its shaft) and the "
+        f"rule chosen on calibration bearings ({rule(r)})"
+        + (
+            "."
+            if r.get("met_limits", True)
+            else f" (NO rule met both limits: early-alarm share <= {r['limits']['early_alarm_share_max']} and "
+            f"warning on >= {r['limits']['warned_share_min']} of the bearings; this is the one with the fewest early alarms)."
+        ),
+        "Lead share = (end of run - first alarm) / life. Early-alarm share = alarm on between the healthy start and "
+        "half the life (counts real early wear as false). Quiet-alarm share = the same window, cut where the "
+        f"bearing's broadband RMS first reaches {c['onset_rms']}x its healthy level (the nearest thing to a "
+        "false-alarm rate these sets allow; no set labels when wear began). Mean over bearings.",
+        "",
+        "| bearings | n | warned before / PR #51 / now | median lead (h) | median lead share | early-alarm share "
+        "| quiet-alarm share | bearings with quiet alarms |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+
+    def three(v: dict[str, Any], k: str) -> str:
+        return " / ".join(str(v[s].get(k)) for s in ("before", "pr51", "after"))
+
+    for g, v in rec["summary"].items():
+        if not v["after"].get("bearings"):
+            continue
+        out.append(
+            f"| {g} | {v['after']['bearings']} | {three(v, 'warned')} | {three(v, 'median_lead_h')} "
+            f"| {three(v, 'median_lead_share')} | {three(v, 'mean_early_alarm_share')} "
+            f"| {three(v, 'mean_quiet_alarm_share')} | {three(v, 'bearings_with_quiet_alarms')} |"
+        )
+    if rec.get("healthy_ims"):
+        out += [
+            "",
+            "IMS test-2 bearings that never failed (every alarm is false), alarm share after the healthy start, "
+            "before / PR #51 / now:",
+            "",
+        ]
+        for n, h in rec["healthy_ims"].items():
+            out.append(
+                f"- {n}: {pct(h['before_alarm_share'])}% / {pct(h['pr51_alarm_share'])}% / "
+                f"{pct(h['after_alarm_share'])}%"
+            )
+    return out
+
+
+def _bearings_section_v1(rec: dict[str, Any], name: str) -> list[str]:
     r, b = rec["chosen_rule"], rec["before_rule"]
     out = [
         f"Record: `docs/runs/{name}`. Rule before: 3-snapshot mean >= {b['level']} held {b['hold_snapshots']} snapshots. "
