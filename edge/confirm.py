@@ -37,6 +37,7 @@ from sklearn.mixture import GaussianMixture
 from .detectors import MIN_ROWS, MachineModel
 from .summary import S
 
+CUSUM_CAP = 10.0  # one reading adds at most this much evidence
 CROSS_CHECK = (
     "rms",
     "spectral",
@@ -55,9 +56,23 @@ class Policy:
     k: int = 1  # strong readings ...
     n: int = 1  # ... among the last n scored readings
     states: bool = False  # learned operating states (False: one normal)
+    # CUSUM mode (drift > 0): evidence S = max(0, S + min(risk, CAP) - drift) adds up over readings; readings the
+    # cross-check does not back (fewer than `agree` detectors) can only lower it. Alarm when S >= h on a reading that
+    # added evidence. A very abnormal reading alarms quickly, a slightly abnormal one only if it keeps coming back.
+    drift: float = 0.0
+    h: float = 0.0
 
     def name(self) -> str:
+        if self.drift > 0:
+            return f"cusum/d{self.drift:g}/h{self.h:g}/A{self.agree}" + ("/states" if self.states else "")
         return f"T{self.threshold:g}/A{self.agree}/{self.k}of{self.n}" + ("/states" if self.states else "")
+
+    def step(self, s: float, risk: float, agree: int | None) -> tuple[float, float]:
+        """One CUSUM step: (new evidence, this reading's contribution)."""
+        c = min(risk, CUSUM_CAP) - self.drift
+        if (agree if agree is not None else 0) < self.agree:
+            c = min(c, 0.0)
+        return max(0.0, s + c), c
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -73,6 +88,19 @@ class Policy:
         pairs = [(r, a) for r, a in zip(risks, agrees, strict=True) if r is not None and np.isfinite(r)]
         if not pairs:
             return {"decision": "ok", "strong": 0, "window": 0, "reason": "no scored reading"}
+        if self.drift > 0:
+            s, c = 0.0, 0.0
+            for r, a in pairs:
+                s, c = self.step(s, float(r), a)
+            last_r = float(pairs[-1][0])
+            if s >= self.h and c > 0:
+                return {"decision": "alarm", "strong": 1, "window": len(pairs), "evidence": round(s, 2),
+                        "reason": f"evidence over the recent readings reached {s:.1f} (alarm at {self.h:g})"}  # fmt: skip
+            if last_r >= 1.0:
+                return {"decision": "rerecord", "strong": 0, "window": len(pairs), "evidence": round(s, 2),
+                        "reason": f"above its alarm level, evidence {s:.1f} of {self.h:g} so far; asking for a fresh recording"}  # fmt: skip
+            return {"decision": "ok", "strong": 0, "window": len(pairs), "evidence": round(s, 2),
+                    "reason": "within its learned normal"}  # fmt: skip
         win = pairs[-self.n :]
         strong = sum(self.strong(r, a) for r, a in win)
         last_r, last_a = win[-1]

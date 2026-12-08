@@ -35,7 +35,14 @@ def test_vectorised_days_match_the_policy_one_reading_at_a_time():
     risk = rng.gamma(1.0, 0.8, 300)
     agree = rng.integers(0, 6, 300)
     plan = np.stack([rng.choice(300, 24, replace=False) for _ in range(50)])
-    for p in (P, TODAY, CHOSEN, Policy(1.0, 0, 3, 5)):
+    for p in (
+        P,
+        TODAY,
+        CHOSEN,
+        Policy(1.0, 0, 3, 5),
+        Policy(agree=2, drift=1.5, h=3.0),
+        Policy(drift=1.0, h=5.0, states=True),
+    ):
         loop = []
         for day in plan:
             dec = [

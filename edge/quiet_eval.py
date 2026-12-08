@@ -33,7 +33,7 @@ import numpy as np
 
 from . import compare, data, scoring
 from .config import MACHINE_TYPES, RUNS
-from .confirm import CHOSEN, CROSS_CHECK, NAIVE, TODAY, OperatingStates, Policy
+from .confirm import CHOSEN, CROSS_CHECK, CUSUM_CAP, NAIVE, TODAY, OperatingStates, Policy
 from .detectors import MachineModel
 from .train import _code_hash, _git_rev
 
@@ -43,6 +43,8 @@ TARGET_DAY_FAR = 0.0  # selection target: no healthy machine-day with an alarm o
 FUSIONS = {"rms": ["rms"], "rms+ae": ["rms", "ae"], "all": list(CROSS_CHECK)}
 THRESHOLDS = (1.0, 1.5, 2.0, 3.0)
 AGREE = (0, 2, 3)  # 1 adds nothing: the alarm detector at >= threshold already backs itself
+CUSUM_DRIFT = (1.0, 1.25, 1.5, 2.0)
+CUSUM_H = (1.0, 2.0, 3.0, 5.0, 8.0)
 PERSIST = ((1, 1), (2, 2), (2, 3), (3, 3), (3, 5), (4, 6))
 
 
@@ -81,11 +83,20 @@ def run_days(p: Policy, risk: np.ndarray, agree: np.ndarray, plan: np.ndarray) -
     if len(plan) == 0:
         return {"alarm_day": float("nan"), "rerecord_per_reading": float("nan"), "first_alarm": float("nan")}
     r, a = risk[plan], agree[plan]
-    s = ((r >= p.threshold) & (a >= p.agree)).astype(int)
-    c = np.cumsum(np.pad(s, ((0, 0), (1, 0))), axis=1)
-    lo = np.maximum(np.arange(1, s.shape[1] + 1) - p.n, 0)
-    win = c[:, 1:] - c[:, lo]
-    alarm = (win >= p.k) & (s == 1)
+    if p.drift > 0:
+        contrib = np.minimum(r, CUSUM_CAP) - p.drift
+        contrib = np.where(a >= p.agree, contrib, np.minimum(contrib, 0.0))
+        ev = np.zeros(len(r))
+        alarm = np.zeros(r.shape, dtype=bool)
+        for j in range(r.shape[1]):
+            ev = np.maximum(0.0, ev + contrib[:, j])
+            alarm[:, j] = (ev >= p.h) & (contrib[:, j] > 0)
+    else:
+        s = ((r >= p.threshold) & (a >= p.agree)).astype(int)
+        c = np.cumsum(np.pad(s, ((0, 0), (1, 0))), axis=1)
+        lo = np.maximum(np.arange(1, s.shape[1] + 1) - p.n, 0)
+        win = c[:, 1:] - c[:, lo]
+        alarm = (win >= p.k) & (s == 1)
     rerec = (r >= 1.0) & ~alarm
     any_alarm = alarm.any(1)
     first = np.where(any_alarm, alarm.argmax(1) + 1, np.nan)
@@ -100,6 +111,8 @@ def policies() -> list[tuple[str, Policy]]:
     out = [("today", TODAY), ("naive", NAIVE)]
     for f, t, a, (k, n), st in itertools.product(FUSIONS, THRESHOLDS, AGREE, PERSIST, (False, True)):
         out.append((f, Policy(threshold=t, agree=a, k=k, n=n, states=st)))
+    for f, d, h, a, st in itertools.product(FUSIONS, CUSUM_DRIFT, CUSUM_H, AGREE, (False, True)):
+        out.append((f, Policy(agree=a, states=st, drift=d, h=h)))
     return out
 
 

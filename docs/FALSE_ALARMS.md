@@ -80,6 +80,27 @@ and say so here: because the held-out machines informed that choice, the held-ou
 The unseen row is (nothing was chosen on it), and so is any new recording, such as the fan trial
 ([FAN_TRIAL.md](FAN_TRIAL.md)).
 
+## Tried: adding up evidence (CUSUM) to win back caught faults
+
+A CUSUM rule adds each reading's excess over a drift to a running total and alarms when the total crosses a line,
+so one very abnormal reading alarms fast and a slightly odd one only if it keeps coming back
+(`Policy(drift=..., h=...)` in edge/confirm.py, 40 settings in the same evaluation). It does not remove the
+trade-off on these machines; it moves it:
+
+| setting | false-alarm days: held-out / unseen / speed change | faulty days caught: held-out / unseen / speed change | readings to alarm (unseen) |
+|---|---|---|---|
+| shipped (states + 2 detectors + 1.5x + 2 of 3) | 0.11 / 0.0 / 0.0 | 62.1 / 67.5 / 79.2 | 6.2 |
+| CUSUM drift 1, line 2, 2 detectors, states | **2.9** / 0.0 / 0.0 | 65.9 / 73.7 / 100 | 3.3 |
+| CUSUM drift 1, line 2, 3 detectors, states | 0.0 / 0.0 / 0.0 | 53.6 / 73.5 / 59.9 | 4.2 |
+| CUSUM drift 1, line 5, states | 0.0 / 0.0 / 0.0 | 54.6 / 66.9 / 100 | 4.7 |
+
+Every CUSUM setting that catches more faults everywhere also false-alarmed on a held-out machine, and the ones
+with no false alarm anywhere catch more in one group and fewer in another. Picking one of them by these tables
+would be tuning on the machines we report, so the shipped rule stays. The real lever is a detector that separates
+healthy from faulty better (the DCASE 2020 winners reach 94-98% AUC on these machines with a machine-ID
+classifier; Dhadkan's loudness detector is at 57-87%): with cleaner scores the same zero-false-alarm rule catches
+more.
+
 ## Limits
 
 - DCASE test recordings are independent 10 s clips, not a time series, so a healthy "day" is a shuffle. In a real
