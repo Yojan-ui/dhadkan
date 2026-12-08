@@ -1842,6 +1842,23 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         return {"enabled": voice.enabled(), "languages": rows,
                 "natural_now": sum(r["sounds"] == "natural" for r in rows), "doc": "docs/VOICE_NOTES.md"}  # fmt: skip
 
+    @app.get("/api/voice/replies")
+    def voice_replies() -> dict[str, Any]:
+        """Owners answering alerts by voice note: the speech-to-text engines on this machine and, per language, who
+        hears it and how complete its spoken-reply words are."""
+        from . import stt, voice_reply
+
+        return {"engines": stt.status(), "languages": voice_reply.coverage(), "doc": "docs/VOICE_REPLIES.md"}
+
+    @app.get("/api/voice/understand")
+    def voice_understand(text: str, lang: str = "hi_latn") -> dict[str, Any]:
+        """What a spoken reply means (the same rules a voice note's transcript goes through). Changes nothing."""
+        from . import voice_reply
+
+        if lang not in diagnosis.LANGS:
+            raise HTTPException(400, "unknown language")
+        return voice_reply.understand(text[:500], lang)
+
     @app.get("/api/voice/machine/{mid}.ogg")
     async def voice_for_machine(mid: str, lang: str | None = None) -> Response:
         """The owner screen's "suno": this machine's alert text, read aloud from the same template."""

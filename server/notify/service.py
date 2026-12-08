@@ -243,8 +243,10 @@ class Notifier:
         return self.outbox.flush()
 
     # -- replies ------------------------------------------------------------
-    def reply(self, phone: str, text: str) -> dict[str, Any] | None:
-        """Log the owner's reply against their latest unanswered alert; returns the alert and the choice."""
+    def reply(self, phone: str, text: str, choice: str | None = None) -> dict[str, Any] | None:
+        """Log the owner's reply against their latest unanswered alert; returns the alert and the choice.
+        `choice` is given when the reply was already understood elsewhere (a confirmed voice note), else parsed.
+        """
         digits = "".join(c for c in phone if c.isdigit())
         rows = self.db.execute(
             "SELECT * FROM alerts WHERE kind IN ('alert','escalation') AND reply IS NULL ORDER BY id DESC"
@@ -255,7 +257,7 @@ class Notifier:
         )
         if row is None:
             return None
-        choice = parse_choice(text)
+        choice = choice or parse_choice(text)
         if choice not in ("book", "later"):  # details or an unclear answer: logged, the question stays open
             self.db.execute("UPDATE alerts SET last_reply=? WHERE id=?", (text, row["id"]))
             self.db.commit()

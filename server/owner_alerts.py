@@ -384,9 +384,13 @@ class OwnerAlerts:
                 out.append(sent)
         return out
 
-    def on_reply(self, phone: str, text: str) -> dict[str, Any] | None:
-        """Only '1' books the technician (through the agent's reply path); nothing touches a machine."""
-        got = self.notifier.reply(phone, text)
+    def on_reply(
+        self, phone: str, text: str, choice: str | None = None, extra: dict[str, Any] | None = None
+    ) -> dict[str, Any] | None:
+        """Only '1' books the technician (through the agent's reply path); nothing touches a machine. `choice` is
+        set for a voice note the owner confirmed (server/voice_reply.py); `extra` goes to the planner with it.
+        """
+        got = self.notifier.reply(phone, text, choice)
         if got is None:
             return None
         a, choice = got["alert"], got["choice"]
@@ -405,7 +409,7 @@ class OwnerAlerts:
                                lang=a["lang"], body=self.claim_text(mid, a["lang"]), kind="claim", parent=a["id"])  # fmt: skip
         self.live.event("owner_reply", machine=mid, choice=choice, text=text)
         self._to_planner("owner_reply", phone, mid, a["factory"],
-                         {"text": text, "choice": choice, "channel": "whatsapp", "alert": a["id"]})  # fmt: skip
+                         {"text": text, "choice": choice, "channel": "whatsapp", "alert": a["id"], **(extra or {})})  # fmt: skip
         return {"alert": a["id"], "choice": choice}
 
     def on_message(self, phone: str, text: str) -> dict[str, Any] | None:
@@ -571,15 +575,25 @@ class OwnerAlerts:
         )
         path = ALERT_DIR / f"voice_{(a or {}).get('machine', 'owner')}_{int(time.time())}{ext}"
         path.write_bytes(audio)
-        # Whisper has no hi_latn (the speech is Hindi) and no Odia; with no alert to go by, it detects the language
-        lang = (
-            None
-            if a is None
-            else "hi" if a["lang"] == "hi_latn" else a["lang"] if a["lang"] in WHISPER_LANGS else None
-        )
-        text, heard = folk.transcribe(str(path), language=lang)
+        lang = None if a is None else a["lang"]
+        from . import stt, voice_reply
+
+        heard_ = stt.transcribe(path, lang)
+        text, heard = heard_["text"], heard_["heard"]
         from .wa_loops import command_of
 
+        if a is not None and a["kind"] in ("alert", "escalation") and not a.get("reply") and text.strip():
+            # an answer to the open alert ("haan, kal bulao"): understood, echoed back, confirmed before booking
+            def second() -> dict[str, Any] | None:
+                return (
+                    stt.transcribe(path, lang, skip=("indic-conformer", "whisper"))
+                    if stt.cloud_ok()
+                    else None
+                )
+
+            got = voice_reply.VoiceReplies(self).handle(phone, a, text, heard, heard_, second)
+            if got is not None:
+                return got
         if a is None or is_question(text) or command_of(text):
             return self.voice_question(phone, text, heard)
         llm = folk.llm_label if provider.available() else None
