@@ -6,8 +6,9 @@ module question only when there is no doubt:
   * "1" alone: only when this is the one thing waiting for this phone's answer. With an alert, a booking, a
     planner question or a mechanic's job also open, a bare number keeps its meaning and never lands here;
   * several module questions: nothing is decided, the owner gets the list with the codes.
-A reply with a code never reaches the other parsers, so it cannot book a mechanic. Words ("haan", "yes") never
-answer a module question, and voice notes are not read as answers.
+A reply with a code never reaches the other parsers, so it cannot book a mechanic. Typed words ("haan", "yes") never
+answer a module question. A voice note can, only when this is the one open question for the phone, and only after
+Dhadkan has said back what it heard and the owner confirmed (server/voice_reply.VoiceReplies.module_answer).
 """
 
 import json

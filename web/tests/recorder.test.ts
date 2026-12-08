@@ -98,3 +98,15 @@ test("a case says who drives it", () => {
   assert.equal(driverWord("rules"), "fixed plan");
   assert.equal(driverWord(null), "fixed plan");
 });
+
+test("wavFile writes a 16 kHz mono PCM16 WAV header the server can read", async () => {
+  const { wavFile } = await import("../src/screens/recorderCore.ts");
+  const w = wavFile(new Float32Array([0, 0.5, -1]));
+  const v = new DataView(w.buffer);
+  const tag = (o: number) => String.fromCharCode(...w.subarray(o, o + 4));
+  assert.deepEqual([tag(0), tag(8), tag(12), tag(36)], ["RIFF", "WAVE", "fmt ", "data"]);
+  assert.equal(v.getUint32(4, true), w.length - 8);
+  assert.deepEqual([v.getUint16(20, true), v.getUint16(22, true), v.getUint32(24, true)], [1, 1, 16000]);
+  assert.equal(v.getUint32(40, true), 6);
+  assert.equal(v.getInt16(46, true), 16384);
+});

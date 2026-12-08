@@ -172,3 +172,26 @@ export const T = {
   },
 } as const;
 export const t = (k: keyof typeof T, lang: Lang) => T[k][lang];
+
+/** A mono 16-bit PCM WAV file of these samples (the site's voice-reply try sends one: server/stt.py reads WAV). */
+export function wavFile(x: Float32Array, rate = SR): Uint8Array {
+  const pcm = toInt16(x);
+  const out = new Uint8Array(44 + pcm.length);
+  const v = new DataView(out.buffer);
+  const str = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF");
+  v.setUint32(4, 36 + pcm.length, true);
+  str(8, "WAVE");
+  str(12, "fmt ");
+  v.setUint32(16, 16, true); // PCM header size
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // mono
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true); // bytes per second
+  v.setUint16(32, 2, true); // block align
+  v.setUint16(34, 16, true); // bits per sample
+  str(36, "data");
+  v.setUint32(40, pcm.length, true);
+  out.set(pcm, 44);
+  return out;
+}

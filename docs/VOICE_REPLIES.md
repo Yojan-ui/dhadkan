@@ -24,6 +24,11 @@ alert (text + voice note) ──► owner's voice note ──► speech-to-text 
 | a sound ("khat-khat ho raha hai")            | a weak label on the machine, as before                                     |
 | anything unclear ("kal", "theek hai, baad mein") | asks again: "Say yes, call, or no. Or send 1 or 2." Never guesses      |
 
+| a yes / no to a coded follow-up ("order the part? 1 Q4B7 / 2 Q4B7") | yes: asks back once, then answers as "1 Q4B7"; no: answered at once |
+| nothing heard                                | "Could not hear that clearly, please send it again or type"                |
+
+Every voice note gets an answer: a sound description is said back ("I heard: '...'. Noted as how Loom 4 sounds").
+
 Today, tomorrow and the day after ("aaj / kal / parso") are picked up and repeated in the echo.
 
 **Why it always asks back before booking.** Speech-to-text mishears, more so on a noisy floor. A misheard
@@ -53,7 +58,13 @@ Hindi (owners mix them in), never an unrelated language's ("हो" is yes in Ma
 Only when the rules cannot read a transcript does the local Granite model get a look, and its answer must be one
 of a fixed list. A Granite "book" still waits for the owner's yes. No cloud LLM is involved.
 
-Try it without a phone: `GET /api/voice/understand?text=haan%20kal%20bulao&lang=hi_latn`.
+**Try it on the site**: Demo mode panel, "Try a voice reply". Record yourself as the owner (or upload a voice note
+saved from WhatsApp, or type), and the screen shows what Dhadkan heard, what it understood and what it would say
+back. Nothing is sent. With the dry-run provider, "Send as the owner's reply" plays it into the real loop.
+The microphone needs `http://127.0.0.1:8600` or https.
+
+Without the screen: `GET /api/voice/understand?text=haan%20kal%20bulao&lang=hi_latn`, `POST /api/voice/try?lang=hi`
+(a WAV body).
 What this machine can hear: `GET /api/voice/replies`.
 
 ## Honest coverage
@@ -84,4 +95,4 @@ voice, runs them through each engine and the rules, and writes `docs/runs/voice_
 **synthetic** voices in a quiet room, so a pass shows the pipeline works in that language, not real-world
 accuracy. Real owners' recordings are needed for that.
 
-RESULTS_PLACEHOLDER
+No complete run is recorded yet: the first one on the Mac was still downloading its models.
