@@ -329,11 +329,47 @@ def windows(audio: np.ndarray, sr: int) -> list[np.ndarray]:
     return [audio[i * n : (i + 1) * n] for i in range(len(audio) // n)][:WINDOWS]
 
 
+class LockedDB:
+    """The brain's one SQLite connection, shared by every request thread: each statement runs and is read to the
+    end under the brain's lock, so two requests at once (the phone's check and the 3D view's refresh) can never
+    interleave on it ("bad parameter or other API misuse", rows cut short)."""
+
+    class _Done:
+        def __init__(self, rows: list[Any], lastrowid: int | None) -> None:
+            self.rows, self.lastrowid = rows, lastrowid
+
+        def fetchone(self) -> Any:
+            return self.rows[0] if self.rows else None
+
+        def fetchall(self) -> list[Any]:
+            return self.rows
+
+        def __iter__(self) -> Any:
+            return iter(self.rows)
+
+    def __init__(self, db: Any, lock: Any) -> None:
+        self.db, self.lock = db, lock
+
+    def execute(self, sql: str, params: Any = ()) -> "LockedDB._Done":
+        with self.lock:
+            cur = self.db.execute(sql, params)
+            return self._Done(cur.fetchall(), cur.lastrowid)
+
+    def executescript(self, sql: str) -> None:
+        with self.lock:
+            self.db.executescript(sql)
+
+    def commit(self) -> None:
+        with self.lock:
+            self.db.commit()
+
+
 class PhoneChecks:
     def __init__(self, brain: Any) -> None:
         global ACTIVE
         self.b = brain
-        self.db = brain.store.db
+        self.lock = getattr(brain, "lock", None) or threading.RLock()
+        self.db = LockedDB(brain.store.db, self.lock)
         self.db.executescript(SCHEMA)
         self.db.commit()
         self.evidence: dict[str, dict[str, Any]] = {}  # machine -> the last check's band dB and classifier
@@ -629,7 +665,7 @@ class PhoneChecks:
         a mechanic's visit and nothing else; the repair loop starts only from that logged yes."""
         from .agent import DAYS
 
-        db = self.b.c.db
+        db = LockedDB(self.b.c.db, self.lock)
         cur = db.execute(
             "INSERT INTO messages (run_id, ts, factory, language, body, ask) VALUES (?,?,?,?,?,?)",
             (
