@@ -1,0 +1,93 @@
+# Dhadkan on DCASE 2020 Task 2, scored the official way
+
+Dhadkan's sound model, trained only on recordings of healthy machines, beats the official DCASE 2020 Task 2
+baseline on all four machine types we hold (fan, pump, slider, valve). On the evaluation machines its
+4-type mean AUC is 94.7 against the baseline's 75.5. The 2020 winner scored 95.5 on the same four types.
+Our mean pAUC (87.8) is above the winner's (86.7). All of this is from one training seed.
+
+Records: `docs/runs/idclf_s0e20_20261208T204142Z.json` (training + every score variant),
+`docs/runs/dcase_ensemble_20261208T204844Z.json` (the choice on dev, then eval),
+`docs/runs/dcase_before_20261208T204956Z.json` (the existing detectors under the same scorer).
+Code: `edge/dcase_official.py`, `edge/idclf.py`, `edge/bench_ensemble.py`. Run it with `make bench` (or
+`.\dev.ps1 bench`), which needs `requirements-bench.txt` (PyTorch).
+
+## Protocol (the challenge's own)
+
+- **Normal clips only.** Every model is trained on the normal training clips: the development IDs
+  00/02/04/06 plus the challenge's "additional training dataset" (normal clips of evaluation IDs
+  01/03/05). No anomalous clip is used to train, tune or choose anything.
+- **AUC and pAUC per machine ID**, averaged over the IDs of a type. pAUC uses max_fpr 0.1, computed as the
+  baseline code computes it (`edge/scoring.pauc`). Development = IDs 00-06 test split; evaluation = IDs
+  01-05 test split with the published ground truth.
+- **Choose on dev, score eval once.** The score variant (or combination of variants) with the best mean
+  development pAUC is chosen by code (`edge/bench_ensemble.py`). The evaluation numbers of that choice are
+  the headline. The model of the last epoch is used, and no epoch is picked by any test score.
+- **4 of 6 types.** The challenge also has ToyCar and ToyConveyor, which we have not downloaded. So every
+  mean here, ours and the published ones, is over fan / pump / slider / valve.
+- Alarm level for recall and false alarms: the 95th percentile of each machine's 50 held-out normal
+  training clips (never trained on).
+
+## Method
+
+A machine-ID classifier, following the 2020 winner (Giri et al.,
+[paper](https://dcase.community/documents/workshop2020/proceedings/DCASE2020Workshop_Giri_65.pdf)). One
+MobileNetV2 (width 0.5, trained from scratch) per machine type learns to tell its 7 machines apart from
+64-frame patches of a 128-band log-mel. Each machine's mel axis is also warped by exponents 0.95 and 1.05,
+and each warped version is a class of its own. Trained 20 epochs, AdamW with a one-cycle learning rate,
+on the Apple M4 GPU: 92 minutes for all four types.
+
+The chosen score is **k-NN on the network's embedding**: the cosine distance from a clip's mean embedding
+to the nearest of up to 400 normal training clips of the same machine. The other variants are in the
+record. Minus the log-probability of the true ID (Giri's score) also beats the baseline on every type, at
+91.2 mean AUC.
+
+## Results: evaluation machines (AUC / pAUC, %)
+
+| system | fan | pump | slider | valve | mean (4 types) |
+|---|---|---|---|---|---|
+| **Dhadkan ID classifier, k-NN on embedding (chosen on dev)** | **94.3 / 86.5** | **92.5 / 86.1** | **94.6 / 85.5** | **97.2 / 93.1** | **94.7 / 87.8** |
+| Dhadkan ID classifier, minus log-prob of true ID | 89.9 / 84.2 | 90.9 / 82.9 | 92.4 / 86.1 | 91.7 / 87.0 | 91.2 / 85.1 |
+| Dhadkan before: `rms` loudness detector (the dashboard's) | 85.4 / 82.6 | 62.1 / 69.4 | 77.2 / 75.4 | 79.2 / 80.2 | 76.0 / 76.9 |
+| Dhadkan before: autoencoder | 52.3 / 51.5 | 67.0 / 58.3 | 70.5 / 55.6 | 38.0 / 48.8 | 57.0 / 53.5 |
+| DCASE 2020 official baseline | 82.8 / 65.8 | 82.4 / 64.1 | 79.4 / 58.9 | 57.4 / 50.8 | 75.5 / 59.9 |
+| Rank 1: Giri_Amazon_task2_2 | 94.5 / 84.3 | 93.7 / 81.7 | 97.6 / 89.7 | 96.1 / 90.9 | 95.5 / 86.7 |
+| Primus_CP-JKU_task2_2 | 96.8 / 95.2 | 97.8 / 92.2 | 97.3 / 88.7 | 90.2 / 86.7 | 95.5 / 90.7 |
+
+Versus the baseline (AUC points): fan +11.5, pump +10.2, slider +15.2, valve +39.8.
+Versus rank 1 (AUC points): fan -0.3, pump -1.1, slider -3.0, valve +1.0. pAUC is above rank 1 on fan, pump
+and valve, and 4.2 points below on slider.
+
+At the alarm level (95th percentile of held-out normals), on evaluation machines: recall 77 / 75 / 73 / 84%
+with false alarms 6.7 / 5.3 / 5.3 / 5.3% (fan / pump / slider / valve).
+
+## Results: development machines (AUC / pAUC, %)
+
+| system | fan | pump | slider | valve | mean (4 types) |
+|---|---|---|---|---|---|
+| Dhadkan ID classifier, k-NN on embedding | 83.6 / 76.7 | 86.8 / 78.3 | 94.6 / 81.8 | 99.7 / 98.5 | 91.2 / 83.8 |
+| Dhadkan before: `rms` | 94.5 / 90.6 | 79.5 / 73.4 | 80.5 / 80.0 | 76.9 / 77.2 | 82.8 / 80.3 |
+| Dhadkan before: autoencoder | 57.9 / 51.9 | 67.8 / 60.2 | 84.6 / 69.3 | 65.1 / 51.4 | 68.9 / 58.2 |
+| DCASE 2020 official baseline | 65.8 / 52.5 | 72.9 / 60.0 | 84.8 / 66.5 | 66.3 / 51.0 | 72.4 / 57.5 |
+| Giri et al., best ensemble (paper, Table 2) | 82.4 / 78.2 | 87.6 / 82.4 | 97.3 / 88.0 | 98.5 / 94.9 | 91.4 / 85.9 |
+
+On development fan, the plain loudness detector (`rms`, 94.5) is better than the classifier (83.6): DCASE's
+development fan anomalies are mostly louder. A per-type choice of members (k-NN + Mahalanobis + loudness for
+fan) raises development fan to 88.6, but on the 4-type mean it is no better on eval (94.6 vs 94.7), so the
+single chosen system stays the headline.
+
+## What this does and does not show
+
+- It does show that Dhadkan's machine-sound model beats the official baseline on every machine type we hold,
+  under the challenge's rules, and comes within a point of the 2020 winner on the 4-type mean AUC.
+- One seed. Neural training varies from run to run; the baseline paper reports 10. Do not call it
+  "state of the art": the winner is still ahead on mean AUC, and later DCASE editions (2021-2024) use harder
+  domain-shift tasks this does not test.
+- This is a benchmark model. The live dashboard still scores readings with its own detectors
+  (`get_machine_health` is unchanged). Using this model at runtime is a separate step.
+- Do not mix in `edge/classify.py`'s supervised ensemble (82.7%). It trains on anomalous development clips,
+  which DCASE does not allow, and it pools machines into one AUC.
+
+Published numbers: baseline development from [Koizumi et al. 2020, Table 1](https://arxiv.org/abs/2006.05822)
+(mean of its per-ID rows); evaluation baseline and teams from the
+[official results page](https://dcase.community/challenge2020/task-unsupervised-detection-of-anomalous-sounds-results).
+Checked 8 Dec 2026.
