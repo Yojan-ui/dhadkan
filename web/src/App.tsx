@@ -86,6 +86,9 @@ function Main() {
   );
 
   const selId = view.kind === "machine" ? view.id : null;
+  // phone 3D: the machine panel starts low so the 3D machine stays in view; tap the grip for the whole panel
+  const [sheetFull, setSheetFull] = useState(false);
+  useEffect(() => setSheetFull(false), [selId]);
   const tick = state?.tick ?? -1;
   const hist = useHistory(selId, tick);
   const histRows = useMemo(
@@ -329,8 +332,13 @@ function Main() {
               />
             </Suspense>
             {right && (
-              <section className="sheet" aria-label={sel ? sel.name : "panel"}>
-                <span className="sheet-grip" aria-hidden />
+              <section className={`sheet ${sheetFull ? "full" : ""}`} aria-label={sel ? sel.name : "panel"}>
+                <button
+                  className="sheet-grip"
+                  aria-label={sheetFull ? "show more of the machine" : "show the whole panel"}
+                  aria-expanded={sheetFull}
+                  onClick={() => setSheetFull((v) => !v)}
+                />
                 {right}
               </section>
             )}

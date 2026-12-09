@@ -2130,8 +2130,9 @@ body:has(.lite) {
   left: 0;
   right: 0;
   bottom: 0;
-  max-height: 72%;
+  max-height: 40%;
   z-index: 40;
+  transition: max-height 0.25s ease;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--s1);
@@ -2140,13 +2141,45 @@ body:has(.lite) {
   box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.55);
   padding-bottom: 150px;
 }
+.sheet.full {
+  max-height: 78%;
+}
+/* the grip is the switch: a wide, finger-sized target with the usual short bar drawn in it */
 .sheet-grip {
+  all: unset;
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: block;
-  width: 40px;
-  height: 4px;
-  margin: 8px auto 0;
-  border-radius: 2px;
-  background: #4a463f;
+  width: 100%;
+  height: 22px;
+  cursor: pointer;
+  background:
+    linear-gradient(#4a463f, #4a463f) center 9px / 40px 4px no-repeat,
+    var(--s1);
+}
+.sheet-grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* phone 3D: the view buttons stay on one line and scroll sideways when they do not fit */
+.is-phone .scene-tools {
+  right: 10px;
+  left: 10px;
+  top: 10px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  width: max-content;
+  max-width: calc(100% - 20px);
+}
+.is-phone .scene-tools .btn {
+  white-space: nowrap;
+  flex: none;
+}
+/* the walkthrough card and the owner's yes/no would sit on top of each other: the walkthrough wins while open */
+.is-phone:has(.tour) .approval {
+  display: none;
 }
 .sheet .panel {
   margin: 4px 0 0;
@@ -2290,5 +2323,16 @@ body:has(.lite) {
 @media (max-width: 420px) {
   .phone-qr {
     grid-template-columns: 1fr;
+  }
+  /* small phones: the top buttons keep to two rows, so the 3D view keeps its height */
+  .is-phone .controls {
+    gap: 6px;
+  }
+  .is-phone .controls .btn {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .is-phone .controls .ctl-sep {
+    display: none;
   }
 }
