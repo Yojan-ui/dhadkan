@@ -20,6 +20,18 @@ and approving, booking, paying or replying as the owner is refused. The demo res
 `DHADKAN_PUBLIC_RESET_MIN` minutes (default 15) so one visitor never leaves it broken for the next
 (`server/public.py`). The only value to add is your owner code (below); do not add other `.env` values to it.
 
+## Exactly the laptop, on your phone (Mac at home)
+
+The public site cannot run Granite, the WhatsApp link or the voice models (too big for it). For all of them on
+the phone, leave Dhadkan running on your own computer and open it from the phone through the tunnel:
+
+1. In `.env` on the computer set `DHADKAN_OWNER_CODE=<a code you choose>` and `NGROK_AUTHTOKEN` (already set on
+   the Mac). Start Dhadkan as usual (`make demo-ims`, Windows `.\dev.ps1 demo-ims`) and the WhatsApp link
+   (`make wa-web`) if you want alerts sent.
+2. Open the ngrok address on the phone (the "Record with phone" panel on the laptop shows it as a QR code).
+3. Press any owner button; type your code once. That phone is now the owner for 12 hours: same screens, same
+   Granite plans, same WhatsApp and voice as the laptop. Anyone else with the link can only watch.
+
 ## Drive everything from your phone (owner code)
 
 Visitors only watch. To press every button yourself (Demo mode, Haan / Nahi, Operator, curveballs), set your own

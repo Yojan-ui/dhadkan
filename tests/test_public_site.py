@@ -95,3 +95,24 @@ def test_the_owner_code_counts_only_on_the_public_site(monkeypatch):
     monkeypatch.delenv("DHADKAN_PUBLIC", raising=False)
     monkeypatch.setenv("DHADKAN_PUBLIC_OWNER_KEY", "owner-code-9")
     assert auth.public_owner_key() is None and auth.role_for_token("owner-code-9") is None
+
+
+def test_owner_code_lets_the_owners_phone_drive_the_app_through_a_tunnel(tmp_path, monkeypatch):
+    """DHADKAN_OWNER_CODE on the owner's own computer: the phone comes in through ngrok (a viewer by default),
+    types the code once and is the owner, so Granite, WhatsApp and voice work from the phone like on the laptop.
+    """
+    from server import app as app_mod
+
+    monkeypatch.delenv("DHADKAN_PUBLIC", raising=False)
+    for role in ("OWNER", "TECH", "VIEWER"):
+        monkeypatch.delenv(f"DHADKAN_{role}_TOKEN", raising=False)
+    monkeypatch.setenv("DHADKAN_OWNER_CODE", "mac-code-4")
+    app = app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
+    tunnel = {"X-Forwarded-For": "203.0.113.9", "Host": "graduate-panorama-purple.ngrok-free.dev"}
+    phone, stranger = TestClient(app), TestClient(app)
+    how, path, body = OWNER_ONLY[0]
+    assert stranger.request(how, path, json=body, headers=tunnel).status_code == 401
+    assert phone.post("/api/cc/login", json={"token": "mac-code-4"}, headers=tunnel).json()["role"] == "owner"
+    assert phone.request(how, path, json=body, headers=tunnel).status_code not in (401, 403)
+    assert stranger.get("/api/cc/me", headers=tunnel).json()["role"] == "viewer"
+    assert TestClient(app).get("/api/cc/me").json()["role"] == "owner"  # the laptop itself: unchanged
