@@ -178,6 +178,28 @@ function recordMotion(): () => MotionSample[] {
 }
 
 // ---------------------------------------------------------------- the hook
+/** POST signed with this phone's session key for `mid`: the server lets the phone that made a recording send
+ * that one result on WhatsApp without the owner code (server/phone.py may_send). Throws with .status. */
+export async function postSigned<T>(path: string, mid: string, payload: unknown): Promise<T> {
+  const s = await post<{ device_key: string }>("/api/phone/session", {
+    machine: mid,
+    device: deviceId(),
+    token: tokenOf(mid),
+  });
+  const body = JSON.stringify(payload);
+  const r = await fetch(path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(await signedHeaders(deviceId(), await importKey(s.device_key), body)),
+    },
+    body,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.detail ?? r.statusText), { status: r.status });
+  return j as T;
+}
+
 export function usePhoneCheck(machine: string | null) {
   const [busy, setBusy] = useState<"idle" | "listening" | "sending">("idle");
   const [bar, setBar] = useState(0);

@@ -372,3 +372,53 @@ def test_after_a_check_demo_modes_number_is_not_messaged(world):
         app.state.live.alerts.contact_override[mid] = "+919800000002"
     outs = learn(c, rng)
     assert all(o["whatsapp"] is None for o in outs)
+
+
+def test_a_phone_without_the_owner_code_sends_only_the_recording_it_just_made(tmp_path, monkeypatch):
+    """Owner code set on the Mac: a friend's phone through the tunnel can record, and send that one result on
+    WhatsApp, signed with its own session key, within 15 minutes, at most 5 times an hour. Unsigned, another
+    phone's recording, or an old one: refused."""
+    import json as _json
+
+    from server import devicekeys
+
+    monkeypatch.delenv("DHADKAN_PUBLIC", raising=False)
+    for role in ("OWNER", "TECH", "VIEWER"):
+        monkeypatch.delenv(f"DHADKAN_{role}_TOKEN", raising=False)
+    monkeypatch.setenv("DHADKAN_OWNER_CODE", "mac-code-5")
+    app = app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
+    c = SignedClient(app)
+    tunnel = {"X-Forwarded-For": "203.0.113.9", "Host": "graduate-panorama-purple.ngrok-free.dev"}
+    rng = np.random.default_rng(41)
+    assert (
+        c.post("/api/phone/session", json={"machine": MID, "device": "friend"}, headers=tunnel).status_code
+        == 200
+    )
+    for i in range(1, 5):
+        assert check(c, i, clip(rng, fault=i == 4), device="friend").status_code == 200
+
+    def send(device, headers=tunnel, sign=True):
+        body = _json.dumps({"machine": MID, "to": "+91 98765 43210", "lang": "en"}).encode()
+        key = devicekeys.KEYS.session(device)
+        h = {
+            "Content-Type": "application/json",
+            **headers,
+            **(devicekeys.headers(device, key, body) if sign else {}),
+        }
+        return c.post("/api/phone/send", content=body, headers=h)
+
+    assert send("friend", sign=False).status_code == 401  # no signature: the owner code prompt, as before
+    assert (
+        c.post("/api/phone/session", json={"machine": MID, "device": "other"}, headers=tunnel).status_code
+        == 200
+    )
+    assert send("other").status_code == 403  # not the phone that recorded it
+    ok = send("friend")
+    assert ok.status_code == 200 and ok.json()["sent"]["kind"] == "alert"
+    for _ in range(phone.SEND_PER_HOUR - 1):
+        assert send("friend").status_code == 200
+    assert send("friend").status_code == 429
+    monkeypatch.setattr(phone, "SEND_WINDOW_S", -1)
+    assert send("other").status_code == 403
+    # the papers, the every-check number and bookings stay owner-only
+    assert c.post("/api/phone/alert-to", json={"to": "+91 90000 00001"}, headers=tunnel).status_code == 401

@@ -7,7 +7,7 @@ import { get, post } from "../api";
 import { LANG_GROUPS } from "../langs";
 import { CheckPanel } from "../screens/PhoneCheck";
 import { stickerToken, type Lang } from "../screens/phoneCore";
-import { rememberToken } from "../screens/usePhoneCheck";
+import { postSigned, rememberToken } from "../screens/usePhoneCheck";
 import "../screens/phone.css";
 
 interface LinkOut {
@@ -128,7 +128,7 @@ export function PhonePanel({ phone }: { phone: boolean }) {
     setSaved(null);
     setSending(true);
     try {
-      const r = await post<{
+      const r = await postSigned<{
         sent: {
           to: string;
           status: string;
@@ -136,7 +136,7 @@ export function PhonePanel({ phone }: { phone: boolean }) {
           voice?: boolean;
           buttons?: string[] | null;
         } | null;
-      }>("/api/phone/send", {
+      }>("/api/phone/send", mid, {
         machine: mid,
         to: to.trim(),
         lang: wlang,
