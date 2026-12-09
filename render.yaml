@@ -15,3 +15,5 @@ services:
         value: "15"
       - key: DHADKAN_LLM
         value: "0"
+      - key: DHADKAN_PUBLIC_OWNER_KEY   # your own code: typed once on your phone, it lets you press every button
+        sync: false                     # Render asks for it on Apply; nobody else sees it (docs/HOSTING.md)
