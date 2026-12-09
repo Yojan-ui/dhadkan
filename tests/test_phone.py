@@ -293,3 +293,26 @@ def test_phone_verdict_texts_cover_every_language():
     for code in phone.diagnosis.LANGS:
         phone.SAY_LEARNING[code].format(m="x", done=1, target=3)
         phone.SAY_LIKELY[code].format(fault="y")
+
+
+def test_a_phone_alone_runs_a_check_on_the_public_website(tmp_path, monkeypatch):
+    """The hosted site (server/public.py): a phone visitor learns, gets a verdict, and the QR is the site's own
+    https address. No tunnel, no computer of the owner's; WhatsApp stays off there (it runs on the owner's computer).
+    """
+    monkeypatch.setenv("DHADKAN_PUBLIC", "1")
+    for role in ("OWNER", "TECH", "VIEWER"):
+        monkeypatch.delenv(f"DHADKAN_{role}_TOKEN", raising=False)
+    app = app_mod.create_app(tmp_path / "node.db", tmp_path / "registry.db", stream=False)
+    c = SignedClient(app)
+    c.headers.update(
+        {"X-Forwarded-For": "203.0.113.9", "X-Forwarded-Proto": "https", "Host": "dhadkan.onrender.com"}
+    )
+    rng = np.random.default_rng(21)
+    link = c.get(f"/api/phone/link?machine={MID}").json()
+    assert link["site_public"] and link["how"] is None and link["qr_svg"].startswith("<svg")
+    assert link["url"].startswith(f"https://dhadkan.onrender.com/?panel=record&rm={MID}#t=")
+    assert c.post("/api/phone/alert-to", json={"to": "+91 90000 00001"}).status_code == 503
+    outs = learn(c, rng)
+    assert [o["checks"]["done"] for o in outs] == [1, 2, 3] and all("whatsapp" not in o for o in outs)
+    bad = check(c, 4, clip(rng, fault=True)).json()
+    assert bad["flagged"] and bad["verdict"]["kind"] == "off" and "whatsapp" not in bad
