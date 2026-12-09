@@ -9,7 +9,8 @@ recorder. Everything on it is demo data, labelled as such.
 | Piece | Public site (Render) | Your own computer |
 |---|---|---|
 | Dashboard, 3D, Demo mode, agent (fixed rules plan) | yes | yes |
-| Phone recorder (`/record`, needs https) | yes | through a tunnel |
+| Phone check (Record with phone: learn 3, then a verdict and why) | yes, a phone alone: open the site, tap **Record with phone** | through a tunnel |
+| WhatsApp verdict of a phone check | no: the verdict shows on screen | yes |
 | Granite planner (Ollama) | no: rules plan runs instead (`DHADKAN_LLM=0`) | yes |
 | WhatsApp link (`tools/wa-web`) | no | yes |
 | Voice replies / voice notes (large speech models) | no: upload answers 503 | yes |
@@ -18,6 +19,14 @@ Visitors come through Render's proxy, so `server/auth.py` makes every one of the
 and approving, booking, paying or replying as the owner is refused. The demo restarts itself every
 `DHADKAN_PUBLIC_RESET_MIN` minutes (default 15) so one visitor never leaves it broken for the next
 (`server/public.py`). No secret is needed on the public site; do not add `.env` values to it.
+
+## Check a machine with only a phone
+
+Open the site on the phone, tap **Record with phone**, pick a machine slot, put the phone on the machine and tap
+**Check (10 seconds)**. The first 3 checks learn that sound's normal; every check after that says normal or off,
+and why. Anything with a steady sound works (a car engine at idle too), but the fault classifier only learned
+fans, pumps, valves and slide rails, so for other machines go by "what changed", not the fault guess. Checks live
+on the site's own disk: a free site that has slept starts the slot's learning again.
 
 ## Put it online (once, about 10 minutes)
 

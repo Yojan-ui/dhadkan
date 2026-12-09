@@ -47,7 +47,7 @@ import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import auth, diagnosis, regional
+from . import auth, diagnosis, public, regional
 from .devicekeys import KEYS
 from .notify import env
 
@@ -61,6 +61,9 @@ ACCEL_NOTE = ("the phone's accelerometer reports about 60-200 Hz through the bro
               "checks that the phone stayed still; the score comes from the microphone")  # fmt: skip
 FLAGGED = ("measure_again", "monitor", "inspect", "maintenance", "urgent_owner_attention")
 REMINDER_HOUR = 9
+WA_OFF_PUBLIC = (
+    "WhatsApp verdicts run on the owner's own computer; this public site shows the verdict on screen only."
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS phone_checks (
@@ -399,7 +402,7 @@ class PhoneChecks:
     def check(self, mid: str, audio: np.ndarray, sr: int, device: str, seq: int, ts: float | None,
               phone: PhoneIn) -> dict[str, Any]:  # fmt: skip
         out = self._check(mid, audio, sr, device, seq, ts, phone)
-        if not out["duplicate"]:
+        if not out["duplicate"] and not public.on():  # the public site sends no WhatsApp (server/public.py)
             out["whatsapp"] = self.tell(mid, out)
         return out
 
@@ -648,8 +651,9 @@ def router(brain: Any) -> APIRouter:
         the verdict on WhatsApp."""
         import segno
 
-        base = public_base()
         local = base_url(request) or ""
+        # the public website is already https: its own address is the phone's link (no tunnel, no computer)
+        base = public_base() or (local if public.on() and local.startswith("https://") else None)
         mids = [m for m in ph.machines() if not m["recorder"]]
         mid = machine if machine in brain.c.machines else (next(iter(brain.live.alerts.contact_override), None)
                                                             or (mids[0]["id"] if mids else None))  # fmt: skip
@@ -660,7 +664,7 @@ def router(brain: Any) -> APIRouter:
             else None
         )
         return {"public": base, "https": bool(base and base.startswith("https://")), "local": local,
-                "machine": mid, "url": url, "qr_svg": qr, "alert": ph.alert_to(),
+                "machine": mid, "url": url, "qr_svg": qr, "alert": ph.alert_to(), "site_public": public.on(),
                 "machines": [{k: m.get(k) for k in ("id", "name", "factory", "type", "phone", "state", "checks")}
                              for m in mids],
                 "how": "no https link: run the tunnel on this computer (make tunnel / .\\dev.ps1 tunnel)"
@@ -668,6 +672,8 @@ def router(brain: Any) -> APIRouter:
 
     @r.post("/alert-to", dependencies=[Depends(auth.owner_or_demo)])
     def alert_to(body: AlertToIn) -> dict[str, Any]:
+        if public.on():
+            raise HTTPException(503, WA_OFF_PUBLIC)
         if body.lang and body.lang not in diagnosis.LANGS:
             raise HTTPException(422, "unknown language")
         return ph.set_alert_to(body.to, body.lang)

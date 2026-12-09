@@ -19,6 +19,7 @@ interface LinkOut {
   qr_svg: string | null;
   how: string | null;
   alert: { to: string | null; lang: string | null; set_here: boolean };
+  site_public?: boolean; // the public website: verdict on screen only, WhatsApp runs on the owner's computer
   machines: {
     id: string;
     name: string;
@@ -131,8 +132,8 @@ export function PhonePanel({ phone }: { phone: boolean }) {
           <b>Scan with the phone&rsquo;s camera</b>
           <ol>
             <li>
-              The whole app opens on the phone, on this panel (ngrok may ask once: tap &ldquo;Visit
-              Site&rdquo;).
+              The whole app opens on the phone, on this panel
+              {data.site_public ? "." : " (ngrok may ask once: tap \u201cVisit Site\u201d)."}
             </li>
             <li>
               Place the phone on the machine and tap &ldquo;Check (10 seconds)&rdquo;, or upload a recording.
@@ -160,7 +161,8 @@ export function PhonePanel({ phone }: { phone: boolean }) {
         Place the phone on the machine (or hold it still close to the motor) for 10 seconds, or upload a
         recording. The first 3 recordings learn that machine&rsquo;s normal sound. After that, every recording
         says whether it sounds normal or off, and why: what changed in the sound, this machine&rsquo;s
-        detector, and a classifier trained on real machine faults. The verdict also goes to WhatsApp.
+        detector, and a classifier trained on real machine faults.
+        {data?.site_public ? " The verdict shows here." : " The verdict also goes to WhatsApp."}
       </p>
       <label className="small">
         Machine
@@ -175,6 +177,11 @@ export function PhonePanel({ phone }: { phone: boolean }) {
           ))}
         </select>
       </label>
+      <p className="tiny muted">
+        Something else, like a car engine? Pick any slot: its first 3 recordings become that sound&rsquo;s
+        normal. The classifier only learned fans, pumps, valves and slide rails, so for an engine go by
+        &ldquo;what changed&rdquo;, not the fault guess.
+      </p>
       {mid && (
         <div className="ph ph-embed">
           <CheckPanel key={mid} machine={mid} lang={lang} />
@@ -188,41 +195,43 @@ export function PhonePanel({ phone }: { phone: boolean }) {
           {qr}
         </details>
       ) : null}
-      <details>
-        <summary className="small">
-          <b>WhatsApp</b>: {waSummary}
-        </summary>
-        <label className="small">
-          Number for the verdict
-          <input
-            className="input"
-            inputMode="tel"
-            placeholder="+91 98xxx xxxxx"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-          />
-        </label>
-        <label className="small">
-          Language{" "}
-          <select className="input" value={wlang} onChange={(e) => setWlang(e.target.value)}>
-            {LANG_GROUPS.map(([group, langs]) => (
-              <optgroup key={group} label={group}>
-                {langs.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.label === l.native ? l.label : `${l.label} (${l.native})`}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-        <div className="row gap">
-          <button className="btn yes" onClick={() => void save()}>
-            Save
-          </button>
-          {saved && <span className="small muted">{saved}</span>}
-        </div>
-      </details>
+      {data?.site_public ? null : (
+        <details>
+          <summary className="small">
+            <b>WhatsApp</b>: {waSummary}
+          </summary>
+          <label className="small">
+            Number for the verdict
+            <input
+              className="input"
+              inputMode="tel"
+              placeholder="+91 98xxx xxxxx"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </label>
+          <label className="small">
+            Language{" "}
+            <select className="input" value={wlang} onChange={(e) => setWlang(e.target.value)}>
+              {LANG_GROUPS.map(([group, langs]) => (
+                <optgroup key={group} label={group}>
+                  {langs.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label === l.native ? l.label : `${l.label} (${l.native})`}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <div className="row gap">
+            <button className="btn yes" onClick={() => void save()}>
+              Save
+            </button>
+            {saved && <span className="small muted">{saved}</span>}
+          </div>
+        </details>
+      )}
       {m && checks?.checks.length ? (
         <div className="small demo-status">
           <div>
