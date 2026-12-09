@@ -391,6 +391,9 @@ function Main() {
               onHover={setHover}
               onView={setView}
               touch={touch}
+              lite={
+                touch
+              } /* tablets and phones held sideways: the phone's lighter 3D, not the laptop's effects */
             />
           </Suspense>
         </main>

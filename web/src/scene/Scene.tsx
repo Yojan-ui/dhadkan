@@ -296,7 +296,7 @@ export default function Scene({
   const fIdx = Object.fromEntries(factories.map((f, i) => [f.id, i]));
   const selM = selected ? machines.find((m) => m.id === selected) : undefined;
   // lower-end laptops: drop the pixel ratio first, then ambient occlusion, if the frame rate falls
-  const hiDpr = lite ? 1.25 : 1.75;
+  const hiDpr = lite ? 1.1 : 1.75;
   const [dpr, setDpr] = useState(hiDpr);
   const [lowFx, setLowFx] = useState(lite);
 
@@ -312,11 +312,13 @@ export default function Scene({
         style={{ background: BG }}
       >
         <PerformanceMonitor
-          onDecline={() => (dpr > 1 ? setDpr(1) : setLowFx(true))}
-          onIncline={() => setDpr(hiDpr)}
+          // phones: step down once and stay there; switching the sharpness back and forth resizes the canvas
+          // each time, which shows as a hitch
+          onDecline={() => (lite ? setDpr(0.9) : dpr > 1 ? setDpr(1) : setLowFx(true))}
+          onIncline={() => !lite && setDpr(hiDpr)}
           flipflops={3}
           onFallback={() => {
-            setDpr(1);
+            setDpr(lite ? 0.9 : 1);
             setLowFx(true);
           }}
         />
@@ -417,7 +419,8 @@ export default function Scene({
           linkUp={state.link.up}
           reduced={reduced}
         />
-        <AlertLights machines={machines} pos={pos} reduced={reduced} />
+        {/* three extra lights make every surface's shader heavier: phones show alerts with the rings alone */}
+        {!lite && <AlertLights machines={machines} pos={pos} reduced={reduced} />}
         <StackLights machines={machines} pos={pos} reduced={reduced} />
         <Atmosphere n={n} reduced={reduced} show={!lowFx} />
         {plantData && (
