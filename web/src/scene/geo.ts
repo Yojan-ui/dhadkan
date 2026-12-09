@@ -58,23 +58,27 @@ function sheave(): THREE.BufferGeometry {
     [0.12, 0.5],
     [0.12, -0.5],
   ].map(([x, y]) => new THREE.Vector2(x, y));
-  const g = new THREE.LatheGeometry(p, 36);
+  const g = new THREE.LatheGeometry(p, seg(36));
   const hub = new THREE.CylinderGeometry(0.16, 0.16, 1.25, 16);
   return mergeGeometries([g.toNonIndexed(), hub.toNonIndexed()], false);
 }
 
 /** A quarter pipe bend, centre of the bend at the origin, ends along +x and +y; unit pipe diameter 1. */
 function elbow(): THREE.BufferGeometry {
-  const g = new THREE.TorusGeometry(0.75, 0.5, 14, 16, Math.PI / 2);
+  const g = new THREE.TorusGeometry(0.75, 0.5, seg(14), seg(16), Math.PI / 2);
   g.translate(-0.375, -0.375, 0);
   return g;
 }
 
+// touch screens (phones, tablets) get rounder parts with fewer facets: about half the triangles, the same shapes
+const LIGHT = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+const seg = (n: number) => (LIGHT ? Math.max(8, Math.round(n / 2)) : n);
+
 export const GEO: Record<Geo, THREE.BufferGeometry> = {
   box: new THREE.BoxGeometry(1, 1, 1),
-  rbox: new RoundedBoxGeometry(1, 1, 1, 3, 0.07),
-  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 40),
-  cone: new THREE.CylinderGeometry(0.5, 0.18, 1, 36),
+  rbox: new RoundedBoxGeometry(1, 1, 1, LIGHT ? 2 : 3, 0.07),
+  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, seg(40)),
+  cone: new THREE.CylinderGeometry(0.5, 0.18, 1, seg(36)),
   fin: finned(),
   drum: drum(),
   hex: new THREE.CylinderGeometry(0.5, 0.5, 1, 6),

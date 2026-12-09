@@ -2336,3 +2336,12 @@ body:has(.lite) {
     display: none;
   }
 }
+
+/* touch screens: a blur behind a panel over the moving 3D is redrawn every frame and makes phones stutter;
+   the panels are near-opaque already, so they simply drop it */
+@media (pointer: coarse) {
+  * {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
