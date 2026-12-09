@@ -57,7 +57,9 @@ interface Props {
 }
 
 const BG = "#0e0d0c";
-const DIR = new THREE.Vector3(0, 1.25, 1).normalize(); // square on from the road side, ~51 deg down (sees into the sheds); the sway adds the angle
+const DIR_WIDE = new THREE.Vector3(0, 1.25, 1).normalize(); // square on from the road side, ~51 deg down (sees into the sheds); the sway adds the angle
+// portrait phones: steeper (~63 deg down), so the sheds' depth fills the tall screen instead of empty sky
+const DIR_TALL = new THREE.Vector3(0, 2, 1).normalize();
 const FOV = 28;
 const FILL = 0.92; // the estate fills most of the view
 // a picked machine is seen three-quarter on from the aisle, lower than the estate view, so its motor,
@@ -66,8 +68,9 @@ const MDIR = new THREE.Vector3(0.5, 0.95, 1).normalize();
 
 /** Camera distance and target that frame a box (x/z extent, 0..height) at FILL of the view. */
 function frame(minX: number, maxX: number, minZ: number, maxZ: number, height: number, aspect: number): Goal {
-  const right = new THREE.Vector3(0, 1, 0).cross(DIR).normalize();
-  const up = DIR.clone().cross(right).normalize();
+  const dir = aspect < 0.9 ? DIR_TALL : DIR_WIDE;
+  const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
+  const up = dir.clone().cross(right).normalize();
   let r0 = Infinity,
     r1 = -Infinity,
     u0 = Infinity,
@@ -81,7 +84,7 @@ function frame(minX: number, maxX: number, minZ: number, maxZ: number, height: n
         u0 = Math.min(u0, p.dot(up));
         u1 = Math.max(u1, p.dot(up));
       }
-  const fwd = new THREE.Vector3(-DIR.x, 0, -DIR.z).normalize();
+  const fwd = new THREE.Vector3(-dir.x, 0, -dir.z).normalize();
   const target = right
     .clone()
     .multiplyScalar((r0 + r1) / 2)
@@ -89,10 +92,10 @@ function frame(minX: number, maxX: number, minZ: number, maxZ: number, height: n
     .setY(0.6)
     .add(new THREE.Vector3(0, 0, 0.35)); // the sheds sit in the middle of the view, the road below them
   const tv = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-  // portrait screens (phones, upright tablets): let the outer yards run off the sides so the sheds are not specks
-  const crop = aspect < 0.7 ? 0.72 : aspect < 0.9 ? 0.9 : 1;
+  // portrait screens (phones, upright tablets): only the outer utility yards may run off the sides; every shed stays in view
+  const crop = aspect < 0.9 ? 0.9 : 1;
   const dist = Math.max((u1 - u0) / 2 / tv, ((r1 - r0) / 2 / (tv * aspect)) * crop) / FILL;
-  return { target, pos: target.clone().addScaledVector(DIR, dist) };
+  return { target, pos: target.clone().addScaledVector(dir, dist) };
 }
 
 function goalFor(view: View, meta: Meta, pos: Record<string, THREE.Vector3>, aspect: number): Goal {
@@ -227,6 +230,9 @@ export default function Scene({
   );
   const goal = useMemo(() => goalFor(view, meta, pos, aspect), [view, meta, pos, aspect]);
   const selected = view.kind === "machine" ? view.id : null;
+  // the fog starts just past what the camera frames: a phone held upright sits twice as far back, and a fixed
+  // fog would grey the whole estate out
+  const fogNear = Math.max(30, goal.pos.distanceTo(goal.target) - 2);
   const debug = new URLSearchParams(location.search).has("debug");
   const noPost = lite || new URLSearchParams(location.search).has("nopost"); // debug: measure the scene alone
   const statsEl = useRef<HTMLDivElement>(null);
@@ -315,7 +321,7 @@ export default function Scene({
           }}
         />
         <color attach="background" args={[BG]} />
-        <fog attach="fog" args={[BG, 30, 80]} />
+        <fog attach="fog" args={[BG, fogNear, fogNear + 50]} />
         <Environment resolution={256} frames={1} environmentIntensity={0.55}>
           <Lightformer
             form="rect"
@@ -528,7 +534,7 @@ export default function Scene({
       <div className="scene-tools">
         {view.kind !== "cluster" && (
           <button className="btn" onClick={() => onView({ kind: "cluster" })} title="Esc">
-            Whole factory view
+            {touch ? "\u2190 Factory" : "Whole factory view"}
           </button>
         )}
         <button
