@@ -254,8 +254,8 @@ def test_the_verdict_goes_to_whatsapp_in_the_chosen_language(world):
     bad = check(c, 5, clip(rng, fault=True)).json()
     assert bad["flagged"] and "சரியில்லை" in bad["whatsapp"]["body"]
     rows = app.state.brain.live.alerts.notifier.db.execute(
-        "SELECT kind, lang FROM alerts WHERE kind='phone_check'").fetchall()  # fmt: skip
-    assert len(rows) == 4 and {r[1] for r in rows} == {"ta"}
+        "SELECT kind, lang FROM alerts WHERE kind IN ('phone_check', 'alert')").fetchall()  # fmt: skip
+    assert [r[0] for r in rows] == ["phone_check"] * 3 + ["alert"] and {r[1] for r in rows} == {"ta"}
 
 
 def test_without_a_number_only_a_check_that_sounds_off_is_sent(world):
@@ -316,3 +316,59 @@ def test_a_phone_alone_runs_a_check_on_the_public_website(tmp_path, monkeypatch)
     assert [o["checks"]["done"] for o in outs] == [1, 2, 3] and all("whatsapp" not in o for o in outs)
     bad = check(c, 4, clip(rng, fault=True)).json()
     assert bad["flagged"] and bad["verdict"]["kind"] == "off" and "whatsapp" not in bad
+
+
+def test_send_on_whatsapp_sends_the_latest_check_with_the_machines_health(world):
+    """The panel's number box and Send: the latest check's verdict, why and health go to that number, in that
+    language, separate from Demo mode. Before any check there is nothing to send."""
+    app, c = world
+    rng = np.random.default_rng(31)
+    assert c.post("/api/phone/send", json={"machine": MID, "to": "+91 98765 43210"}).status_code == 409
+    learn(c, rng)
+    bad = check(c, 4, clip(rng, fault=True)).json()
+    assert bad["flagged"] and bad["health"]["status"]
+    got = c.post("/api/phone/send", json={"machine": MID, "to": "+91 98765 43210", "lang": "en"}).json()[
+        "sent"
+    ]
+    assert got["to"] == "+91 98765 43210" and got["lang"] == "en"
+    assert "sounds off" in got["body"] and "Machine health:" in got["body"] and "alarm" in got["body"]
+    hi = c.post("/api/phone/send", json={"machine": MID, "to": "+91 98765 43210", "lang": "hi"}).json()[
+        "sent"
+    ]
+    assert "मशीन की सेहत" in hi["body"]
+    # the same package as Demo mode: diagnosis text, before/now clip + picture, buttons, a logged question
+    assert got["kind"] == "alert" and got["media"] == ["audio/ogg", "image/png"] and got["buttons"]
+    assert "Reply 1" in got["body"] and got["message_id"]
+    ta = c.post("/api/phone/send", json={"machine": MID, "to": "+91 98765 43210", "lang": "ta"}).json()[
+        "sent"
+    ]
+    assert ta["lang"] == "ta" and any("\u0b80" <= ch <= "\u0bff" for ch in ta["body"])  # Tamil script
+    alerts = app.state.live.alerts
+    assert alerts.on_reply("+919876543210", "1")["choice"] == "book"  # "1" books through the owner's yes
+    assert any(e["kind"] == "repair_loop_started" for e in app.state.live.events)
+    assert "6205" in alerts.details(MID, "en")
+    assert c.post("/api/phone/send", json={"machine": MID, "to": "12345"}).status_code == 422
+    assert c.get(f"/api/phone/checks/{MID}").json()["health"]["status"] == bad["health"]["status"]
+
+
+def test_a_normal_check_sends_its_verdict_clip_and_picture_without_booking_buttons(world):
+    _, c = world
+    rng = np.random.default_rng(33)
+    learn(c, rng)
+    ok = check(c, 4, clip(rng)).json()
+    assert ok["verdict"]["kind"] == "normal"
+    got = c.post("/api/phone/send", json={"machine": MID, "to": "+91 98765 43210", "lang": "en"}).json()[
+        "sent"
+    ]
+    assert got["kind"] == "phone_check" and not got["buttons"] and got["message_id"] is None
+    assert got["media"] == ["audio/ogg", "image/png"] and "sounds normal" in got["body"]
+
+
+def test_after_a_check_demo_modes_number_is_not_messaged(world):
+    """Demo mode's typed number is for the demo; a phone check only goes to the number set on the panel."""
+    app, c = world
+    rng = np.random.default_rng(32)
+    for mid in app.state.live.c.machines:
+        app.state.live.alerts.contact_override[mid] = "+919800000002"
+    outs = learn(c, rng)
+    assert all(o["whatsapp"] is None for o in outs)

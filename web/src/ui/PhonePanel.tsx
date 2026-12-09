@@ -39,7 +39,17 @@ interface Check {
 interface ChecksOut {
   checks: Check[];
   verdict?: { kind: string; text: string } | null;
+  health?: { status: string | null; urgency?: string | null } | null;
 }
+const HEALTH: Record<string, string> = {
+  // server/health.py STATUS_FOR, in plain words
+  normal: "healthy",
+  watch: "watch it",
+  inspect: "get it inspected",
+  repair_soon: "repair soon",
+  urgent: "urgent: get it checked today",
+  learning: "learning its normal sound",
+};
 
 const ago = (ts: number) => {
   const s = Math.max(0, Math.round(Date.now() / 1000 - ts));
@@ -65,6 +75,8 @@ export function PhonePanel({ phone }: { phone: boolean }) {
   const [to, setTo] = useState("");
   const [wlang, setWlang] = useState("hi");
   const [saved, setSaved] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [auto, setAuto] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,6 +103,7 @@ export function PhonePanel({ phone }: { phone: boolean }) {
     seeded.current = true;
     setTo(data.alert.to ?? "");
     if (data.alert.lang) setWlang(data.alert.lang);
+    setAuto(data.alert.set_here);
   }, [data]);
 
   const mid = machine ?? data?.machine ?? null;
@@ -109,15 +122,51 @@ export function PhonePanel({ phone }: { phone: boolean }) {
     };
   }, [mid]);
 
-  const save = async () => {
+  const send = async () => {
+    if (!mid) return;
+    setErr(null);
+    setSaved(null);
+    setSending(true);
+    try {
+      const r = await post<{
+        sent: {
+          to: string;
+          status: string;
+          media?: string[];
+          voice?: boolean;
+          buttons?: string[] | null;
+        } | null;
+      }>("/api/phone/send", {
+        machine: mid,
+        to: to.trim(),
+        lang: wlang,
+      });
+      const s = r.sent;
+      const st = s?.status;
+      const parts = [
+        "the alert",
+        ...(s?.media?.length ? ["the before/now sound", "the sound picture"] : []),
+        ...(s?.voice ? ["a voice note"] : []),
+        ...(s?.buttons?.length ? ["reply 1 to book a mechanic"] : []),
+      ].join(", ");
+      setSaved(
+        st === "sent" || st === "queued"
+          ? `Sent to ${s?.to}: ${parts}.`
+          : st === "dry_run"
+            ? `Written but not sent (${parts}): WhatsApp is not connected on this computer (make wa-web).`
+            : `Not sent: ${st ?? "no reply from WhatsApp"}`,
+      );
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  };
+  const setAutoSend = async (on: boolean) => {
     setErr(null);
     try {
-      await post("/api/phone/alert-to", { to: to.trim() || null, lang: wlang });
-      setSaved(
-        to.trim()
-          ? `Verdicts go to ${to.trim()} (${wlang})`
-          : "No number: only a check that sounds off is sent, to the owner on file",
-      );
+      await post("/api/phone/alert-to", { to: on ? to.trim() || null : null, lang: wlang });
+      setAuto(on && !!to.trim());
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -152,9 +201,6 @@ export function PhonePanel({ phone }: { phone: boolean }) {
         This panel picks it up by itself.
       </p>
     );
-  const waSummary = data?.alert.to
-    ? `${data.alert.to} · ${data.alert.lang ?? "owner's language"}`
-    : "not set";
   return (
     <div className="demo phone-panel">
       <p className="small">
@@ -162,7 +208,7 @@ export function PhonePanel({ phone }: { phone: boolean }) {
         recording. The first 3 recordings learn that machine&rsquo;s normal sound. After that, every recording
         says whether it sounds normal or off, and why: what changed in the sound, this machine&rsquo;s
         detector, and a classifier trained on real machine faults.
-        {data?.site_public ? " The verdict shows here." : " The verdict also goes to WhatsApp."}
+        {data?.site_public ? " The verdict shows here." : " Then send it to any WhatsApp number below."}
       </p>
       <label className="small">
         Machine
@@ -187,6 +233,53 @@ export function PhonePanel({ phone }: { phone: boolean }) {
           <CheckPanel key={mid} machine={mid} lang={lang} />
         </div>
       )}
+      {mid && checks?.health?.status && (
+        <p className="small">
+          <b>Machine health</b>: {HEALTH[checks.health.status] ?? checks.health.status}
+          {checks.checks.length && checks.checks[checks.checks.length - 1].risk !== null
+            ? ` · ${(checks.checks[checks.checks.length - 1].risk as number).toFixed(2)}× its alarm level`
+            : ""}
+        </p>
+      )}
+      {mid && !data?.site_public && checks?.checks.length ? (
+        <div className="wa-send">
+          <b className="small">Send this result on WhatsApp</b>
+          <input
+            className="input"
+            inputMode="tel"
+            placeholder="+91 98xxx xxxxx"
+            aria-label="WhatsApp number"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+          />
+          <div className="row gap wa-send-row">
+            <select
+              className="input"
+              aria-label="language"
+              value={wlang}
+              onChange={(e) => setWlang(e.target.value)}
+            >
+              {LANG_GROUPS.map(([group, langs]) => (
+                <optgroup key={group} label={group}>
+                  {langs.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.native}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <button className="btn yes" disabled={sending || !to.trim()} onClick={() => void send()}>
+              {sending ? "Sending…" : "Send on WhatsApp"}
+            </button>
+          </div>
+          <label className="tiny muted wa-auto">
+            <input type="checkbox" checked={auto} onChange={(e) => void setAutoSend(e.target.checked)} />
+            Send every check to this number automatically
+          </label>
+          {saved && <p className="small muted">{saved}</p>}
+        </div>
+      ) : null}
       {!phone ? (
         <details open={!data?.alert.to}>
           <summary className="small">
@@ -195,43 +288,6 @@ export function PhonePanel({ phone }: { phone: boolean }) {
           {qr}
         </details>
       ) : null}
-      {data?.site_public ? null : (
-        <details>
-          <summary className="small">
-            <b>WhatsApp</b>: {waSummary}
-          </summary>
-          <label className="small">
-            Number for the verdict
-            <input
-              className="input"
-              inputMode="tel"
-              placeholder="+91 98xxx xxxxx"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </label>
-          <label className="small">
-            Language{" "}
-            <select className="input" value={wlang} onChange={(e) => setWlang(e.target.value)}>
-              {LANG_GROUPS.map(([group, langs]) => (
-                <optgroup key={group} label={group}>
-                  {langs.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.label === l.native ? l.label : `${l.label} (${l.native})`}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
-          <div className="row gap">
-            <button className="btn yes" onClick={() => void save()}>
-              Save
-            </button>
-            {saved && <span className="small muted">{saved}</span>}
-          </div>
-        </details>
-      )}
       {m && checks?.checks.length ? (
         <div className="small demo-status">
           <div>
