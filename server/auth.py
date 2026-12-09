@@ -13,9 +13,10 @@ With NO tokens configured the server runs in demo mode: a visitor on this comput
 UI says so ("demo login"). A visitor who arrives any other way (a tunnel such as ngrok or cloudflared, another
 computer) is a viewer: reads the demo, decides nothing. Configure tokens before any real factory uses it.
 
-The public demo website (server/public.py) may also set DHADKAN_PUBLIC_OWNER_KEY: whoever types that code once
-(the site asks when an owner-only button is pressed) is the owner of the SIMULATED demo on that browser, so the
-site's owner can drive everything from a phone; every other visitor stays a read-only viewer.
+An owner code lets the owner's own phone press every button from afar while every other visitor stays a
+read-only viewer: DHADKAN_OWNER_CODE in .env (this computer, reached from the phone through the tunnel), or
+DHADKAN_PUBLIC_OWNER_KEY on the public demo website (server/public.py). The page asks for the code once, when an
+owner-only button is pressed; that browser is then the owner for 12 hours.
 """
 
 import base64
@@ -53,10 +54,15 @@ def demo_mode() -> bool:
 
 
 def public_owner_key() -> str | None:
-    """The public demo site's owner code (DHADKAN_PUBLIC_OWNER_KEY), only while the server runs as that site."""
+    """The owner code for a phone away from this computer: DHADKAN_OWNER_CODE (the owner's own computer, reached
+    through a tunnel such as ngrok), or DHADKAN_PUBLIC_OWNER_KEY, which counts only on the public demo site.
+    """
     from . import public
 
-    return (env.get("DHADKAN_PUBLIC_OWNER_KEY") or "").strip() or None if public.on() else None
+    code = (env.get("DHADKAN_OWNER_CODE") or "").strip()
+    if not code and public.on():
+        code = (env.get("DHADKAN_PUBLIC_OWNER_KEY") or "").strip()
+    return code or None
 
 
 def role_for_token(token: str) -> str | None:
