@@ -7,6 +7,8 @@
     GET  /api/phone/trial/{trial}        the fan trial's checks and what they add up to (tools/fan_trial.py)
     GET  /api/phone/link                 the site's "Record with phone" panel: https link (tunnel), QR, WhatsApp target
     POST /api/phone/alert-to             {to, lang}: who hears each check's verdict, in which language
+    POST /api/phone/send                 {machine, to, lang}: the latest check as a full alert (text, clip, picture,
+                                         voice note, buttons), like Demo mode, to this number now
     GET  /api/phone/reminder             today's reminder, without sending it (owner or Demo mode)
     POST /api/phone/reminder             send today's reminder now (owner or Demo mode)
 
@@ -37,6 +39,7 @@ import hashlib
 import hmac
 import json
 import secrets
+import threading
 import time
 import urllib.request
 from datetime import datetime
@@ -200,7 +203,7 @@ def sound_change(
     hint = explain.words()["louder"][word] if louder else explain.words()["quieter"]
     db = round(float(np.mean(band_db[lo : hi + 1])), 1) if band_db else None
     return {"word": word, "louder": louder, "lo_hz": round(hz[lo]), "hi_hz": round(hz[hi]), "hint": hint,
-            "db": db, "faults": list(faults)}  # fmt: skip
+            "db": db, "faults": list(faults), "bands": [int(lo), int(hi)]}  # fmt: skip
 
 
 def why_text(why: dict[str, Any]) -> str:
@@ -246,6 +249,26 @@ def verdict(name: str, mtype: str, risk: float | None, flagged: bool, done: int,
         lines.append(say(SHOW_MECHANIC))
     return {"kind": "off", "risk": round(risk, 2), "change": change, "likely": faults, "likely_names": names,
             "text": " ".join(lines), "why": why, "why_text": why_text(why)}  # fmt: skip
+
+
+HEALTH_WORD = {  # server/health.py STATUS_FOR, in plain words
+    "en": {"normal": "healthy", "watch": "watch it", "inspect": "get it inspected", "repair_soon": "repair soon",
+           "urgent": "urgent: get it checked today", "learning": "learning its normal"},
+    "hi": {"normal": "ठीक", "watch": "नज़र रखें", "inspect": "जाँच करवाएँ", "repair_soon": "जल्दी मरम्मत करवाएँ",
+           "urgent": "ज़रूरी: आज ही जाँच करवाएँ", "learning": "सामान्य आवाज़ सीख रहे हैं"},
+}  # fmt: skip
+HEALTH_HEAD = {"en": "Machine health", "hi": "मशीन की सेहत"}
+
+
+def health_line(health: dict[str, Any], risk: float | None, lang: str) -> str | None:
+    """One line on the machine's health after this check: its status in words and the detector against its alarm."""
+    st = health.get("status")
+    if not st:
+        return None
+    lg = "hi" if lang == "hi" else "en"
+    word = HEALTH_WORD[lg].get(str(st), str(st))
+    score = f" · {risk:.2f}× alarm" if risk is not None and risk < 100 else " · >100× alarm" if risk else ""
+    return f"{HEALTH_HEAD[lg]}: {word}{score}"
 
 
 ACTIVE: "PhoneChecks | None" = None  # this process's phone checks, for link_for (the planner's tools)
@@ -402,6 +425,8 @@ class PhoneChecks:
     def check(self, mid: str, audio: np.ndarray, sr: int, device: str, seq: int, ts: float | None,
               phone: PhoneIn) -> dict[str, Any]:  # fmt: skip
         out = self._check(mid, audio, sr, device, seq, ts, phone)
+        if not out["duplicate"]:
+            self.keep_audio(mid, audio, learning=out["check"]["risk"] is None)
         if not out["duplicate"] and not public.on():  # the public site sends no WhatsApp (server/public.py)
             out["whatsapp"] = self.tell(mid, out)
         return out
@@ -499,33 +524,175 @@ class PhoneChecks:
         self._set_meta("alert_to", json.dumps({"to": (to or "").strip() or None, "lang": lang or None}))
         return self.alert_to()
 
-    def tell(self, mid: str, out: dict[str, Any]) -> dict[str, Any] | None:
-        """Send the check's verdict on WhatsApp, in the chosen language: every check (learning, normal or off)
-        when a number is set for phone checks or Demo mode; otherwise only a check that sounds off, to the
-        owner on file. Nothing is sent when no number is known."""
+    def tell(self, mid: str, out: dict[str, Any], to: str | None = None, lang: str | None = None
+             ) -> dict[str, Any] | None:  # fmt: skip
+        """Send the check on WhatsApp the way Demo mode sends an alert, in the chosen language (all 31).
+
+        `to` given: the owner pressed "Send on WhatsApp" on the panel; this check goes to that number now.
+        Otherwise (after every check, automatically): to the number set for every check on the panel; with none
+        set, only a check that sounds off, to the owner on file. Demo mode's number is not used here: a phone
+        check is not part of the demo. Nothing is sent when no number is known. See package() for what goes.
+        """
         alerts = self.b.live.alerts
         m = self.b.c.machines[mid]
         target = self.alert_to()
         off = out["verdict"]["kind"] == "off"
-        to = target["to"]
-        if not to:
-            if not off:
-                return None
-            from .wa_loops import owner_phone
+        if to is None:
+            to = target["to"] if target["set_here"] else None
+            lang = lang or (target["lang"] if target["set_here"] else None)
+            if not to:
+                if not off:
+                    return None
+                from .wa_loops import owner_phone
 
-            to = owner_phone(alerts, m["factory"], mid)
-        lang = target["lang"] or alerts.owner_lang(mid)
+                to = owner_phone(alerts, m["factory"], mid)
+        lang = lang or alerts.owner_lang(mid)
         lang = lang if lang in diagnosis.LANGS else "en"
+        pkg = self.package(mid, out, lang)
+        a = alerts.notifier.send(machine=mid, factory=m["factory"], severity=pkg["severity"], to=to, lang=lang,
+                                 body=pkg["body"], media=pkg["media"] + (pkg["voice"] or []),
+                                 message_id=pkg["message_id"], kind=pkg["kind"], template=pkg["template"],
+                                 buttons=pkg["buttons"])  # fmt: skip
+        if pkg["voice"] is None and pkg["voice_wait"] is not None:  # the voice note follows on its own
+
+            def follow() -> None:
+                pkg["voice_wait"].join()
+                if got := pkg["voice_wait"].result:
+                    alerts.notifier.send(machine=mid, factory=m["factory"], severity=pkg["severity"], to=to,
+                                         lang=lang, body="", media=got, kind="voice", parent=a.get("id"))  # fmt: skip
+
+            threading.Thread(target=follow, daemon=True).start()
+        self.b.live.event("phone_check_sent", machine=mid, verdict=pkg["verdict"], status=a.get("status"))
+        return {"to": to, "lang": lang, "status": a.get("status"), "id": a.get("id"), "body": pkg["body"],
+                "kind": pkg["kind"], "media": [x.get("mime") for x in pkg["media"]],
+                "voice": bool(pkg["voice"]) or pkg["voice_wait"] is not None, "buttons": pkg["buttons"],
+                "message_id": pkg["message_id"]}  # fmt: skip
+
+    def package(self, mid: str, out: dict[str, Any], lang: str) -> dict[str, Any]:
+        """What Demo mode's alert carries, built from this real recording instead of the simulator:
+        the alert text in the owner's language (diagnosis card when it sounds off: fault, part, ₹ from
+        server/faults.yaml, the disclaimer), why in numbers and the machine's health; the before (its learned
+        normal) / now clip and the spectrogram picture; the voice note; and, when it sounds off, the reply
+        buttons with an approval question logged, so "1" books the mechanic through the same path."""
+        from .notify import policy
+
+        alerts = self.b.live.alerts
+        m = self.b.c.machines[mid]
         v = self.say(mid, out["risk"], out["flagged"], lang)
-        body = f"Dhadkan · {LIVE_PHONE}\n{v['text']}"
+        off = v["kind"] == "off"
+        card = self.card(mid, v, lang) if off else None
+        sev = card["severity"]["level"] if card else "phone_check"
+        lines = [f"Dhadkan · {LIVE_PHONE}", v["text"]]
+        spoken = [v["text"]]
+        if card is not None and card.get("fault"):
+            msg = diagnosis.message(card, self.name_in(mid, lang), 0, lang)
+            lines.append(msg)
+            spoken.append(msg)
         if v.get("why_text"):
-            body += f"\n({v['why_text']})"
+            lines.append(f"({v['why_text']})")
+        if hl := health_line(out.get("health") or {}, out["risk"], lang):
+            lines.append(hl)
         if off and (link := link_for(mid)):
-            body += f"\n{OPEN_LINK.get(lang, OPEN_LINK['en'])} {link}"
-        a = alerts.notifier.send(machine=mid, factory=m["factory"], severity="phone_check", to=to, lang=lang,
-                                 body=body, kind="phone_check")  # fmt: skip
-        self.b.live.event("phone_check_sent", machine=mid, verdict=v["kind"], status=a.get("status"))
-        return {"to": to, "lang": lang, "status": a.get("status"), "id": a.get("id"), "body": body}
+            lines.append(f"{OPEN_LINK.get(lang, OPEN_LINK['en'])} {link}")
+        template = (policy.TEMPLATES.get(sev) or "alert") if card else f"phone_{v['kind']}"
+        voice, wait = alerts._voice_in_time(template, mid, lang, "\n".join(spoken))
+        return {"verdict": v["kind"], "severity": sev, "body": "\n".join(lines), "media": self.media(mid, v),
+                "voice": voice, "voice_wait": wait, "kind": "alert" if card else "phone_check",
+                "template": policy.TEMPLATES.get(sev) if card else None,
+                "buttons": policy.BUTTONS.get(lang) if card else None,
+                "message_id": self.ask(mid, m["factory"], lang, "\n".join(lines)) if card else None}  # fmt: skip
+
+    def card(self, mid: str, v: dict[str, Any], lang: str) -> dict[str, Any] | None:
+        """Demo mode's diagnosis card for a check that sounds off. The fault is named only when the band that
+        changed points to one fault; two candidates stay unnamed (the card says a mechanic should look)."""
+        m = self.b.c.machines[mid]
+        likely = v.get("likely") or []
+        fault = likely[0] if len(likely) == 1 else None
+        row = {"id": mid, "type": m["type"], "status": "alarm", "known_fault": None, "forecast": {},
+               "days_at_fault": 0.0}  # fmt: skip
+        hours = self.b.c.cfg.get("service_hours", {}).get(m["type"], 2000)
+        return diagnosis.card(row, m["factory"], fault, m.get("motor_hp", 2), hours, lang)
+
+    def latest_card(self, mid: str, lang: str) -> dict[str, Any] | None:
+        """The card of the machine's latest check, when it sounds off (reply 3 = details, the repair loop)."""
+        rows = self.history(mid, 1)
+        if not rows or not rows[-1]["flagged"]:
+            return None
+        lang = lang if lang in diagnosis.LANGS else "en"
+        c = self.card(mid, self.say(mid, rows[-1]["risk"], True, lang), lang)
+        if c is not None:
+            c["coverage"] = self.b.live.alerts.coverage(mid, c)
+        return c
+
+    def ask(self, mid: str, factory: str, lang: str, body: str) -> int:
+        """The owner's approval question for this alert, logged like the agent's (messages table): "1" approves
+        a mechanic's visit and nothing else; the repair loop starts only from that logged yes."""
+        from .agent import DAYS
+
+        db = self.b.c.db
+        cur = db.execute(
+            "INSERT INTO messages (run_id, ts, factory, language, body, ask) VALUES (?,?,?,?,?,?)",
+            (
+                "phone_check",
+                self.b.c.now().isoformat(timespec="minutes"),
+                factory,
+                lang,
+                body,
+                f"{mid}|{DAYS[0]}",
+            ),
+        )
+        db.commit()
+        return int(cur.lastrowid or 0)
+
+    # ------------------------------------------------------------------ the recording itself
+    @staticmethod
+    def _audio_path(mid: str, which: str) -> Any:
+        from .owner_alerts import ALERT_DIR
+
+        safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in mid)
+        return ALERT_DIR / "phone" / f"{safe}_{which}.npy"
+
+    def keep_audio(self, mid: str, audio: np.ndarray, learning: bool) -> None:
+        """Keep the first learning check (the machine's normal, for "before") and the latest check ("now")."""
+        try:
+            normal = self._audio_path(mid, "normal")
+            normal.parent.mkdir(parents=True, exist_ok=True)
+            x = np.asarray(audio, np.float32)
+            if learning and not normal.exists():
+                np.save(normal, x)
+            np.save(self._audio_path(mid, "now"), x)
+        except OSError:  # a full disk must not lose the check itself
+            pass
+
+    def forget_audio(self, mid: str) -> None:
+        for which in ("normal", "now"):
+            self._audio_path(mid, which).unlink(missing_ok=True)
+
+    def media(self, mid: str, v: dict[str, Any]) -> list[dict[str, Any]]:
+        """The before/now clip (its learned normal, then this recording) and the spectrogram picture, the band
+        that changed tinted, as Demo mode sends them."""
+        from .notify import media
+        from .owner_alerts import ALERT_DIR
+
+        normal, now = self._audio_path(mid, "normal"), self._audio_path(mid, "now")
+        if not (normal.exists() and now.exists()):
+            return []
+        try:
+            before, latest = np.load(normal), np.load(now)
+            stem = ALERT_DIR / f"phone_{normal.stem.removesuffix('_normal')}_{int(time.time())}"
+            clip, png = stem.with_suffix(".ogg"), stem.with_suffix(".png")
+            clip.write_bytes(media.before_now_clip(before, latest, 1.0))
+            bands = (v.get("change") or {}).get("bands")
+            png.write_bytes(media.spectrogram_png(before, latest, tuple(bands) if bands else None))
+        except (OSError, ValueError):
+            return []
+        base = env.get("PUBLIC_BASE_URL") or public_base()
+        return [
+            {"path": str(clip), "mime": "audio/ogg", "caption": "",
+             "public_url": f"{base}/api/alert-media/{clip.name}" if base else None},
+            {"path": str(png), "mime": "image/png", "caption": "before | now",
+             "public_url": f"{base}/api/alert-media/{png.name}" if base else None},
+        ]  # fmt: skip
 
     # ------------------------------------------------------------------ fan trial
     def trial(self, trial_id: str) -> dict[str, Any]:
@@ -678,6 +845,29 @@ def router(brain: Any) -> APIRouter:
             raise HTTPException(422, "unknown language")
         return ph.set_alert_to(body.to, body.lang)
 
+    class SendIn(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        machine: str = Field(min_length=1, max_length=64)
+        to: str = Field(min_length=8, max_length=32, pattern=r"^[+0-9 ()-]+$")
+        lang: str | None = Field(default=None, max_length=16)
+
+    @r.post("/send", dependencies=[Depends(auth.owner)])
+    def send(body: SendIn) -> dict[str, Any]:
+        """ "Send on WhatsApp" under a check: the machine's latest check (verdict, why, health) to this number."""
+        if public.on():
+            raise HTTPException(503, WA_OFF_PUBLIC)
+        known(body.machine)
+        if sum(ch.isdigit() for ch in body.to) < 10:
+            raise HTTPException(422, "a WhatsApp number has at least 10 digits")
+        if body.lang and body.lang not in diagnosis.LANGS:
+            raise HTTPException(422, "unknown language")
+        rows = ph.history(body.machine, 1)
+        if not rows:
+            raise HTTPException(409, "record the machine first")
+        out = ph._out(body.machine, rows[-1], duplicate=False)
+        got = ph.tell(body.machine, out, to=body.to.strip(), lang=body.lang)
+        return {"sent": got}
+
     @r.get("/checks/{machine}")
     def checks(machine: str, last: int = 20) -> dict[str, Any]:
         known(machine)
@@ -686,7 +876,9 @@ def router(brain: Any) -> APIRouter:
             "machine": machine,
             **ph.state(machine),
             "checks": rows,
-            "verdict": ph._out(machine, rows[-1], duplicate=False)["verdict"] if rows else None,
+            "verdict": (last := ph._out(machine, rows[-1], duplicate=False) if rows else None)
+            and last["verdict"],
+            "health": last["health"] if last else None,
         }
 
     @r.get("/trial/{trial_id}")

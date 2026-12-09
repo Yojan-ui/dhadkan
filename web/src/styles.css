@@ -2345,3 +2345,28 @@ body:has(.lite) {
     backdrop-filter: none !important;
   }
 }
+
+/* "Send this result on WhatsApp" under a phone check: number and language on one line, then Send */
+.wa-send {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+}
+.wa-send-row {
+  flex-wrap: nowrap;
+}
+.wa-send-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wa-send-row .btn {
+  flex: none;
+}
+.wa-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

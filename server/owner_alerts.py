@@ -158,8 +158,15 @@ class OwnerAlerts:
         c = self.live.c
         m = c.machines[mid]
         hist = c.history(mid)
-        if not hist:
-            return None
+        if not hist:  # a machine the owner's phone checks: the card of its latest check (server/phone.py)
+            from . import phone
+
+            ph = phone.ACTIVE
+            return (
+                ph.latest_card(mid, lang or self.owner_lang(mid))
+                if ph is not None and ph.is_phone(mid)
+                else None
+            )
         rank = next((r for r in self.live.ranking() if r["machine_id"] == mid), {})
         th = c.cfg["tick_hours"]
         est = forecast.from_history(hist, th, m["source"]) if forecast.known(m["source"]) else {}
@@ -342,6 +349,10 @@ class OwnerAlerts:
         self, mid: str, message_id: int | None = None, to: str | None = None, lang: str | None = None
     ) -> dict[str, Any] | None:
         m = self.live.c.machines[mid]
+        from . import phone
+
+        if phone.ACTIVE is not None and phone.ACTIVE.is_phone(mid):  # its phone check sends its own alert
+            return None
         lang = lang or self.owner_lang(mid)
         c = self.card(mid, lang)
         if c is None:
