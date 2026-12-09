@@ -12,6 +12,10 @@ Tokens come from the environment or .env (server/notify/env.py), like every othe
 With NO tokens configured the server runs in demo mode: a visitor on this computer acts as the owner and the
 UI says so ("demo login"). A visitor who arrives any other way (a tunnel such as ngrok or cloudflared, another
 computer) is a viewer: reads the demo, decides nothing. Configure tokens before any real factory uses it.
+
+The public demo website (server/public.py) may also set DHADKAN_PUBLIC_OWNER_KEY: whoever types that code once
+(the site asks when an owner-only button is pressed) is the owner of the SIMULATED demo on that browser, so the
+site's owner can drive everything from a phone; every other visitor stays a read-only viewer.
 """
 
 import base64
@@ -48,7 +52,17 @@ def demo_mode() -> bool:
     return not tokens()
 
 
+def public_owner_key() -> str | None:
+    """The public demo site's owner code (DHADKAN_PUBLIC_OWNER_KEY), only while the server runs as that site."""
+    from . import public
+
+    return (env.get("DHADKAN_PUBLIC_OWNER_KEY") or "").strip() or None if public.on() else None
+
+
 def role_for_token(token: str) -> str | None:
+    key = public_owner_key()
+    if key and demo_mode() and hmac.compare_digest(token.encode(), key.encode()):
+        return "owner"
     for role, t in tokens().items():
         if hmac.compare_digest(token.encode(), t.encode()):
             return role
@@ -95,6 +109,8 @@ def current(request: Request) -> dict[str, Any]:
     if demo_mode():
         if is_local(request):
             return {"role": "owner", "demo": True, "name": "Owner (demo login)"}
+        if public_owner_key() and role_for_session(request.cookies.get(COOKIE, "")) == "owner":
+            return {"role": "owner", "demo": True, "name": "Owner (signed in)"}
         return {"role": "viewer", "demo": True, "name": "Viewer (demo, read only)"}
     h = request.headers.get("authorization", "")
     role = role_for_token(h[7:]) if h.lower().startswith("bearer ") else None
@@ -106,6 +122,8 @@ def current(request: Request) -> dict[str, Any]:
 
 def require(request: Request, *roles: str) -> dict[str, Any]:
     who = current(request)
+    if who["role"] not in roles and who["demo"] and who["role"] == "viewer" and public_owner_key():
+        raise HTTPException(401, "sign in")  # the public site's owner types the code once (web/src/api.ts)
     if who["role"] not in roles:
         raise HTTPException(403, f"needs the {' or '.join(roles)} role")
     return who

@@ -70,3 +70,28 @@ def test_the_demo_restarts_itself(tmp_path, monkeypatch):
 
     asyncio.run(run())
     assert started and set(started) == {"hi_latn"}
+
+
+def test_the_sites_owner_drives_everything_with_their_code(site, monkeypatch):
+    """DHADKAN_PUBLIC_OWNER_KEY: the site's owner types the code once on a phone and may press every button;
+    a visitor without it is asked for the code (401) and, with a wrong one, stays a viewer."""
+    monkeypatch.setenv("DHADKAN_PUBLIC_OWNER_KEY", "owner-code-9")
+    visitor, owner = TestClient(site), TestClient(site)
+    how, path, body = OWNER_ONLY[0]
+    assert visitor.request(how, path, json=body, headers=PROXY).status_code == 401
+    assert visitor.post("/api/cc/login", json={"token": "wrong"}, headers=PROXY).status_code == 401
+    assert visitor.get("/api/cc/me", headers=PROXY).json()["role"] == "viewer"
+    assert (
+        owner.post("/api/cc/login", json={"token": "owner-code-9"}, headers=PROXY).json()["role"] == "owner"
+    )
+    assert owner.get("/api/cc/me", headers=PROXY).json()["role"] == "owner"
+    assert owner.request(how, path, json=body, headers=PROXY).status_code not in (401, 403)
+    assert visitor.request(how, path, json=body, headers=PROXY).status_code == 401
+
+
+def test_the_owner_code_counts_only_on_the_public_site(monkeypatch):
+    from server import auth
+
+    monkeypatch.delenv("DHADKAN_PUBLIC", raising=False)
+    monkeypatch.setenv("DHADKAN_PUBLIC_OWNER_KEY", "owner-code-9")
+    assert auth.public_owner_key() is None and auth.role_for_token("owner-code-9") is None

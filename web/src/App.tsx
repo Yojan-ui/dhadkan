@@ -523,24 +523,20 @@ function TopBar({
         </label>
         <span className="ctl-sep" aria-hidden />
         <div className="seg" role="group" aria-label="panels">
-          {!phone && (
-            <>
-              <button
-                className={`btn ghost ${drawer === "operator" ? "on" : ""}`}
-                onClick={() => toggle("operator")}
-                title="O"
-              >
-                Operator
-              </button>
-              <button
-                className={`btn ghost ${drawer === "log" ? "on" : ""}`}
-                onClick={() => toggle("log")}
-                title="L"
-              >
-                Log
-              </button>
-            </>
-          )}
+          <button
+            className={`btn ghost ${drawer === "operator" ? "on" : ""}`}
+            onClick={() => toggle("operator")}
+            title="O"
+          >
+            Operator
+          </button>
+          <button
+            className={`btn ghost ${drawer === "log" ? "on" : ""}`}
+            onClick={() => toggle("log")}
+            title="L"
+          >
+            Log
+          </button>
           <button
             className={`btn ghost ${drawer === "eval" ? "on" : ""}`}
             onClick={() => toggle("eval")}
@@ -548,16 +544,14 @@ function TopBar({
           >
             Evaluation
           </button>
-          {!phone && (
-            <button
-              className={`btn ghost ${drawer === "keys" ? "on" : ""}`}
-              onClick={() => toggle("keys")}
-              aria-label="how to read this"
-              title="?"
-            >
-              ?
-            </button>
-          )}
+          <button
+            className={`btn ghost ${drawer === "keys" ? "on" : ""}`}
+            onClick={() => toggle("keys")}
+            aria-label="how to read this"
+            title="?"
+          >
+            ?
+          </button>
         </div>
       </div>
     </header>

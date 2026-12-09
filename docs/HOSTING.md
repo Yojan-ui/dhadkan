@@ -18,7 +18,15 @@ recorder. Everything on it is demo data, labelled as such.
 Visitors come through Render's proxy, so `server/auth.py` makes every one of them a **viewer**: they look around,
 and approving, booking, paying or replying as the owner is refused. The demo restarts itself every
 `DHADKAN_PUBLIC_RESET_MIN` minutes (default 15) so one visitor never leaves it broken for the next
-(`server/public.py`). No secret is needed on the public site; do not add `.env` values to it.
+(`server/public.py`). The only value to add is your owner code (below); do not add other `.env` values to it.
+
+## Drive everything from your phone (owner code)
+
+Visitors only watch. To press every button yourself (Demo mode, Haan / Nahi, Operator, curveballs), set your own
+code as `DHADKAN_PUBLIC_OWNER_KEY`: Render asks for it when you click **Apply** (later: the service's
+**Environment** page). On the phone, press any owner button; the site asks "Enter your Dhadkan code" once, and
+that browser is the owner of the SIMULATED demo for 12 hours. Everyone else stays a viewer. The code works only
+on the public site (`DHADKAN_PUBLIC=1`); it is not one of the factory tokens.
 
 ## Check a machine with only a phone
 
