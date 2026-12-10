@@ -157,7 +157,8 @@ class OwnerAlerts:
     def card(self, mid: str, lang: str | None = None) -> dict[str, Any] | None:
         c = self.live.c
         m = c.machines[mid]
-        hist = c.history(mid)
+        with self.live.lock:  # the cluster's one SQLite connection is shared by every request thread
+            hist = c.history(mid)
         if not hist:  # a machine the owner's phone checks: the card of its latest check (server/phone.py)
             from . import phone
 

@@ -48,6 +48,7 @@ from urllib.parse import quote
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import auth, diagnosis, public, regional
@@ -64,6 +65,8 @@ ACCEL_NOTE = ("the phone's accelerometer reports about 60-200 Hz through the bro
               "checks that the phone stayed still; the score comes from the microphone")  # fmt: skip
 FLAGGED = ("measure_again", "monitor", "inspect", "maintenance", "urgent_owner_attention")
 REMINDER_HOUR = 9
+SEND_WINDOW_S = 15 * 60  # a phone without the owner code sends only the check it made in the last 15 minutes
+SEND_PER_HOUR = 5
 WA_OFF_PUBLIC = (
     "WhatsApp verdicts run on the owner's own computer; this public site shows the verdict on screen only."
 )
@@ -426,7 +429,10 @@ class PhoneChecks:
         f = self.b.feed
         if not self.is_phone(mid):
             return {"phone": False, "checks": {"done": 0, "target": BASELINE_CHECKS}}
-        st = f.status(mid)
+        try:
+            st = f.status(mid)
+        except KeyError:  # its normal is being set up (or the demo just restarted): not checked by phone yet
+            return {"phone": False, "checks": {"done": 0, "target": BASELINE_CHECKS}}
         done = (
             min(BASELINE_CHECKS, st["progress"]["clips"] // WINDOWS)
             if st["state"] == "learning"
@@ -873,8 +879,10 @@ def router(brain: Any) -> APIRouter:
                 "how": "no https link: run the tunnel on this computer (make tunnel / .\\dev.ps1 tunnel)"
                 if not base else None}  # fmt: skip
 
-    @r.post("/alert-to", dependencies=[Depends(auth.owner_or_demo)])
-    def alert_to(body: AlertToIn) -> dict[str, Any]:
+    @r.post("/alert-to")
+    def alert_to(body: AlertToIn, request: Request) -> dict[str, Any]:
+        # who hears every check: the owner only once an owner code is set (a visitor's phone must not redirect it)
+        auth.require(request, "owner") if auth.public_owner_key() else auth.owner_or_demo(request)
         if public.on():
             raise HTTPException(503, WA_OFF_PUBLIC)
         if body.lang and body.lang not in diagnosis.LANGS:
@@ -887,11 +895,40 @@ def router(brain: Any) -> APIRouter:
         to: str = Field(min_length=8, max_length=32, pattern=r"^[+0-9 ()-]+$")
         lang: str | None = Field(default=None, max_length=16)
 
-    @r.post("/send", dependencies=[Depends(auth.owner)])
-    def send(body: SendIn) -> dict[str, Any]:
-        """ "Send on WhatsApp" under a check: the machine's latest check (verdict, why, health) to this number."""
+    sends: dict[str, list[float]] = {}  # device -> when it sent (the recording phone's own sends)
+
+    def may_send(request: Request, raw: bytes, mid: str, row: dict[str, Any]) -> None:
+        """The owner sends any check. Another phone (no owner code) may send only the check it just recorded:
+        the request is signed with that phone's session key, the check is that phone's and at most
+        SEND_WINDOW_S old, and one phone sends at most SEND_PER_HOUR times an hour. Everything else stays
+        owner-only (the number box for every check, papers, bookings)."""
+        try:
+            auth.require(request, "owner")
+            return
+        except HTTPException as e:
+            if e.status_code not in (401, 403) or not request.headers.get("X-Dhadkan-Sig"):
+                raise
+        dev = KEYS.verify(request.headers, raw, mid)
+        if row["device"] != dev:
+            raise HTTPException(403, "only the phone that made this recording can send it")
+        if time.time() - float(row["ts"]) > SEND_WINDOW_S:
+            raise HTTPException(403, "this recording is too old to send from this phone: record again")
+        now = time.time()
+        recent = [t for t in sends.get(dev, []) if now - t < 3600]
+        if len(recent) >= SEND_PER_HOUR:
+            raise HTTPException(429, f"this phone has sent {SEND_PER_HOUR} times this hour: try again later")
+        sends[dev] = [*recent, now]
+
+    @r.post("/send")
+    async def send(request: Request) -> dict[str, Any]:
+        """ "Send on WhatsApp" under a check: the machine's latest check, as a full alert, to this number."""
         if public.on():
             raise HTTPException(503, WA_OFF_PUBLIC)
+        raw = await request.body()
+        try:
+            body = SendIn.model_validate_json(raw)
+        except ValueError as e:
+            raise HTTPException(422, "bad request: machine, to (a phone number) and lang") from e
         known(body.machine)
         if sum(ch.isdigit() for ch in body.to) < 10:
             raise HTTPException(422, "a WhatsApp number has at least 10 digits")
@@ -900,7 +937,11 @@ def router(brain: Any) -> APIRouter:
         rows = ph.history(body.machine, 1)
         if not rows:
             raise HTTPException(409, "record the machine first")
-        out = ph._out(body.machine, rows[-1], duplicate=False)
+        may_send(request, raw, body.machine, rows[-1])
+        return await run_in_threadpool(send_now, body, rows[-1])
+
+    def send_now(body: SendIn, row: dict[str, Any]) -> dict[str, Any]:
+        out = ph._out(body.machine, row, duplicate=False)
         got = ph.tell(body.machine, out, to=body.to.strip(), lang=body.lang)
         return {"sent": got}
 
