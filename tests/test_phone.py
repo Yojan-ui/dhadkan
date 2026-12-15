@@ -348,6 +348,9 @@ def test_send_on_whatsapp_sends_the_latest_check_with_the_machines_health(world)
     assert any(e["kind"] == "repair_loop_started" for e in app.state.live.events)
     assert "6205" in alerts.details(MID, "en")
     assert c.post("/api/phone/send", json={"machine": MID, "to": "12345"}).status_code == 422
+    # the box is seeded from the number on file, stored as "whatsapp:+91...": that form sends too, to that number
+    wa = c.post("/api/phone/send", json={"machine": MID, "to": "whatsapp:+91 91234 56789", "lang": "en"})
+    assert wa.status_code == 200 and wa.json()["sent"]["to"] == "+91 91234 56789"
     assert c.get(f"/api/phone/checks/{MID}").json()["health"]["status"] == bad["health"]["status"]
 
 

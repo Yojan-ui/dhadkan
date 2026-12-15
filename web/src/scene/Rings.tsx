@@ -30,8 +30,7 @@ void main() {
   float band = smoothstep(0.50, 0.515, r) * (1.0 - smoothstep(0.585, 0.60, r));
   float base = offline ? 0.32 : vState > 3.5 ? 0.30 : watch ? 0.55 : alert ? 0.8 : 0.34;
   if (offline) band *= step(0.45, fract(ang * 28.0));               // dashed: no signal or stopped
-  float breathe = alert ? 0.75 + 0.25 * sin(t * 3.4) : watch ? 0.82 + 0.18 * sin(t * 1.6) : 0.94 + 0.06 * sin(t * 0.8);
-  if (offline) breathe = 1.0;
+  float breathe = 1.0;                                              // steady: no blinking on any state
   vec3 col = vColor;
   float a = band * base * breathe;
   // the part of the ring filled by risk (watch / alert only) is brighter
@@ -41,14 +40,7 @@ void main() {
   // soft inner glow, kept low (no bloom pass)
   float glow = exp(-pow((r - 0.55) / 0.09, 2.0)) * (alert ? 0.30 : watch ? 0.16 : offline ? 0.0 : 0.07) * breathe;
   a = max(a, glow * (1.0 - band));
-  // alert: a wave travels outward every 1.6 s; watch: a slow, faint one
-  if ((alert || watch) && uMotion > 0.0) {
-    float period = alert ? 1.6 : 3.2;
-    float ph = fract(t / period);
-    float pr = 0.6 + ph * 0.36;
-    float w = smoothstep(pr - 0.04, pr, r) * (1.0 - smoothstep(pr, pr + 0.012, r));
-    a = max(a, w * (1.0 - ph) * (alert ? 0.7 : 0.35));
-  }
+  // no repeating waves on watch / alert: the ring's colour and fill show the state, steady
   if (vPulse >= 0.0) {                                            // one outward pulse on a registry match
     float pr = 0.62 + vPulse * 0.36;
     float w = smoothstep(pr - 0.05, pr, r) * (1.0 - smoothstep(pr, pr + 0.015, r));

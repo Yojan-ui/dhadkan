@@ -322,7 +322,6 @@
 .mt-parts li.fault i {
   background: var(--alert);
   box-shadow: 0 0 10px var(--alert);
-  animation: mt-pulse 1.5s ease-in-out infinite;
 }
 .mt-parts li.fault span {
   color: #fff;

@@ -421,7 +421,7 @@ export default function Scene({
         />
         {/* three extra lights make every surface's shader heavier: phones show alerts with the rings alone */}
         {!lite && <AlertLights machines={machines} pos={pos} reduced={reduced} />}
-        <StackLights machines={machines} pos={pos} reduced={reduced} />
+        <StackLights machines={machines} pos={pos} />
         <Atmosphere n={n} reduced={reduced} show={!lowFx} />
         {plantData && (
           <PlantMesh
