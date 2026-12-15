@@ -101,7 +101,7 @@ export function PhonePanel({ phone }: { phone: boolean }) {
   useEffect(() => {
     if (!data || seeded.current) return; // once, from the server's answer; typing afterwards is the user's
     seeded.current = true;
-    setTo(data.alert.to ?? "");
+    setTo((data.alert.to ?? "").replace(/^whatsapp:/, ""));
     if (data.alert.lang) setWlang(data.alert.lang);
     setAuto(data.alert.set_here);
   }, [data]);

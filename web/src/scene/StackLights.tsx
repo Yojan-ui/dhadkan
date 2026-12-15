@@ -1,7 +1,7 @@
 // A machine-side control station on every machine: a post, a push-button box and a three-tier stack light
 // (the andon tower found on real shop floors). The lit tier is the machine's state from /api/state: green =
-// sounds like itself, amber = watch, red flashing = alert; nothing lit = stopped or no signal; green
-// blinking slowly = still learning its normal. The lenses are HDR so the bloom pass makes them glow.
+// sounds like itself, amber = watch, red = alert (steady: nothing blinks); nothing lit = stopped or no signal; green
+// = still learning its normal. The lenses are HDR so the bloom pass makes them glow.
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -20,15 +20,7 @@ const TIER = 0.065;
 const TOWER_Y = 1.0; // bottom of the tower
 const LENS = [new THREE.Color("#2bd46a"), new THREE.Color("#ffb020"), new THREE.Color("#ff3b12")];
 
-export function StackLights({
-  machines,
-  pos,
-  reduced,
-}: {
-  machines: Machine[];
-  pos: Record<string, THREE.Vector3>;
-  reduced: boolean;
-}) {
+export function StackLights({ machines, pos }: { machines: Machine[]; pos: Record<string, THREE.Vector3> }) {
   const frame = useRef<THREE.InstancedMesh>(null);
   const lens = useRef<THREE.InstancedMesh>(null);
   const list = machines.filter((m) => pos[m.id]);
@@ -93,20 +85,13 @@ export function StackLights({
   }, [pieces, key, pos]);
 
   const c = useMemo(() => new THREE.Color(), []);
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const l = lens.current;
     if (!l) return;
-    const t = clock.elapsedTime;
     states.forEach((st, i) => {
       const lit = st === "normal" || st === "learning" ? 0 : st === "watch" ? 1 : st === "alert" ? 2 : -1;
-      let glow = 3.2;
-      if (!reduced) {
-        if (st === "alert")
-          glow = Math.sin(t * Math.PI * 2.2) > -0.1 ? 5.5 : 0.25; // flashing beacon
-        else if (st === "watch") glow = 2.6 + 0.8 * Math.sin(t * 2.2);
-        else if (st === "learning") glow = Math.sin(t * 1.4) > 0 ? 2.2 : 0.3;
-        else glow = 2.6;
-      }
+      // steady light: the owner asked for no blinking, whatever the state
+      const glow = st === "alert" ? 4.2 : st === "watch" ? 3.0 : 2.6;
       for (let k = 0; k < 3; k++) {
         c.copy(LENS[k]).multiplyScalar(k === lit ? glow : 0.09);
         l.setColorAt(i * 3 + k, c);

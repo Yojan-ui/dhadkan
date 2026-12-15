@@ -3,7 +3,7 @@
 //   stale     dim and steady: the sensor is there but nothing new came (the machine is stopped)
 //   lost/none dark: no signal; the label says when the last reading was
 // One gateway per bay (the shed's phone link to the cluster): green when the link is up, amber and
-// blinking while it is down and readings wait in the outbox. Blower outlets show airflow while running.
+// steady amber while it is down and readings wait in the outbox. Blower outlets show airflow while running.
 // Nothing here invents a reading: every state comes from /api/state.
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -133,8 +133,7 @@ export function Sensors({
           z = ctr.z + SHED.d / 2 - 0.12;
         g.setMatrixAt(fi, tmp.compose(v.set(x, 0.75, z), q.identity(), s.set(0.32, 0.42, 0.12)));
         gl.setMatrixAt(fi, tmp.compose(v.set(x + 0.08, 0.88, z + 0.07), q, s.set(0.045, 0.045, 0.045)));
-        const blink = reduced ? 1 : 0.5 + 0.5 * Math.sign(Math.sin(t * 5));
-        gl.setColorAt(fi, linkUp ? GREEN : c.copy(AMBER).multiplyScalar(0.25 + 0.75 * blink));
+        gl.setColorAt(fi, linkUp ? GREEN : AMBER); // steady amber while the link is down: nothing blinks
       });
       g.count = gl.count = nf;
       g.instanceMatrix.needsUpdate = gl.instanceMatrix.needsUpdate = true;

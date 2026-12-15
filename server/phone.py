@@ -49,7 +49,7 @@ from urllib.parse import quote
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from . import auth, diagnosis, public, regional
 from .devicekeys import KEYS
@@ -894,6 +894,12 @@ def router(brain: Any) -> APIRouter:
         machine: str = Field(min_length=1, max_length=64)
         to: str = Field(min_length=8, max_length=32, pattern=r"^[+0-9 ()-]+$")
         lang: str | None = Field(default=None, max_length=16)
+
+        @field_validator("to", mode="before")
+        @classmethod
+        def bare_number(cls, v: Any) -> Any:
+            # the number box is seeded from the number on file, which may be stored as "whatsapp:+91..."
+            return v.strip().removeprefix("whatsapp:").strip() if isinstance(v, str) else v
 
     sends: dict[str, list[float]] = {}  # device -> when it sent (the recording phone's own sends)
 

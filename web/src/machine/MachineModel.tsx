@@ -5,7 +5,7 @@
 // the colours come from server/machine_twin.py, which maps the one named fault onto the part it lives in.
 import { Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { store, type Machine, type Shape } from "../api";
 import { P } from "../iso/palette";
@@ -170,7 +170,6 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
   const angle = useRef(0);
   const speed = useRef(isRunning(m) ? 1 : 0);
   const live = useRef(0);
-  const [tick, setTick] = useState(0); // re-render the pulse every ~100 ms, cheaper than per-frame material churn
 
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
@@ -187,10 +186,9 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
         a * Math.sin(t * 53),
       );
     }
-    if (Math.floor(t * 10) !== tick) setTick(Math.floor(t * 10));
   });
 
-  const pulse = 0.55 + 0.45 * Math.sin((tick / 10) * 4.2); // 0.1..1, a slow heartbeat for the faulty part
+  const pulse = 1; // steady glow on a faulty part: nothing blinks
   const centre = useMemo(() => new THREE.Vector3(0, 0.5, 0), []);
   const pull = (p: [number, number, number]) => {
     // pulled apart: every piece slides away from the machine's centre, more the further out it sits
