@@ -22,6 +22,9 @@ and approving, booking, paying or replying as the owner is refused. The demo res
 
 ## Exactly the laptop, on your phone (Mac at home)
 
+No Mac left running: put the whole app (WhatsApp link included) on a rented server instead, see
+[SERVER.md](SERVER.md).
+
 The public site cannot run Granite, the WhatsApp link or the voice models (too big for it). For all of them on
 the phone, leave Dhadkan running on your own computer and open it from the phone through the tunnel:
 

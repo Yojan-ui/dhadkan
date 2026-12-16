@@ -1,0 +1,60 @@
+# The whole of Dhadkan on one rented server (docs/SERVER.md): the app, the WhatsApp link, https, and Granite if
+# the server is big enough. Run it through deploy/dhadkan.sh (install, update, qr, logs, granite, voice).
+# Secrets stay in the repo's .env on the server (git-ignored), mounted read-only; nothing here holds one.
+name: dhadkan
+
+services:
+  dhadkan:
+    build:
+      context: ..
+      args:
+        VOICE: ${DHADKAN_BUILD_VOICE:-0}   # 1 = the speech models' libraries (voice notes, voice replies)
+    restart: unless-stopped
+    environment:
+      DHADKAN_PUBLIC: "0"                  # the full app, not the read-only public demo (server/public.py)
+      DHADKAN_LLM: ${DHADKAN_LLM:-0}       # 0 = rules plan; 1 with the granite profile running
+      OLLAMA_URL: http://ollama:11434      # the granite profile; unused while DHADKAN_LLM=0
+    volumes:
+      - ../.env:/app/.env:ro               # server/notify/env.py and tools/wa-web read it, as on the Mac
+      - data:/app/data                     # databases, alerts, phone checks, voice files, demo clips
+      - keys:/app/keys                     # signing keys of repair records and passports
+      - models:/home/dhadkan/.cache        # Hugging Face speech models (voice profile)
+    expose: ["8600"]                       # reached only through caddy, so every visitor is a viewer until
+                                           # they type DHADKAN_OWNER_CODE (server/auth.py)
+
+  wa-web:                                  # the built-in WhatsApp link (tools/wa-web), your own number
+    build:
+      context: ..
+      dockerfile: deploy/wa-web.Dockerfile
+    restart: unless-stopped
+    network_mode: "service:dhadkan"        # shares Dhadkan's 127.0.0.1, exactly like on the Mac
+    depends_on: [dhadkan]
+    volumes:
+      - ../.env:/app/.env:ro
+      - wa-auth:/app/tools/wa-web/auth     # the linked-device login: scan the QR once
+
+  caddy:                                   # https with a free certificate, for the phone recorder too
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DHADKAN_DOMAIN: ${DHADKAN_DOMAIN:?set DHADKAN_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [dhadkan]
+
+  ollama:                                  # Granite, only with: deploy/dhadkan.sh granite (needs 16 GB RAM)
+    image: ollama/ollama
+    profiles: [granite]
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  data:
+  keys:
+  models:
+  wa-auth:
+  caddy-data:
+  ollama:
