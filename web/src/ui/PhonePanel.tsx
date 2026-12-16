@@ -182,7 +182,7 @@ export function PhonePanel({ phone }: { phone: boolean }) {
           <ol>
             <li>
               The whole app opens on the phone, on this panel
-              {data.site_public ? "." : " (ngrok may ask once: tap \u201cVisit Site\u201d)."}
+              {data.url.includes("ngrok") ? " (ngrok may ask once: tap \u201cVisit Site\u201d)." : "."}
             </li>
             <li>
               Place the phone on the machine and tap &ldquo;Check (10 seconds)&rdquo;, or upload a recording.

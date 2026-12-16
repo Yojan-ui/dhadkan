@@ -1339,7 +1339,12 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
                 with suppress(asyncio.CancelledError):
                     await t
         if not body.on:
-            await asyncio.to_thread(live.reset)
+            # On a hosted site, Stop keeps the readings so visitors never land on an empty plant;
+            # Start always begins from a clean plant (run_ims_demo resets).
+            if env.get("DHADKAN_KEEP_READINGS", "").strip() != "1":
+                await asyncio.to_thread(live.reset)
+            live.demo.update(on=False, phase="stopped")
+            live.version += 1
             return {"on": False}
         if not (MODELS / "ims_replay.json").exists():
             raise HTTPException(
