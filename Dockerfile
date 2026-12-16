@@ -40,7 +40,7 @@ COPY --from=wa /app/tools/wa-web/node_modules ./tools/wa-web/node_modules
 # machine has readings without Zenodo. DEMO_DATA=1 then tries to download more; a failed download never stops
 # the build.
 # Small hosts (Render free: 512 MB, 0.1 CPU): share one model per machine type, score each clip once.
-ENV DHADKAN_LOW_MEM=1
+ENV DHADKAN_LOW_MEM=1 MALLOC_ARENA_MAX=2
 ARG DEMO_DATA=1
 RUN mkdir -p data/raw && cp -a data/demo_clips/. data/raw/ && rm -f data/raw/README.md \
     && if [ "$DEMO_DATA" = "1" ]; then python -m data.real demo || echo "demo clips not downloaded; continuing"; fi
