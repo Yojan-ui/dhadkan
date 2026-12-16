@@ -1,28 +1,30 @@
-# Render Blueprint: the whole of Dhadkan on Render (docs/HOSTING.md). Nothing here holds a secret: Render asks
-# for each "sync: false" value when you click Apply, and keeps it in the service's Environment page.
-# The app and the built-in WhatsApp link run in one container; the disk keeps the databases, phone checks,
-# demo clips and the WhatsApp login across deploys. Not here: Granite (needs a GPU computer) and the speech models
-# (need a 4 GB plan). The free read-only demo instead: deploy/render-public.yaml.
+# Render Blueprint: the whole of Dhadkan on Render's FREE plan (docs/HOSTING.md). Nothing here holds a secret:
+# Render asks for each "sync: false" value when you click Apply, and keeps it in the service's Environment page.
+# The app and the built-in WhatsApp link run in one container. The free plan has no disk and sleeps after
+# 15 idle minutes: after a sleep or a deploy the data starts fresh and WhatsApp must be linked again
+# (/whatsapp/link). For data and the WhatsApp login kept: plan starter plus the disk below ($7.25 a month).
+# Not here: Granite (needs a GPU computer) and the speech models (need a 4 GB plan).
+# The read-only public demo instead: deploy/render-public.yaml.
 services:
   - type: web
     name: dhadkan
     runtime: docker
-    plan: starter         # a disk needs a paid plan; if it restarts "out of memory", pick standard (2 GB)
+    plan: free            # $0; starter ($7) stays awake and can keep a disk
     region: singapore     # nearest Render region to India
     branch: main
     autoDeploy: true
     healthCheckPath: /api/meta
-    disk:
-      name: dhadkan-data
-      mountPath: /var/data
-      sizeGB: 1
+    # Paid plans only: keeps data and the WhatsApp login across sleeps and deploys. With it, also set
+    # DHADKAN_STATE_DIR=/var/data below.
+    # disk:
+    #   name: dhadkan-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
     envVars:
       - key: DHADKAN_PUBLIC
         value: "0"          # the full app: every visitor watches, your owner code drives (server/auth.py)
       - key: DHADKAN_LLM
         value: "0"          # rules plan; Granite stays on your Mac
-      - key: DHADKAN_STATE_DIR
-        value: /var/data
       - key: DHADKAN_WA_WEB_INSIDE
         value: "1"
       - key: WHATSAPP_PROVIDER
