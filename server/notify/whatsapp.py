@@ -16,6 +16,7 @@ Keys are read from the environment / .env (see .env.example); nothing is hard-co
 import base64
 import hashlib
 import hmac
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -251,8 +252,12 @@ class WaWeb:
                 st = {"running": True, "linked": False,
                       "hint": "not linked: scan the QR in the wa-web Terminal or at /whatsapp/link (WhatsApp > Linked devices)"}  # fmt: skip
         except (httpx.HTTPError, ValueError):
-            st = {"running": False, "linked": False,
-                  "hint": "the WhatsApp link isn't running: open a second Terminal and run make wa-web"}  # fmt: skip
+            hint = (  # on a server the link runs inside the same container and restarts by itself
+                "the WhatsApp link is starting: wait a few seconds, then check /whatsapp/link"
+                if os.environ.get("DHADKAN_WA_WEB_INSIDE", "").strip() == "1"
+                else "the WhatsApp link isn't running: open a second Terminal and run make wa-web"
+            )
+            st = {"running": False, "linked": False, "hint": hint}
         self._link, self._link_at = st, now
         return st
 

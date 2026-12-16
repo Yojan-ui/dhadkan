@@ -125,7 +125,8 @@ async function connect() {
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
   sock = makeWASocket({ auth: state, version, logger, browser: ["Dhadkan", "Chrome", "1.0"],
     getMessage: async (key) => sentMsgs.get(key.id),
-    markOnlineOnConnect: false, syncFullHistory: false });
+    markOnlineOnConnect: false, syncFullHistory: false,
+    shouldSyncHistoryMessage: () => false });  // old chats are never needed; syncing them can use 100s of MB
   sock.ev.on("creds.update", saveCreds);
   sock.ev.on("messages.upsert", ({ messages, type }) => {
     if (type !== "notify") return;

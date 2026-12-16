@@ -32,6 +32,6 @@ fi
 
 if [ "${DHADKAN_WA_WEB_INSIDE:-}" = "1" ]; then
   export DHADKAN_URL="http://127.0.0.1:${PORT:-8600}"
-  (cd /app/tools/wa-web && while true; do $AS env HOME=/home/dhadkan node index.mjs || true; sleep 5; done) &
+  (cd /app/tools/wa-web && while true; do $AS env HOME=/home/dhadkan NODE_OPTIONS=--max-old-space-size=160 node index.mjs || true; sleep 5; done) &
 fi
 exec $AS env HOME=/home/dhadkan "$@"
