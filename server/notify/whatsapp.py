@@ -249,7 +249,7 @@ class WaWeb:
                 st = {"running": True, "linked": True, "hint": None}
             else:
                 st = {"running": True, "linked": False,
-                      "hint": "not linked: scan the QR in the wa-web Terminal (WhatsApp > Linked devices)"}  # fmt: skip
+                      "hint": "not linked: scan the QR in the wa-web Terminal or at /whatsapp/link (WhatsApp > Linked devices)"}  # fmt: skip
         except (httpx.HTTPError, ValueError):
             st = {"running": False, "linked": False,
                   "hint": "the WhatsApp link isn't running: open a second Terminal and run make wa-web"}  # fmt: skip

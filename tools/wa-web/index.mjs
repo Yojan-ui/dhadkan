@@ -3,6 +3,7 @@
 // Links to your own WhatsApp as a "linked device" (like WhatsApp Web) and lets Dhadkan send through it:
 //   POST http://127.0.0.1:8650/send   {"to": "+91...", "text": "...", "media": [{"path", "mime", "caption"}]}
 //   GET  http://127.0.0.1:8650/status -> {"ready": true, "me": "91..."}
+//   GET  http://127.0.0.1:8650/qr     -> {"ready": false, "qr": "<text to draw as a QR>"} (Dhadkan's /whatsapp/link page)
 // Messages go out from your number, instantly, already in the owner's language (Dhadkan writes them).
 // Replies (text) are forwarded to Dhadkan at DHADKAN_URL/webhooks/waweb, so "1" / "2" / "3" show on the website.
 // Sending to your own number works too (it lands in "Message yourself"; type the reply there), but your phone
@@ -56,6 +57,7 @@ const AUTH_DIR = fileURLToPath(new URL("./auth", import.meta.url));
 
 let sock = null;
 let ready = false;
+let lastQr = null; // the QR WhatsApp wants scanned now, for a server with no terminal to show it in
 let lastSend = 0;
 const sentAt = []; // timestamps in the last hour
 const sentIds = new Set(); // our own messages, so a reply typed in "Message yourself" isn't mistaken for one
@@ -139,11 +141,13 @@ async function connect() {
   });
   sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
     if (qr) {
+      lastQr = qr;
       console.log("\nScan this with WhatsApp on your phone: Settings > Linked devices > Link a device\n");
       qrcode.generate(qr, { small: true });
     }
     if (connection === "open") {
       ready = true;
+      lastQr = null;
       console.log(`WhatsApp linked as +${sock.user?.id?.split(":")[0]?.split("@")[0]}. Dhadkan can send now.`);
     }
     if (connection === "close") {
@@ -205,6 +209,7 @@ http
     if (req.method === "GET" && req.url === "/status") {
       return reply(res, 200, { ready, me: sock?.user?.id?.split(":")[0]?.split("@")[0] ?? null });
     }
+    if (req.method === "GET" && req.url === "/qr") return reply(res, 200, { ready, qr: ready ? null : lastQr });
     if (req.method !== "POST" || req.url !== "/send") return reply(res, 404, { error: "not found" });
     let raw = "";
     req.on("data", (c) => (raw += c));

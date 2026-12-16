@@ -1,19 +1,39 @@
-# Render Blueprint for the public Dhadkan demo site (docs/HOSTING.md). Nothing here holds a secret.
+# Render Blueprint: the whole of Dhadkan on Render (docs/HOSTING.md). Nothing here holds a secret: Render asks
+# for each "sync: false" value when you click Apply, and keeps it in the service's Environment page.
+# The app and the built-in WhatsApp link run in one container; the disk keeps the databases, phone checks,
+# demo clips and the WhatsApp login across deploys. Not here: Granite (needs a GPU computer) and the speech models
+# (need a 4 GB plan). The free read-only demo instead: deploy/render-public.yaml.
 services:
   - type: web
     name: dhadkan
     runtime: docker
-    plan: free            # starter ($7/month) keeps it awake; free sleeps after 15 idle minutes
+    plan: starter         # a disk needs a paid plan; if it restarts "out of memory", pick standard (2 GB)
     region: singapore     # nearest Render region to India
     branch: main
     autoDeploy: true
     healthCheckPath: /api/meta
+    disk:
+      name: dhadkan-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: DHADKAN_PUBLIC
-        value: "1"
-      - key: DHADKAN_PUBLIC_RESET_MIN
-        value: "15"
+        value: "0"          # the full app: every visitor watches, your owner code drives (server/auth.py)
       - key: DHADKAN_LLM
-        value: "0"
-      - key: DHADKAN_PUBLIC_OWNER_KEY   # your own code: typed once on your phone, it lets you press every button
-        sync: false                     # Render asks for it on Apply; nobody else sees it (docs/HOSTING.md)
+        value: "0"          # rules plan; Granite stays on your Mac
+      - key: DHADKAN_STATE_DIR
+        value: /var/data
+      - key: DHADKAN_WA_WEB_INSIDE
+        value: "1"
+      - key: WHATSAPP_PROVIDER
+        value: web
+      - key: WA_WEB_TOKEN
+        generateValue: true
+      - key: DHADKAN_SESSION_SECRET
+        generateValue: true
+      - key: DHADKAN_OWNER_CODE   # your own code: typed once on a phone or laptop, that browser can press every button
+        sync: false
+      - key: PUBLIC_BASE_URL      # https://<your service>.onrender.com (shown at the top of the service page)
+        sync: false
+      - key: DHADKAN_DEMO_TO      # optional: the number Demo mode sends to by default (+91...)
+        sync: false
