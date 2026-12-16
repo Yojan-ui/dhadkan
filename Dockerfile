@@ -32,14 +32,16 @@ RUN if [ "$VOICE" = "1" ]; then apt-get update && apt-get install -y --no-instal
     && pip install -r requirements-voice.txt; fi
 COPY . .
 # The repo's own data files, kept apart so a data/ volume can be brought up to date (deploy/entrypoint.sh)
-RUN cp -a data /app/data.dist
+RUN cp -a data /app/data.dist && rm -rf /app/data.dist/demo_clips
 COPY --from=web /app/web/dist ./web/dist
 COPY --from=wa /usr/local/bin/node /usr/local/bin/node
 COPY --from=wa /app/tools/wa-web/node_modules ./tools/wa-web/node_modules
-# The clips the dashboard replays (198 MB, DCASE 2020, CC BY 4.0). Build with --build-arg DEMO_DATA=0 to skip:
-# the site still runs (Demo mode needs none), the other machines then show "no readings".
+# The clips the dashboard replays ship in the repo (data/demo_clips, 56 MB, DCASE 2020 + MIMII DUE), so every
+# machine has readings without Zenodo. DEMO_DATA=1 then tries to download more; a failed download never stops
+# the build.
 ARG DEMO_DATA=1
-RUN if [ "$DEMO_DATA" = "1" ]; then python -m data.real demo || echo "demo clips not downloaded; continuing"; fi
+RUN mkdir -p data/raw && cp -a data/demo_clips/. data/raw/ && rm -f data/raw/README.md \
+    && if [ "$DEMO_DATA" = "1" ]; then python -m data.real demo || echo "demo clips not downloaded; continuing"; fi
 RUN useradd --create-home dhadkan && mkdir -p /app/keys /app/tools/wa-web/auth /home/dhadkan/.cache \
     && chown -R dhadkan /app /home/dhadkan
 # Starts as root only to hand a host's disk or volume to the dhadkan user; everything then runs as dhadkan
