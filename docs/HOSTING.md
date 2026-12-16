@@ -2,34 +2,41 @@
 
 Two ways, both from GitHub with no computer of yours left running:
 
-- **The whole app** (`render.yaml`, about $7.25 a month): dashboard, 3D, Demo mode with WhatsApp to any number,
-  the phone recorder, the repair agent, and the built-in WhatsApp link from your own number. Data and the
-  WhatsApp login are kept on a Render disk. You drive it with your owner code; everyone else only watches.
+- **The whole app** (`render.yaml`, free): dashboard, 3D, Demo mode with WhatsApp to any number, the phone
+  recorder, the repair agent, and the built-in WhatsApp link from your own number. You drive it with your owner
+  code; everyone else only watches. Free means it sleeps after 15 idle minutes and forgets on waking (below);
+  $7.25 a month keeps it awake with a disk.
 - **The free public demo** (`deploy/render-public.yaml`, $0): read-only, resets every 15 minutes, no WhatsApp.
 
 ## The whole app on Render (once, about 30 minutes)
 
 1. Open <https://dashboard.render.com/blueprints>, sign in with GitHub, click **New Blueprint Instance** and
-   pick the `dhadkan` repository. Render reads `render.yaml`: one web service `dhadkan` with a 1 GB disk.
+   pick the `dhadkan` repository. Render reads `render.yaml`: one free web service, `dhadkan`.
 2. Render asks for three values:
    - `DHADKAN_OWNER_CODE`: a code you choose (letters and digits). You type it once per phone or laptop.
    - `PUBLIC_BASE_URL`: leave it empty for now (step 4).
    - `DHADKAN_DEMO_TO`: optional, the +91 number Demo mode sends to first.
-3. Click **Apply**. Render asks for a card: the Starter instance is $7 a month and the disk $0.25 a month
-   (a disk needs a paid instance). The first build takes 10 to 20 minutes.
+3. Click **Apply**. No card is needed on the free plan. The first build takes 10 to 20 minutes.
 4. Copy the address at the top of the service page (`https://dhadkan-xxxx.onrender.com`), put it in
    **Environment** as `PUBLIC_BASE_URL` and save (Render redeploys by itself).
 5. **Link WhatsApp.** On the laptop open `https://dhadkan-xxxx.onrender.com/whatsapp/link`, type your owner code,
    and scan the QR with your phone: WhatsApp, Settings, Linked devices, Link a device. The page then says
-   "Linked as +91...". The login is kept on the disk, so deploys don't ask again.
+   "Linked as +91...".
 6. Open the address on the phone, press any owner button, type the code: that browser is the owner for 12 hours.
 
-Every merge to `main` deploys again by itself (about a minute offline while it restarts, because of the disk).
+**What free costs you.** After 15 minutes with no visitor the service sleeps; the next visit wakes it in about a
+minute. Each wake or deploy starts from a clean copy: alerts, phone checks and the WhatsApp login are gone, so
+open `/whatsapp/link` and scan again (your owner sign-in stays valid for its 12 hours). While asleep no alert
+goes out and replies on WhatsApp are not seen. On a judging day, open the site and link WhatsApp a few minutes
+before, or switch to paid: in the service's Settings pick **Starter** ($7), add a 1 GB disk at
+`/var/data` and the variable `DHADKAN_STATE_DIR=/var/data` (then data and the WhatsApp login survive).
+
+Every merge to `main` deploys again by itself.
 Other keys from your Mac's `.env` (Twilio, Lyzr, Anthropic, Sarvam, more phone numbers) go in the service's
 **Environment** page, one per line, never in git.
 
-**Memory.** App plus WhatsApp link measured about 250 MB in Docker, inside Starter's 512 MB. If the service
-restarts with "out of memory", change the instance to Standard ($25, 2 GB) in Settings.
+**Memory.** App plus WhatsApp link measured about 250 MB in Docker, inside the 512 MB of Free and Starter. If
+the service restarts with "out of memory", change the instance to Standard ($25, 2 GB) in Settings.
 
 **Not on Render:** Granite (a CPU server takes minutes per decision; the rules plan runs, the same fallback as
 on the Mac without Ollama) and the speech models for voice notes and voice replies (need the 4 GB, $85 plan).
