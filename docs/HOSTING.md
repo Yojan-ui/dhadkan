@@ -24,12 +24,23 @@ Two ways, both from GitHub with no computer of yours left running:
    "Linked as +91...".
 6. Open the address on the phone, press any owner button, type the code: that browser is the owner for 12 hours.
 
-**What free costs you.** After 15 minutes with no visitor the service sleeps; the next visit wakes it in about a
-minute. Each wake or deploy starts from a clean copy: alerts, phone checks and the WhatsApp login are gone, so
-open `/whatsapp/link` and scan again (your owner sign-in stays valid for its 12 hours). While asleep no alert
-goes out and replies on WhatsApp are not seen. On a judging day, open the site and link WhatsApp a few minutes
-before, or switch to paid: in the service's Settings pick **Starter** ($7), add a 1 GB disk at
-`/var/data` and the variable `DHADKAN_STATE_DIR=/var/data` (then data and the WhatsApp login survive).
+**WhatsApp stays linked.** Scan the QR once. The login is saved, encrypted (`WA_AUTH_KEY`, made by Render), in
+a free Supabase table, and put back each time the service starts, so it is linked again after a sleep or a deploy
+with no new QR (`tools/wa-web/store.mjs`). Logged out from the phone? `/whatsapp/link` shows a fresh QR.
+
+**What free still costs you.** After 15 minutes with no visitor the service sleeps; the next visit wakes it in
+about a minute, and WhatsApp reconnects by itself (an alert pressed meanwhile waits in the queue and goes out
+when it is up). Alerts history and phone checks start fresh after each sleep. While asleep it sends nothing.
+To keep it awake all day for free: a free monitor (for example cron-job.org or UptimeRobot) that opens
+`https://dhadkan-xxxx.onrender.com/api/meta` every 10 minutes; one always-on service fits in Render's free 750
+hours a month. To keep data as well: in the service's Settings pick **Starter** ($7), add a 1 GB disk at
+`/var/data` and the variable `DHADKAN_STATE_DIR=/var/data`.
+
+The Supabase project (`dhadkan`, Mumbai, free) holds only the encrypted login: table `wa_auth`, readable by
+nobody directly; `wa_auth_get` / `wa_auth_put` accept only the `WA_STORE_TOKEN` that used them first. A free
+Supabase project pauses after a week with no use; restore it from supabase.com if WhatsApp asks for a QR again.
+If you ever recreate the Render service (new token), clear the old owner first in Supabase's SQL editor:
+`delete from wa_auth_owner; delete from wa_auth;`
 
 Every merge to `main` deploys again by itself.
 Other keys from your Mac's `.env` (Twilio, Lyzr, Anthropic, Sarvam, more phone numbers) go in the service's

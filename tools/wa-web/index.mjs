@@ -28,6 +28,7 @@ import makeWASocket, {
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
+import { forget, keepSaving, restore, storeOn } from "./store.mjs";
 
 // Dhadkan's .env (two folders up) fills in anything not set in this terminal, e.g. WA_WEB_TOKEN
 const dotenv = fileURLToPath(new URL("../../.env", import.meta.url));
@@ -154,6 +155,12 @@ async function connect() {
       ready = false;
       const code = lastDisconnect?.error?.output?.statusCode;
       if (code === DisconnectReason.loggedOut) {
+        if (storeOn()) {  // a server: drop the dead login everywhere and show a fresh QR (/whatsapp/link)
+          console.log("Logged out from the phone. Showing a new QR to link again.");
+          fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+          void forget().finally(() => setTimeout(connect, 3000));
+          return;
+        }
         console.log("Logged out from the phone. Delete tools/wa-web/auth and run npm start again to relink.");
         return;
       }
@@ -238,4 +245,6 @@ const survive = (kind) => (err) => {
 process.on("unhandledRejection", survive("unhandled rejection"));
 process.on("uncaughtException", survive("uncaught error"));
 
+await restore(AUTH_DIR); // a server that forgot its files: the saved login, no QR (store.mjs)
+keepSaving(AUTH_DIR);
 connect();

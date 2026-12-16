@@ -1,8 +1,9 @@
 # Render Blueprint: the whole of Dhadkan on Render's FREE plan (docs/HOSTING.md). Nothing here holds a secret:
 # Render asks for each "sync: false" value when you click Apply, and keeps it in the service's Environment page.
 # The app and the built-in WhatsApp link run in one container. The free plan has no disk and sleeps after
-# 15 idle minutes: after a sleep or a deploy the data starts fresh and WhatsApp must be linked again
-# (/whatsapp/link). For data and the WhatsApp login kept: plan starter plus the disk below ($7.25 a month).
+# 15 idle minutes, so the WhatsApp login is kept, encrypted, in a free Supabase table (tools/wa-web/store.mjs):
+# scan the QR once and it stays linked across sleeps and deploys. Alerts and phone checks start fresh after a
+# sleep. For those kept too: plan starter plus the disk below ($7.25 a month).
 # Not here: Granite (needs a GPU computer) and the speech models (need a 4 GB plan).
 # The read-only public demo instead: deploy/render-public.yaml.
 services:
@@ -30,6 +31,16 @@ services:
       - key: WHATSAPP_PROVIDER
         value: web
       - key: WA_WEB_TOKEN
+        generateValue: true
+      # where the encrypted WhatsApp login is kept (Supabase project "dhadkan", free). The key is Supabase's
+      # publishable key, public by design: the table itself is closed, only token-checked functions reach it.
+      - key: WA_STORE_URL
+        value: https://qdoyeavdtxtfjzgabstm.supabase.co
+      - key: WA_STORE_KEY
+        value: sb_publishable_AaHzhwzfgu7STqixaq8i6w_kRlD7VIL
+      - key: WA_STORE_TOKEN     # the first token used owns the stored login
+        generateValue: true
+      - key: WA_AUTH_KEY        # encrypts the login before it leaves Render
         generateValue: true
       - key: DHADKAN_SESSION_SECRET
         generateValue: true
