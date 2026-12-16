@@ -47,7 +47,8 @@ def train_cap() -> int | None:
 def dcase2020(mtype: str, n_val: int = 10, folder: str = "dcase2020") -> list[Clip]:
     root = RAW / folder / mtype
     clips = []
-    ids = sorted({f.name.split("_")[2] for f in (root / "train").glob("normal_id_*.wav")})
+    # IDs from train and test: the deployed image ships only test clips (data/demo_clips) for replay.
+    ids = sorted({f.name.split("_")[2] for sub in ("train", "test") for f in (root / sub).glob("*_id_*.wav")})
     for i in ids:
         unit = f"{mtype}/id_{i}"
         train = sorted((root / "train").glob(f"normal_id_{i}_*.wav"))[: train_cap()]

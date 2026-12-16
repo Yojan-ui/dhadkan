@@ -12,6 +12,9 @@ Built for Tech4Bharat 2026, problem statement 4.3 (Industrial Manufacturing, Age
 models are trained and tested on real public lab recordings; the factories, owners and mechanics are
 simulated and labelled so on screen.
 
+**Live site:** <https://dhadkan-3s6m.onrender.com>. It runs the same code as this repository's `main` branch:
+Render rebuilds it on every merge. Free plan, so the first visit after a quiet spell takes about a minute to wake.
+
 ![The factory screen during Demo mode: Loom 4 past its alarm, the owner's visit request in Hindi with Haan / Nahi, live sound on the right](docs/screenshots/readme/demo-alarm.png)
 
 *Demo mode on the home screen. Loom 4's motor bearing is a real bearing that failed on the NASA IMS test
