@@ -31,12 +31,15 @@ export function BootSkeleton({ phone, connected }: { phone: boolean; connected: 
         )}
         <div className="empty" role="status">
           <p>{connected ? "Loading the cluster…" : "Connecting to the Dhadkan server…"}</p>
-          {!connected && (
-            <p className="small muted">
-              If this stays, the server is not running. Start everything with{" "}
-              <span className="mono">make demo</span>.
-            </p>
-          )}
+          {!connected &&
+            (["localhost", "127.0.0.1"].includes(window.location.hostname) ? (
+              <p className="small muted">
+                If this stays, the server is not running. Start everything with{" "}
+                <span className="mono">make demo</span>.
+              </p>
+            ) : (
+              <p className="small muted">The site may be waking up: this takes up to a minute.</p>
+            ))}
         </div>
       </main>
     </div>
