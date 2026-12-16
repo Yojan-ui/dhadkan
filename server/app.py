@@ -1951,6 +1951,9 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             hub.clients.discard(sock)
 
     brain.modules.install_routes(app)
+    from . import walink
+
+    app.include_router(walink.router())  # the WhatsApp QR on a page, for a server (docs/HOSTING.md)
 
     def phone_page() -> FileResponse:
         if not (WEB_DIST / "index.html").exists():

@@ -1,12 +1,47 @@
-# Dhadkan as a public website
+# Dhadkan as a website on Render
 
-A permanent https link anyone can open on a phone or laptop, with no computer of yours left running. It shows
-the **demo**: the real NASA IMS bearing failure playing as Loom 4, the agent's plan, the 3D floor, the phone
-recorder. Everything on it is demo data, labelled as such.
+Two ways, both from GitHub with no computer of yours left running:
 
-## What runs where
+- **The whole app** (`render.yaml`, about $7.25 a month): dashboard, 3D, Demo mode with WhatsApp to any number,
+  the phone recorder, the repair agent, and the built-in WhatsApp link from your own number. Data and the
+  WhatsApp login are kept on a Render disk. You drive it with your owner code; everyone else only watches.
+- **The free public demo** (`deploy/render-public.yaml`, $0): read-only, resets every 15 minutes, no WhatsApp.
 
-| Piece | Public site (Render) | Your own computer |
+## The whole app on Render (once, about 30 minutes)
+
+1. Open <https://dashboard.render.com/blueprints>, sign in with GitHub, click **New Blueprint Instance** and
+   pick the `dhadkan` repository. Render reads `render.yaml`: one web service `dhadkan` with a 1 GB disk.
+2. Render asks for three values:
+   - `DHADKAN_OWNER_CODE`: a code you choose (letters and digits). You type it once per phone or laptop.
+   - `PUBLIC_BASE_URL`: leave it empty for now (step 4).
+   - `DHADKAN_DEMO_TO`: optional, the +91 number Demo mode sends to first.
+3. Click **Apply**. Render asks for a card: the Starter instance is $7 a month and the disk $0.25 a month
+   (a disk needs a paid instance). The first build takes 10 to 20 minutes.
+4. Copy the address at the top of the service page (`https://dhadkan-xxxx.onrender.com`), put it in
+   **Environment** as `PUBLIC_BASE_URL` and save (Render redeploys by itself).
+5. **Link WhatsApp.** On the laptop open `https://dhadkan-xxxx.onrender.com/whatsapp/link`, type your owner code,
+   and scan the QR with your phone: WhatsApp, Settings, Linked devices, Link a device. The page then says
+   "Linked as +91...". The login is kept on the disk, so deploys don't ask again.
+6. Open the address on the phone, press any owner button, type the code: that browser is the owner for 12 hours.
+
+Every merge to `main` deploys again by itself (about a minute offline while it restarts, because of the disk).
+Other keys from your Mac's `.env` (Twilio, Lyzr, Anthropic, Sarvam, more phone numbers) go in the service's
+**Environment** page, one per line, never in git.
+
+**Memory.** App plus WhatsApp link measured about 250 MB in Docker, inside Starter's 512 MB. If the service
+restarts with "out of memory", change the instance to Standard ($25, 2 GB) in Settings.
+
+**Not on Render:** Granite (a CPU server takes minutes per decision; the rules plan runs, the same fallback as
+on the Mac without Ollama) and the speech models for voice notes and voice replies (need the 4 GB, $85 plan).
+For those, keep the Mac (below) or use your own server (docs/SERVER.md, `deploy/dhadkan.sh voice`).
+
+The WhatsApp link is unofficial (a linked device, like WhatsApp Web): WhatsApp can ban a number that sends
+automated messages. It keeps a 3 s gap and at most 30 messages an hour. Only one copy may run per number, so
+stop `make wa-web` on the Mac while Render is linked.
+
+### The free public demo: what runs where
+
+| Piece | Public demo (free) | Your own computer |
 |---|---|---|
 | Dashboard, 3D, Demo mode, agent (fixed rules plan) | yes | yes |
 | Phone check (Record with phone: learn 3, then a verdict and why) | yes, a phone alone: open the site, tap **Record with phone** | through a tunnel |
@@ -51,13 +86,13 @@ and why. Anything with a steady sound works (a car engine at idle too), but the 
 fans, pumps, valves and slide rails, so for other machines go by "what changed", not the fault guess. Checks live
 on the site's own disk: a free site that has slept starts the slot's learning again.
 
-## Put it online (once, about 10 minutes)
+## Put the free public demo online (once, about 10 minutes)
 
 1. Open <https://dashboard.render.com/blueprints>, sign in with GitHub, and click **New Blueprint Instance**.
-2. Pick the `dhadkan` repository. Render reads `render.yaml` and shows one web service, `dhadkan`.
+2. Pick the `dhadkan` repository and set **Blueprint Path** to `deploy/render-public.yaml`. Render shows one
+   web service, `dhadkan-demo`.
 3. Click **Apply**. The first build takes 10 to 15 minutes (TensorFlow, the web app, the 198 MB of demo clips).
-4. The site is at `https://dhadkan.onrender.com` (or `dhadkan-xxxx.onrender.com` if the name is taken).
-   Every merge to `main` deploys again by itself.
+4. The site is at `https://dhadkan-demo-xxxx.onrender.com`. Every merge to `main` deploys again by itself.
 
 **Free vs paid.** The free plan sleeps after 15 minutes without visitors; the next visitor waits about a
 minute while it wakes. For judging days switch the service to **Starter** ($7 a month) in its Settings, and

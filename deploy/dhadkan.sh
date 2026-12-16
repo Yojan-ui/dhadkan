@@ -48,8 +48,9 @@ install() {
 }
 
 qr() {  # the WhatsApp QR: scan it in WhatsApp > Settings > Linked devices > Link a device
+  echo "The same QR is on https://$(getenv DHADKAN_DOMAIN)/whatsapp/link (after your owner code)."
   echo "Waiting for the QR (Ctrl-C when WhatsApp says linked; the link keeps running)"
-  dc logs -f --tail 60 wa-web
+  dc logs -f --tail 60 dhadkan
 }
 
 update() {  # the latest main from GitHub, rebuilt; data, WhatsApp login and certificates are kept
