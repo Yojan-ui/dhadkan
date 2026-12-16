@@ -11,7 +11,9 @@ Fault modes per machine:
 """
 
 import contextlib
+import copy
 import json
+import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -69,7 +71,11 @@ class Cluster:
         self.models = {}
         self.ims: dict[str, Any] = {}  # machine -> imsdemo.ImsSource while Demo mode runs
         self._scorers = {}  # one interpreter per machine, so a reading's 12 clips score in parallel
-        self._pool = ThreadPoolExecutor(max_workers=8)
+        # DHADKAN_LOW_MEM=1 (small hosts such as Render's free 512 MB plan): one interpreter per machine type,
+        # one reading at a time, and each recorded clip is scored once (its score never changes).
+        self.low_mem = os.environ.get("DHADKAN_LOW_MEM", "").strip() == "1"
+        self._clip_scores: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self._pool = ThreadPoolExecutor(max_workers=1 if self.low_mem else 8)
         self._pools = None
         self.on_step: list[Any] = []  # callbacks(tick, {machine: (audio, result)}) after every reading
 
@@ -192,6 +198,8 @@ class Cluster:
         return mode, (1.0 if mode == "fault" else mix)
 
     def scorer(self, mid: str) -> EdgeModel:
+        if self.low_mem:
+            return self.model(self.machines[mid]["type"])
         if mid not in self._scorers:
             self._scorers[mid] = EdgeModel(self.machines[mid]["type"])
         return self._scorers[mid]
@@ -211,7 +219,13 @@ class Cluster:
             audio, clip = self.audio(mid, tick, *modes[mid])
             if mid in self.ims:
                 return mid, clip, audio, self.ims[mid].result(tick)
-            return mid, clip, audio, self.scorer(mid).score_audio(audio, self.machines[mid]["source"])
+            src = self.machines[mid]["source"]
+            if not self.low_mem or modes[mid][0] == "onset":  # onset mixes change every reading
+                return mid, clip, audio, self.scorer(mid).score_audio(audio, src)
+            key = (src, clip, modes[mid][0])
+            if key not in self._clip_scores:
+                self._clip_scores[key] = self.scorer(mid).score_audio(audio, src)
+            return mid, clip, audio, copy.deepcopy(self._clip_scores[key])
 
         out = {}
         self.db.execute(
