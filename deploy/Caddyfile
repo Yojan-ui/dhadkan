@@ -1,0 +1,5 @@
+# https for Dhadkan (deploy/compose.yaml). DHADKAN_DOMAIN is your own domain, or <server IP>.sslip.io.
+{$DHADKAN_DOMAIN} {
+	encode gzip
+	reverse_proxy dhadkan:8600
+}
