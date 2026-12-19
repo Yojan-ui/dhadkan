@@ -134,7 +134,10 @@ function beltMaterial(uTime: { value: number }) {
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-         float mark = step(0.86, fract(vBUv.x * vLen * 7.0 - uTime * vSpeed * 7.0));
+         float bx = vBUv.x * vLen * 7.0;
+         float bw = fwidth(bx);                                   // soft edges: hard ones shimmer as the belt runs
+         float bf = fract(bx - uTime * vSpeed * 7.0);
+         float mark = smoothstep(0.86 - bw, 0.86 + bw, bf) * (1.0 - smoothstep(1.0 - bw, 1.0, bf));
          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.52, 0.47), mark * 0.8);`,
       );
   };
@@ -340,17 +343,17 @@ export function Machines({
     const rise = (fi: number) =>
       reduced ? 0 : -RISE_DEPTH * (1 - easeOut((t - t0 - fi * STAGGER_S) / RISE_S));
     const entering = !reduced && t - t0 < RISE_S + STAGGER_S * factories.length + 0.1;
-    const k = 1 - Math.exp(-dt * 10);
     const coast = 1 - Math.exp(-dt * 1.4); // a motor spins down (and up) over about two seconds
+    const calm = 1 - Math.exp(-dt * 1.5); // the shake follows the score over ~2 s, so it never stutters
     const amp = machines.map((m, i) => {
       const run = isRunning(m) ? 1 : 0;
       speed.current[i] = (speed.current[i] ?? run) + (run - (speed.current[i] ?? run)) * coast;
       const target = store.frame[m.id]?.risk ?? 0; // live only: a stopped or silent machine has no frame
-      live.current[i] = (live.current[i] ?? 0) + (target - (live.current[i] ?? 0)) * k;
-      // a fine hum when healthy, a visible shake as the 1 s score passes ~0.75 of its alarm level, and a
+      live.current[i] = (live.current[i] ?? 0) + (target - (live.current[i] ?? 0)) * calm; // slow: no jitter
+      // still when healthy (a fine hum read as shimmer), a visible shake as the 1 s score passes ~0.75 of its alarm level, and a
       // hard rattle past it (the amplitude is exaggerated to read on screen; the score is real)
       const over = Math.max(0, live.current[i] - 0.75);
-      const a = 0.0025 + 0.035 * Math.min(1, over * 2) + 0.04 * Math.min(1, Math.max(0, live.current[i] - 1));
+      const a = 0.035 * Math.min(1, over * 2) + 0.04 * Math.min(1, Math.max(0, live.current[i] - 1));
       const w = ((rpm[m.type] ?? 0) / 60) * 2 * Math.PI * VIS_SPEED * 1.6 * speed.current[i];
       stroke.current[i] = ((stroke.current[i] ?? i) + (reduced ? 0 : w * dt)) % (Math.PI * 200);
       return reduced ? 0 : a * speed.current[i];

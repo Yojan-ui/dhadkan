@@ -15,13 +15,14 @@ import { get, post, store, useConnected, useLive, useMeta, type Machine, type Pa
 import type { View } from "./scene/CameraRig";
 import { fmtClock, fmtT, inr, twinState, usePhone, useReducedMotion, useTouch } from "./theme";
 import { ApprovalBar } from "./ui/ApprovalBar";
-import { Attention } from "./ui/Attention";
+import { Attention, sortByAttention } from "./ui/Attention";
 import { DemoMode } from "./ui/DemoMode";
 import { PhonePanel } from "./ui/PhonePanel";
 import { Drawer, Evaluation, Log, Operator } from "./ui/Drawers";
 import { useExplain, useHistory } from "./ui/hooks";
 import { MachinePanel, type TM } from "./ui/MachinePanel";
 import { PhoneList } from "./ui/PhoneList";
+import { Guide, useGuide } from "./ui/Guide";
 import { Help, useShortcuts } from "./ui/Shortcuts";
 import { BootSkeleton } from "./ui/Skeleton";
 
@@ -242,6 +243,24 @@ function Main() {
     },
   });
 
+  // the guide opens by itself on the first visit (not when a phone arrives from the QR to record)
+  const guide = useGuide(Boolean(state && meta) && drawer !== "phone");
+  const guidePick = useCallback(() => {
+    const first = state ? sortByAttention(state.machines)[0] : undefined;
+    setDrawer(null);
+    if (first) setView({ kind: "machine", id: first.id });
+  }, [state]);
+  const guideUnpick = useCallback(() => setView({ kind: "cluster" }), []);
+  const guideEl = guide.open && (
+    <Guide
+      phone={phone}
+      onClose={guide.close}
+      onPick={guidePick}
+      onUnpick={guideUnpick}
+      onKeys={() => setDrawer("keys")}
+    />
+  );
+
   if (!state || !meta) return <BootSkeleton phone={phone} connected={connected} />;
 
   const replay = state.replay;
@@ -298,7 +317,15 @@ function Main() {
   if (phone)
     return (
       <div className={`app is-phone ${phone3d ? "phone-3d" : ""}`}>
-        <TopBar state={state} meta={meta} phone seeding={seeding} drawer={drawer} toggle={toggle} />
+        <TopBar
+          state={state}
+          meta={meta}
+          phone
+          seeding={seeding}
+          drawer={drawer}
+          toggle={toggle}
+          onGuide={guide.show}
+        />
         <div className="phone-switch" role="group" aria-label="how to show the factories">
           <button
             className={`btn ghost ${phone3d ? "" : "on"}`}
@@ -358,12 +385,21 @@ function Main() {
           reduced={reduced}
           compact
         />
+        {guideEl}
       </div>
     );
 
   return (
     <div className="app desk">
-      <TopBar state={state} meta={meta} phone={false} seeding={seeding} drawer={drawer} toggle={toggle} />
+      <TopBar
+        state={state}
+        meta={meta}
+        phone={false}
+        seeding={seeding}
+        drawer={drawer}
+        toggle={toggle}
+        onGuide={guide.show}
+      />
       {!connected && (
         <div className="banner" role="status">
           Lost the connection to the server. Retrying every 1.5 s; the last readings stay on screen.
@@ -401,6 +437,7 @@ function Main() {
           {right}
         </div>
       </div>
+      {guideEl}
     </div>
   );
 }
@@ -413,6 +450,7 @@ function TopBar({
   seeding,
   drawer,
   toggle,
+  onGuide,
 }: {
   state: NonNullable<ReturnType<typeof useLive>>;
   meta: NonNullable<ReturnType<typeof useMeta>>;
@@ -420,6 +458,7 @@ function TopBar({
   seeding: boolean;
   drawer: DrawerName;
   toggle: (d: DrawerName) => void;
+  onGuide: () => void;
 }) {
   const tw = state.machines.map(twinState);
   const ok = tw.filter((t) => t === "normal").length;
@@ -508,6 +547,7 @@ function TopBar({
       )}
       <div className="row gap controls">
         <button
+          data-guide="phone"
           className={`btn yes ${drawer === "phone" ? "on" : ""}`}
           onClick={() => toggle("phone")}
           title="Check a machine's sound with a phone: QR code, upload, verdict on WhatsApp"
@@ -515,6 +555,7 @@ function TopBar({
           Record with phone
         </button>
         <button
+          data-guide="demo"
           className={`btn ${state.demo.on ? "yes" : "ghost"} ${drawer === "demo" ? "on" : ""}`}
           onClick={() => toggle("demo")}
           title="Replay a real bearing failure and send a WhatsApp alert"
@@ -556,12 +597,12 @@ function TopBar({
             Evaluation
           </button>
           <button
-            className={`btn ghost ${drawer === "keys" ? "on" : ""}`}
-            onClick={() => toggle("keys")}
-            aria-label="how to read this"
-            title="?"
+            className="btn ghost"
+            data-guide="guide"
+            onClick={onGuide}
+            title="How to use this screen, step by step (the colour key and shortcuts: ?)"
           >
-            ?
+            Guide
           </button>
         </div>
       </div>
