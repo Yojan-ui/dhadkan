@@ -51,6 +51,7 @@ interface Props {
 export function MachineModel(props: Props) {
   return (
     <Canvas
+      resize={{ debounce: { scroll: 50, resize: 150 } }} // resize once, not every frame (a resize clears the canvas)
       dpr={[1, 2]}
       shadows="soft"
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}

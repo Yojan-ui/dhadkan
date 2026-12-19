@@ -829,7 +829,7 @@ kbd {
   display: grid;
   grid-template-columns: 280px 1fr 0px;
   min-height: 0;
-  transition: grid-template-columns 0.25s ease-out;
+  /* no transition: sliding the column resized the 3D canvas every frame, which blanked it (flicker) */
 }
 .body.with-right {
   grid-template-columns: 280px 1fr 320px;
@@ -1028,7 +1028,7 @@ kbd {
   overflow: hidden;
 }
 .pin {
-  transition: opacity 0.15s ease-out;
+  transition: opacity 0.5s ease;
 }
 .shed-label {
   flex-direction: column;
