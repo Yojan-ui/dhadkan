@@ -19,7 +19,6 @@ const MOUNT: Record<Shape, [number, number, number]> = {
   loom: [-1.0, 0.42, 0.36],
   mill: [0.82, 0.39, -0.05],
 };
-const FLASH_S = 0.7;
 const GREEN = new THREE.Color("#46C17E"),
   DIM = new THREE.Color("#1F5A3A"),
   OFF = new THREE.Color("#2A2C30"),
@@ -113,9 +112,7 @@ export function Sensors({
         seen.current[m.id] = tick;
         const sensor = m.operating?.sensor ?? (m.latest ? "live" : "none");
         if (sensor === "live") {
-          const f = flash.current[m.id];
-          const k = f == null || reduced ? 0 : Math.max(0, 1 - (now - f) / FLASH_S);
-          c.copy(GREEN).multiplyScalar(0.7 + 1.3 * k);
+          c.copy(GREEN).multiplyScalar(0.7); // steady green: no flash on each reading (owner asked for no blinking)
         } else if (sensor === "stale") c.copy(DIM);
         else c.copy(OFF);
         l.setColorAt(i, c);

@@ -1426,7 +1426,6 @@ body:has(.lite) {
   font-weight: 700;
   letter-spacing: 0.04em;
   vertical-align: middle;
-  animation: live-pulse 1.6s ease-in-out infinite;
 }
 .live-note {
   color: #e5484d;
@@ -1756,7 +1755,7 @@ body:has(.lite) {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 64;
-  animation: beat 2.4s ease-in-out infinite;
+  stroke-dashoffset: 0; /* steady: the owner asked for no blinking */
 }
 @keyframes beat {
   0% {
@@ -1962,7 +1961,6 @@ body:has(.lite) {
   border-radius: 50%;
   background: var(--ok);
   box-shadow: 0 0 8px var(--ok);
-  animation: live-pulse 2s ease-in-out infinite;
 }
 .shed-label {
   background: var(--glass);
