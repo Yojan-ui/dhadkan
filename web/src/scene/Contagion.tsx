@@ -169,7 +169,7 @@ uniform vec3 uColor; uniform float uTime; uniform float uDraw; uniform float uOp
 varying vec2 vUv;
 void main() {
   if (vUv.x > uDraw) discard;                                   // drawn from source to target
-  if (fract(vUv.x * 28.0 - uTime * 1.2) > 0.55) discard;       // dashes marching toward the target
+  if (fract(vUv.x * 28.0) > 0.55) discard;                      // still dashes: marching dashes read as flicker
   gl_FragColor = vec4(uColor, uOpacity);
 }`;
 
@@ -215,9 +215,8 @@ function Arc({
       }),
     [spec.match],
   );
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const t = performance.now() / 1000 - spec.born;
-    mat.uniforms.uTime.value = reduced ? 0 : clock.elapsedTime;
     mat.uniforms.uDraw.value = spec.persistent || reduced ? 1 : ease(t / DRAW_S);
     mat.uniforms.uOpacity.value = spec.persistent
       ? 0.9

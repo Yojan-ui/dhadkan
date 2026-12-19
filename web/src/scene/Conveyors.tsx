@@ -27,7 +27,9 @@ void main() {
 const BELT_FS = /* glsl */ `
 varying vec2 vUv; varying float vOffset;
 void main() {
-  float slat = step(0.86, fract(vUv.x * 28.0 - vOffset * 28.0));
+  float x = fract(vUv.x * 28.0 - vOffset * 28.0);
+  float w = fwidth(vUv.x * 28.0);                                    // soft edges: hard slat edges shimmer
+  float slat = smoothstep(0.86 - w, 0.86 + w, x) * (1.0 - smoothstep(1.0 - w, 1.0, x));
   gl_FragColor = vec4(mix(vec3(0.085, 0.09, 0.095), vec3(0.2, 0.21, 0.22), slat), 1.0);
 }`;
 

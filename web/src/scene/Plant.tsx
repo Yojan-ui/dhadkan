@@ -176,8 +176,8 @@ export function PlantMesh({
   const accent = useMemo(() => new THREE.Color(C.accent), []);
   const cols = useMemo(() => runs.map((r) => new THREE.Color(KIND_COLOUR[r.edge.kind])), [runs]);
   const glow = useRef<number[]>([]);
-  useFrame(({ clock }, dt) => {
-    mat.userData.uTime.value = clock.elapsedTime;
+  useFrame((_, dt) => {
+    mat.userData.uTime.value = 0; // still dashes on the pipes: moving dashes read as flicker
     const spd = geo.getAttribute("aSpeed") as THREE.InstancedBufferAttribute;
     const col = geo.getAttribute("aCol") as THREE.InstancedBufferAttribute;
     const gl = geo.getAttribute("aGlow") as THREE.InstancedBufferAttribute;

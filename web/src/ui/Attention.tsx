@@ -48,9 +48,11 @@ export function daysShort(m: Machine) {
 const offline = (m: Machine) => m.operating?.running === false || m.operating?.sensor === "lost";
 const rank = (m: Machine) => (offline(m) ? 1.5 : RANK[m.status]);
 
+/** Worst state first, then a fixed order (shed, then machine). Sorting by the live risk or rupees made rows
+ * swap places on almost every reading, which looked like the list was flickering. */
 export function sortByAttention(ms: Machine[]) {
   return [...ms].sort(
-    (a, b) => rank(a) - rank(b) || b.rupees_at_risk - a.rupees_at_risk || (b.risk3 ?? 0) - (a.risk3 ?? 0),
+    (a, b) => rank(a) - rank(b) || a.factory.localeCompare(b.factory) || a.id.localeCompare(b.id),
   );
 }
 

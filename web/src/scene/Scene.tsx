@@ -313,9 +313,9 @@ export default function Scene({
         <PerformanceMonitor
           // phones: step down once and stay there; switching the sharpness back and forth resizes the canvas
           // each time, which shows as a hitch
+          // and stepping back up flickers the whole canvas, so quality only ever steps down, once each
           onDecline={() => (lite ? setDpr(0.9) : dpr > 1 ? setDpr(1) : setLowFx(true))}
-          onIncline={() => !lite && setDpr(hiDpr)}
-          flipflops={3}
+          flipflops={2}
           onFallback={() => {
             setDpr(lite ? 0.9 : 1);
             setLowFx(true);
@@ -421,7 +421,7 @@ export default function Scene({
         {/* three extra lights make every surface's shader heavier: phones show alerts with the rings alone */}
         {!lite && <AlertLights machines={machines} pos={pos} reduced={reduced} />}
         <StackLights machines={machines} pos={pos} />
-        <Atmosphere n={n} reduced={reduced} show={!lowFx} />
+        <Atmosphere n={n} show={!lowFx} />
         {plantData && (
           <PlantMesh
             plant={plantData}

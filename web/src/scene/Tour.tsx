@@ -38,7 +38,7 @@ export const STEPS: TourStep[] = [
   },
   {
     title: "A cheap sensor on every machine",
-    body: "A small microphone/vibration node sits on each machine (the green LED blinks when a new reading arrives). The shed's gateway sends 10 s of sound at a time, and keeps it in an outbox if the network drops.",
+    body: "A small microphone/vibration node sits on each machine (its green light stays on while readings arrive). The shed's gateway sends 10 s of sound at a time, and keeps it in an outbox if the network drops.",
     view: ({ meta }) => ({ kind: "shed", factory: meta.factories[0]?.id ?? "A" }),
   },
   {

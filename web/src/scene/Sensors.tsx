@@ -1,5 +1,5 @@
 // Sensors as the data sees them. A small sensor node on each machine with one LED:
-//   live      green, with a bright flash each time a NEW reading arrives (latest.tick changes)
+//   live      steady green (no flash on a new reading: the owner asked for nothing that blinks)
 //   stale     dim and steady: the sensor is there but nothing new came (the machine is stopped)
 //   lost/none dark: no signal; the label says when the last reading was
 // One gateway per bay (the shed's phone link to the cluster): green when the link is up, amber and

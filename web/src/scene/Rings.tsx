@@ -1,13 +1,12 @@
 // Status rings under every machine (green normal, amber watch, orange alert, dashed grey offline, blue-grey
-// learning; the filled arc = how close to its own alarm level) and sound ripples, which rise with the
-// LIVE loudness only (no live reading, no ripple). Each is one instanced mesh with a small shader.
+// learning; the filled arc = how close to its own alarm level). Steady: no ripples or flashes. One instanced
+// mesh with a small shader.
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { store, type Machine } from "../api";
+import type { Machine } from "../api";
 import { fill, twinRGB, twinState, type Twin } from "../theme";
 import { pulses } from "./fx";
-import { TOP } from "./layout";
 
 const RING_VS = /* glsl */ `
 attribute float aFill; attribute vec3 aColor; attribute float aPulse; attribute float aState; attribute float aSeed;
@@ -51,14 +50,6 @@ void main() {
   gl_FragColor = vec4(col, a);
 }`;
 
-const RIPPLE_VS = /* glsl */ `
-attribute float aAlpha; varying float vAlpha;
-void main() { vAlpha = aAlpha; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`;
-const RIPPLE_FS = /* glsl */ `
-varying float vAlpha;
-void main() { if (vAlpha < 0.02) discard; gl_FragColor = vec4(0.9, 0.86, 0.8, vAlpha * 0.5); }`;
-
-const PER = 3; // ripples per machine
 const STATE_CODE: Record<Twin, number> = { normal: 0, watch: 1, alert: 2, offline: 3, learning: 4 };
 const PULSE_S = 0.3;
 
@@ -72,7 +63,6 @@ export function Rings({
   reduced: boolean;
 }) {
   const ring = useRef<THREE.InstancedMesh>(null);
-  const rip = useRef<THREE.InstancedMesh>(null);
   const n = machines.length;
   const shown = useRef<number[]>([]);
 
@@ -92,12 +82,6 @@ export function Rings({
     );
     return g;
   }, [n]);
-  const ripGeo = useMemo(() => {
-    const g = new THREE.RingGeometry(0.93, 1, 48);
-    g.rotateX(-Math.PI / 2);
-    g.setAttribute("aAlpha", new THREE.InstancedBufferAttribute(new Float32Array(n * PER), 1));
-    return g;
-  }, [n]);
   const ringMat = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -111,18 +95,6 @@ export function Rings({
       }),
     [],
   );
-  const ripMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: RIPPLE_VS,
-        fragmentShader: RIPPLE_FS,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-    [],
-  );
-
   useLayoutEffect(() => {
     const m = ring.current;
     if (!m) return;
@@ -134,7 +106,6 @@ export function Rings({
     m.computeBoundingSphere();
   }, [machines, pos]);
 
-  const tmp = useMemo(() => new THREE.Matrix4(), []);
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     const now = performance.now() / 1000;
@@ -157,38 +128,16 @@ export function Rings({
       sa.setX(i, STATE_CODE[st]);
       const s = pulses.get(m.id);
       const ph = s == null ? -1 : (now - s) / PULSE_S;
-      pa.setX(i, ph >= 0 && ph <= 1 && !reduced ? ph : -1);
+      pa.setX(i, -1); // no flash ring on a match: the owner asked for nothing that blinks
       if (s != null && ph > 1) pulses.delete(m.id);
     });
     sa.needsUpdate = true;
     fa.needsUpdate = ca.needsUpdate = pa.needsUpdate = true;
-
-    const rm = rip.current;
-    if (!rm) return;
-    rm.visible = !reduced;
-    if (reduced) return;
-    const al = ripGeo.getAttribute("aAlpha") as THREE.InstancedBufferAttribute;
-    machines.forEach((m, i) => {
-      const p = pos[m.id] ?? new THREE.Vector3();
-      const e = store.frame[m.id]?.energy;
-      // loudness of the current 0.5 s slice, -50..-25 dBFS -> 0..1
-      const loud = e == null ? 0 : Math.min(1, Math.max(0, (e + 50) / 25));
-      for (let j = 0; j < PER; j++) {
-        const ph = (t * 0.55 + j / PER) % 1;
-        const s = 0.14 + ph * (0.18 + 0.22 * loud);
-        tmp.makeScale(s, 1, s).setPosition(p.x, p.y + TOP[m.shape] + ph * 0.55, p.z);
-        rm.setMatrixAt(i * PER + j, tmp);
-        al.setX(i * PER + j, (1 - ph) * ph * 4 * 0.38 * loud);
-      }
-    });
-    rm.instanceMatrix.needsUpdate = true;
-    al.needsUpdate = true;
   });
 
   return (
     <group>
       <instancedMesh ref={ring} args={[ringGeo, ringMat, n]} frustumCulled={false} renderOrder={2} />
-      <instancedMesh ref={rip} args={[ripGeo, ripMat, n * PER]} frustumCulled={false} renderOrder={3} />
     </group>
   );
 }

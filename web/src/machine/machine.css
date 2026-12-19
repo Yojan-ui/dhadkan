@@ -333,15 +333,6 @@
 .mt-parts li span small {
   margin-left: 6px;
 }
-@keyframes mt-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
 
 /* trend and forecast */
 .mt-trend {
