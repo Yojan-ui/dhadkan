@@ -361,7 +361,7 @@ export function Machines({
       const m = machines[mi];
       const alarm = m.status === "alarm" || m.status === "early_match";
       const base = Math.min(1.6, Math.max(0, r - 0.9) * 3) + (alarm ? 0.5 : 0);
-      return reduced ? base : base * (0.75 + 0.25 * Math.sin(t * 3 + mi)) * (0.3 + 0.7 * speed.current[mi]);
+      return reduced ? base : base * (0.3 + 0.7 * speed.current[mi]); // steady heat glow: no blinking
     };
     const shake = (mi: number, fi: number) => {
       const a = amp[mi];

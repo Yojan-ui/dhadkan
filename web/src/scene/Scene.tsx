@@ -153,7 +153,6 @@ function Stats({ out }: { out: React.RefObject<HTMLDivElement | null> }) {
 function AlertLights({
   machines,
   pos,
-  reduced,
 }: {
   machines: Machine[];
   pos: Record<string, THREE.Vector3>;
@@ -163,7 +162,7 @@ function AlertLights({
   const alerting = machines
     .filter((m) => (m.status === "alarm" || m.status === "early_match") && pos[m.id])
     .slice(0, 3);
-  useFrame(({ clock }) => {
+  useFrame(() => {
     lights.current.forEach((l, i) => {
       if (!l) return;
       const m = alerting[i];
@@ -173,7 +172,7 @@ function AlertLights({
       }
       const p = pos[m.id];
       l.position.set(p.x, p.y + TOP[m.shape] * 0.8, p.z + 0.9); // in front, so it lights the machine, not the pipe over it
-      l.intensity = 4 * (reduced ? 1 : 0.8 + 0.2 * Math.sin(clock.elapsedTime * 2.4 + i));
+      l.intensity = 4; // steady alert light: no blinking
     });
   });
   return (
@@ -393,7 +392,7 @@ export default function Scene({
               <Outline
                 blur
                 edgeStrength={6}
-                pulseSpeed={reduced ? 0 : 0.45}
+                pulseSpeed={0} // steady outline: no blinking
                 visibleEdgeColor={0xff6a13}
                 hiddenEdgeColor={0x7a2e08}
                 xRay={false}
