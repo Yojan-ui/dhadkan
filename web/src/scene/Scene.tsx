@@ -7,7 +7,7 @@
 // Fills the centre column; labels are DOM, clipped to this column, and fade when hidden behind a shed.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, OrbitControls, PerformanceMonitor } from "@react-three/drei";
+import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import {
   Bloom,
   EffectComposer,
@@ -294,14 +294,15 @@ export default function Scene({
   const names = Object.fromEntries(machines.map((m) => [m.id, m.name]));
   const fIdx = Object.fromEntries(factories.map((f, i) => [f.id, i]));
   const selM = selected ? machines.find((m) => m.id === selected) : undefined;
-  // lower-end laptops: drop the pixel ratio first, then ambient occlusion, if the frame rate falls
-  const hiDpr = lite ? 1.1 : 1.75;
-  const [dpr, setDpr] = useState(hiDpr);
-  const [lowFx, setLowFx] = useState(lite);
+  // Fixed sharpness and effects for the whole visit. Changing either on the fly (the old frame-rate monitor
+  // did) resizes the canvas and rebuilds the effects, which shows as the 3D view going black for a moment.
+  const dpr = lite ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
+  const lowFx = lite;
 
   return (
     <div className="scene" ref={wrap}>
       <Canvas
+        resize={{ debounce: { scroll: 50, resize: 150 } }} // resize once, not every frame (a resize clears the canvas)
         shadows={lite ? false : "percentage"}
         flat
         dpr={dpr}
@@ -310,17 +311,6 @@ export default function Scene({
         onPointerMissed={() => onHover(null)}
         style={{ background: BG }}
       >
-        <PerformanceMonitor
-          // phones: step down once and stay there; switching the sharpness back and forth resizes the canvas
-          // each time, which shows as a hitch
-          // and stepping back up flickers the whole canvas, so quality only ever steps down, once each
-          onDecline={() => (lite ? setDpr(0.9) : dpr > 1 ? setDpr(1) : setLowFx(true))}
-          flipflops={2}
-          onFallback={() => {
-            setDpr(lite ? 0.9 : 1);
-            setLowFx(true);
-          }}
-        />
         <color attach="background" args={[BG]} />
         <fog attach="fog" args={[BG, fogNear, fogNear + 50]} />
         <Environment resolution={256} frames={1} environmentIntensity={0.55}>
@@ -356,7 +346,7 @@ export default function Scene({
           intensity={4.2}
           color="#fff1dc"
           castShadow
-          shadow-mapSize={lowFx ? [2048, 2048] : [4096, 4096]}
+          shadow-mapSize={[2048, 2048]}
           shadow-bias={-0.0004}
           shadow-normalBias={0.02}
           shadow-radius={6}
