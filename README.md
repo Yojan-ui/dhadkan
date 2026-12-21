@@ -442,6 +442,10 @@ How to read this honestly:
 
 - **No field data.** No recordings from a real shed and no owner or mechanic interviews yet.
   `scripts/score_recording.py` and docs/FIELD_NOTES.md are ready for the first visit.
+- **Shed noise is tested only with synthetic noise.** Steady shed noise is part of each machine's learned normal,
+  and a burst filter removes a neighbour starting, a horn or a dropped part. On real machine recordings with
+  synthetic shed noise, bursts 6 dB above the machine went from 80-100% false alarms to 0%. A real shed
+  recording hasn't been tried yet ([docs/NOISE.md](docs/NOISE.md)).
 - **The phone check has not been measured on a real machine.** docs/FAN_TRIAL.md is blank until the fan
   trial is run; its normal comes from only 3 checks, and the phone's accelerometer is too slow to score.
 - **The repair loop has only run on the Demo-mode replay and simulated phones.** Mechanics, dealers and orders

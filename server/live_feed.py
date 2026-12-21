@@ -193,13 +193,16 @@ class LiveFeed:
         many = len(clips) > 1
         audio = np.concatenate(clips) if many else clips[0]
         rid = f"{device}:{seq}"
+        gate = summary.gate_for(b.c.machines.get(mid, {}).get("type"))
         with b.lock:
-            q = summary.quality(audio)
+            q = summary.quality(audio, gate=gate)
             obs_all = []
             for k, x in enumerate(clips):
-                qk = summary.quality(x) if many else q
+                qk = summary.quality(x, gate=gate) if many else q
                 row = np.full(WIDTH, np.nan)
-                row[: summary.DIM] = summary.summarise(x) if qk["seconds"] >= summary.MIN_SECONDS else 0.0
+                row[: summary.DIM] = (
+                    summary.summarise(x, gate=gate) if qk["seconds"] >= summary.MIN_SECONDS else 0.0
+                )
                 t_k = ts + k * len(x) / features.SR if many else ts
                 obs = b.base.observe(
                     mid, row, qk, ts=t_k, source="live", reading_id=f"{rid}.{k}" if many else rid
