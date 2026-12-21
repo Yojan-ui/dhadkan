@@ -147,6 +147,7 @@ class Live:
         self.cursor = 0
         self.events, self.seq = [], 0
         self.version = 0
+        self._snap: dict[str, Any] | None = None  # last state(), served while the lock is busy
         self.pending_label = None
         self.replay: dict[str, Any] = {"on": False, "started": None, "phase": "off", "progress": 0.0}
         self.prev_status = {}
@@ -263,6 +264,20 @@ class Live:
         return rows
 
     def state(self) -> dict[str, Any]:
+        """The cluster as the screen shows it. While a reading is being scored (the lock is held; on a small
+        server that takes many seconds), callers get the last snapshot instead of waiting: a page opened then
+        shows at once, and the 2 Hz stream keeps playing instead of freezing until the scoring ends."""
+        if not self.lock.acquire(blocking=False):
+            if self._snap is not None:
+                return self._snap
+            self.lock.acquire()
+        try:
+            self._snap = self._state()
+            return self._snap
+        finally:
+            self.lock.release()
+
+    def _state(self) -> dict[str, Any]:
         with self.lock:
             rank = {r["machine_id"]: r for r in self.ranking()}
             machines = []
@@ -681,6 +696,9 @@ class Live:
                     self.event("alarm", machine=r["machine_id"], risk=r["risk"])
             self.prev_status = {r["machine_id"]: r["status"] for r in rank}
             self.event("reading", tick=self.c.tick_no())
+            # the snapshot state() serves while the next reading is scored: in Demo mode the readings follow
+            # each other back to back, so without this the screen would keep the one from before the replay
+            self._snap = self._state()
 
     def set_mode(self, mid: str, mode: str) -> None:
         if mid not in self.c.machines or mode not in ("normal", "fault", "onset"):
@@ -1086,9 +1104,10 @@ class Hub:
                 lv.cursor, sent_tick = 0, lv.tick
             if self.clients:
                 if lv.version != sent_version:
-                    sent_version = lv.version
-                    st = await asyncio.to_thread(lv.state)
-                    await self.send_all({"type": "state", "state": st})
+                    st = await asyncio.to_thread(lv.state)  # the last snapshot while a reading is scored
+                    if st["version"] != sent_version:
+                        sent_version = st["version"]
+                        await self.send_all({"type": "state", "state": st})
                 if lv.cache:
                     await self.send_all(lv.frame())
             lv.cursor = (lv.cursor + 1) % SLICES

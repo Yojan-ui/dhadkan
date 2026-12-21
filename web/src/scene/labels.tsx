@@ -63,7 +63,9 @@ export function LabelProjector() {
     const check = frame.current++ % 4 === 0; // occlusion every 4th frame is plenty
     for (const a of anchors.values()) {
       v.copy(a.p).project(camera);
-      const off = v.z > 1 || Math.abs(v.x) > 1.15 || Math.abs(v.y) > 1.15;
+      // a margin either way: a label sitting on the edge as the camera drifts would otherwise blink in and out
+      const edge = Math.max(Math.abs(v.x), Math.abs(v.y));
+      const off = v.z > 1 || edge > (a.out ? 1.08 : 1.2);
       if (off !== a.out) {
         a.out = off;
         a.el.style.visibility = off ? "hidden" : "visible";

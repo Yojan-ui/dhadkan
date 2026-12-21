@@ -37,6 +37,31 @@ def test_meta_and_empty_state(client):
     assert s["tick"] == -1 and s["clock"] is None and all(m["latest"] is None for m in s["machines"])
 
 
+def test_state_does_not_wait_for_a_scoring_reading(app):
+    """While a reading is scored (the lock held for many seconds on a small server), state() hands out the last
+    snapshot: the page opens at once and the 2 Hz stream keeps playing instead of freezing."""
+    import threading
+
+    lv = app.state.live
+    first = lv.state()
+    held, done = threading.Event(), threading.Event()
+
+    def score():
+        with lv.lock:
+            held.set()
+            done.wait(5)
+
+    t = threading.Thread(target=score)
+    t.start()
+    held.wait(5)
+    try:
+        assert lv.state() is first  # no wait: the last snapshot
+    finally:
+        done.set()
+        t.join()
+    assert lv.state() is not first  # lock free again: a fresh one
+
+
 @needs_recordings
 def test_step_frame_and_audio(app, client):
     assert client.post("/api/step", json={"n": 1}).json() == {"tick": 0}

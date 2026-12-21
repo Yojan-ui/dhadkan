@@ -20,7 +20,6 @@ export const C = {
 };
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
 
 /** How close a machine is to its own alarm level, 0..1 (the ring's fill). */
 export function fill(m: Machine) {
@@ -28,17 +27,17 @@ export function fill(m: Machine) {
   return Math.max(0, Math.min(1, r));
 }
 
-/** Ring colour: grey while healthy, amber near alarm, signal orange at alarm or on a registry match. */
-export function ringRGB(m: Machine): [number, number, number] {
-  if (m.status === "alarm" || m.status === "early_match") return hex(C.accent) as [number, number, number];
-  const r = m.risk3 ?? 0;
-  // healthy machines sit around 0.6-0.85 of their alarm level (it is their 95th percentile)
-  const t = Math.max(0, Math.min(1, (r - 0.85) / 0.15));
-  return mix(hex(C.grey), hex(C.amber), t) as [number, number, number];
+/** The list ring's fill: how far it has learned while learning (its score means nothing yet), otherwise how
+ * close it is to its own alarm level. */
+export function ringFill(m: Machine) {
+  if (twinState(m) === "learning")
+    return m.learning ? Math.min(1, m.learning.day / Math.max(1, m.learning.of)) : 0;
+  return fill(m);
 }
+/** The list ring's colour: the same state colours as the 3D rings and the legend (a learning machine near its
+ * provisional level stays sand, it does not turn orange). */
 export function ringCSS(m: Machine) {
-  const [r, g, b] = ringRGB(m);
-  return `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
+  return TWIN_HEX[twinState(m)];
 }
 
 const FAULT_EN: Record<string, string> = {
@@ -48,6 +47,12 @@ const FAULT_EN: Record<string, string> = {
   clog: "clogging",
 };
 
+/** A score against the machine's own alarm level, short: "0.84×", "2.61×", far past it "29×" (a failing
+ * bearing reaches 30-40× and "2861%" told nobody anything). */
+export function timesAlarm(r: number) {
+  return r >= 10 ? `${Math.round(r)}×` : `${r.toFixed(2)}×`;
+}
+
 /** One line, the way the mechanic would say it. */
 export function mechanicLine(m: Machine, factories: Factory[]) {
   if (!m.latest) return "No reading yet.";
@@ -56,7 +61,7 @@ export function mechanicLine(m: Machine, factories: Factory[]) {
   const fault = m.known_fault ? (FAULT_EN[m.known_fault] ?? m.known_fault) : null;
   switch (m.status) {
     case "alarm":
-      return `Past its alarm level (${pct}%). ${fault ? `Sounds like ${fault} trouble. ` : ""}Get it checked.${rising}`;
+      return `Past its alarm level (${timesAlarm(m.risk3 ?? 0)} alarm). ${fault ? `Sounds like ${fault} trouble. ` : ""}Get it checked.${rising}`;
     case "early_match": {
       const area =
         m.registry?.from_area ?? factories.find((f) => f.id !== m.factory)?.area ?? "another factory";
@@ -163,7 +168,7 @@ export function twinWords(m: Machine): string {
   if (m.status === "learning")
     return m.learning ? `learning · day ${m.learning.day}/${m.learning.of}` : "learning";
   const r = m.risk3 ?? m.latest.risk;
-  const x = `${r.toFixed(2)}× alarm`;
+  const x = `${timesAlarm(r)} alarm`;
   if (m.status === "alarm") return `alert · ${x}`;
   if (m.status === "early_match") return "matches a known fault";
   if (m.status === "watch") return `watch · ${x}`;

@@ -1,19 +1,24 @@
 // Small 2D pieces shared by the desktop overlay and phone mode.
 import { useEffect, useRef } from "react";
 import { HISTORY, store, type Machine } from "../api";
-import { C, fill, ringCSS } from "../theme";
+import { C, ringCSS, ringFill } from "../theme";
 
 /** Same ring as on the 3D floor: fills clockwise toward this machine's alarm level. */
 export function HealthRing({ m, size = 34 }: { m: Machine; size?: number }) {
   const r = size / 2 - 3,
     c = 2 * Math.PI * r,
-    f = fill(m);
+    f = ringFill(m),
+    learning = m.status === "learning";
   return (
     <svg
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
-      aria-label={`${Math.round(f * 100)}% of alarm level`}
+      aria-label={
+        learning
+          ? `learning its normal, ${Math.round(f * 100)}% done`
+          : `${Math.round(f * 100)}% of alarm level`
+      }
     >
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={C.track} strokeWidth={3} />
       <circle
