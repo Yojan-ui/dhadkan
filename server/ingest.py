@@ -225,10 +225,11 @@ def router(db_path: Path | None = None, brain: Any = None) -> APIRouter:
         except KeyError as e:
             raise HTTPException(404, "register the machine first") from e
         audio = decode(body.samples_b64, body.sr)
-        q = summary.quality(audio)
+        gate = body.kind == "audio" and summary.gate_for(store.machine(body.machine).get("mtype"))
+        q = summary.quality(audio, gate=gate)
         row = np.full(WIDTH, np.nan)
         if q["seconds"] >= summary.MIN_SECONDS:
-            row[: summary.DIM] = summary.summarise(audio)
+            row[: summary.DIM] = summary.summarise(audio, gate=gate)
         else:
             row[: summary.DIM] = 0.0
         out = store.observe(body.machine, row, q, ts=body.ts, source=body.source,

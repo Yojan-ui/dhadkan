@@ -67,6 +67,7 @@ class Brain:
         self.lock = getattr(live, "lock", None) or threading.RLock()
         self.clock = lambda: self.c.now().timestamp()
         self.base = BaselineStore(wd / "brain_edge.db")
+        self._start_cache: dict[tuple[Any, ...], dict[str, Any] | None] = {}
         self.store = Store(wd / "brain_maint.db", clock=self.clock)
         self.store.db.executescript(OP_SCHEMA)
         self.activity = Activity(self.store)
@@ -245,7 +246,9 @@ class Brain:
             return None
         audio = features.load(path)
         row = np.full(WIDTH, np.nan)
-        row[: summary.DIM] = summary.summarise(audio)
+        row[: summary.DIM] = summary.summarise(
+            audio, gate=summary.gate_for(self.c.machines.get(mid, {}).get("type"))
+        )
         return float(np.asarray(model.risk(row[None, :]))[0])
 
     def _cloud_send(self, op: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -278,8 +281,9 @@ class Brain:
     def _observe(self, mid: str, tick: int, audio: np.ndarray, ae_score: float | None,
                  run_agents: bool = True) -> dict[str, Any]:  # fmt: skip
         row = np.full(WIDTH, np.nan)
-        q = summary.quality(audio)
-        row[: summary.DIM] = summary.summarise(audio)
+        gate = summary.gate_for(self.c.machines.get(mid, {}).get("type"))
+        q = summary.quality(audio, gate=gate)
+        row[: summary.DIM] = summary.summarise(audio, gate=gate)
         row[AE_COL] = np.nan if ae_score is None else ae_score
         ts = self.c.now(tick).timestamp()
         obs = self.base.observe(mid, row, q, ts=ts, source="simulated", reading_id=f"{mid}@{tick}")
@@ -313,12 +317,13 @@ class Brain:
             learned = self.base.vectors(v[0]["reading_ids"])
             row = self.base.vectors([last["id"]])[0]
             noisy = adapt.noisy_shed(10.0 * (row[S.mel_mean] - np.median(learned[:, S.mel_mean], axis=0)))
+        shed = self._shed_wide(mid)
         reps = [{"what": r["work"], "date": datetime.fromtimestamp(r["done"]).date().isoformat(),
                  "result": r["outcome"]} for r in self.store.repairs(mid)]  # fmt: skip
         now = datetime.now() if self.feed.is_live(mid) else self.c.now()
         h = health.assess(mid, hist, now=now, preset=PRESET.get(self.c.machines[mid]["type"], "flour_mill"),
                           explanation=ex, rul=est, baseline_rows=v[0]["n_rows"] if v else None, noisy_shed=noisy,
-                          repairs=reps).as_dict()  # fmt: skip
+                          shed_wide=shed, repairs=reps).as_dict()  # fmt: skip
         try:  # off / idle / loaded from loudness (edge/baseline.operating_state): the planner's machine_state tool
             state = self.base.operating_state(mid)
         except KeyError:
@@ -332,7 +337,63 @@ class Brain:
                                          self.base.vectors(v[0]["reading_ids"]), last["risk"])  # fmt: skip
             except Exception:  # a missing or incompatible model never breaks the assessment
                 verdict = None
-        return h | {"explanation": ex, "operating_state": state, "classifier": verdict}
+        start = self._start_check(mid)
+        if start and start["far"] and isinstance(h.get("evidence"), list):
+            h["evidence"] = [*h["evidence"], f"Start check: its learned normal sounds unlike the other {start['peers']} "
+                             f"{self.c.machines[mid]['type']}s here ({start['ratio']}x the usual difference). It may "
+                             "already have been worn while Dhadkan learned it: ask a mechanic to check it once."]  # fmt: skip
+        return h | {"explanation": ex, "operating_state": state, "classifier": verdict, "start_check": start}
+
+    def _loud_db(self, mid: str) -> tuple[float, float] | None:
+        """(ts, dB) of this machine's last usable running reading: loudness versus its own learned normal."""
+        try:
+            model = self.base.model(mid)
+        except KeyError:
+            return None
+        if model is None:
+            return None
+        rows = [r for r in self.base.history(mid, last=3) if r["running"] and not r["excluded"]]
+        if not rows:
+            return None
+        vec = self.base.vectors([rows[-1]["id"]])[0]
+        return float(rows[-1]["ts"]), float(20.0 * (vec[S.log_rms][0] - model.loud[0][0]))
+
+    def _shed_wide(self, mid: str) -> bool:
+        """This machine and most other running machines in its shed got louder together (edge/adapt.shed_wide)."""
+        me = self._loud_db(mid)
+        if me is None:
+            return False
+        f = self.c.machines[mid]["factory"]
+        others = []
+        for o, m in self.c.machines.items():
+            if o == mid or m["factory"] != f:
+                continue
+            got = self._loud_db(o)
+            if got is not None and abs(got[0] - me[0]) <= adapt.SHED_WIDE_WINDOW_S:
+                others.append(got[1])
+        return adapt.shed_wide(me[1], others)
+
+    def _start_check(self, mid: str) -> dict[str, Any] | None:
+        """Is this machine's learned normal unlike every other machine of its type (edge/adapt.start_check)?"""
+
+        def learned(m: str) -> tuple[int, np.ndarray] | None:
+            v = self.base.versions(m)
+            if not v:
+                return None
+            return int(v[0]["version"]), np.median(
+                self.base.vectors(v[0]["reading_ids"])[:, S.mel_mean], axis=0
+            )
+
+        mine = learned(mid)
+        if mine is None:
+            return None
+        mtype = self.c.machines[mid]["type"]
+        peers = {o: learned(o) for o, m in self.c.machines.items() if o != mid and m["type"] == mtype}
+        peers = {o: p for o, p in peers.items() if p is not None}
+        key = (mid, mine[0], tuple(sorted((o, p[0]) for o, p in peers.items())))
+        if key not in self._start_cache:
+            self._start_cache[key] = adapt.start_check(mine[1], {o: p[1] for o, p in peers.items()})
+        return self._start_cache[key]
 
     def on_tick(self, tick: int, out: dict[str, tuple[np.ndarray, dict[str, Any]]]) -> None:
         with self.lock:

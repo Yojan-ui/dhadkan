@@ -93,6 +93,7 @@ def assess(
     rul: dict[str, Any] | None = None,
     baseline_rows: int | None = None,
     noisy_shed: bool = False,
+    shed_wide: bool = False,
     repairs: list[dict[str, Any]] | None = None,
     a: dict[str, Any] | None = None,
 ) -> Health:
@@ -160,17 +161,22 @@ def assess(
     reasons = []
     unusable = sum(1 for h in history[-10:] if (h.get("excluded") or "").startswith("quality"))
     if unusable >= 3:
-        reasons.append(f"{unusable} of the last 10 readings were unusable (clipped or broken)")
+        reasons.append(
+            f"{unusable} of the last 10 readings were unusable (clipped, broken or drowned in noise bursts)"
+        )
     if any(h.get("after_gap") for h in scored[-a["recent"] :]):
         reasons.append("machine restarted after a long stop; the first readings after a restart often differ")
     if noisy_shed:
         reasons.append("the whole spectrum got louder evenly: more likely background noise than this machine")
+    if shed_wide:
+        reasons.append("most machines in this shed got louder at the same time: more likely the shed "
+                       "(generator, neighbour, open doors) than this machine")  # fmt: skip
     if baseline_rows is not None and baseline_rows < a["min_baseline_readings"]:
         reasons.append(f"its normal was learned from only {baseline_rows} readings")
     if len(scored) < a["recent"]:
         reasons.append("fewer than 3 readings since learning ended")
     confidence = "high" if not reasons else "medium" if len(reasons) == 1 else "low"
-    if noisy_shed or unusable >= 3:
+    if noisy_shed or shed_wide or unusable >= 3:
         confidence = "low"
     if confidence == "low" and urgency in ("monitor", "inspect"):
         urgency = "measure_again"  # check the reading before sending anyone
