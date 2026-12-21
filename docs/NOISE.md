@@ -79,6 +79,27 @@ How to read it:
    as "clipped" and not used, so the owner is asked to measure again. This isn't a fix: in the loudest sheds the
    phone has to sit on the machine, or the contact sensor is needed.
 
+## The phone check: noise and a phone that is never in exactly the same place
+
+A phone check is 10 seconds, cut into five 2 s readings. Each reading goes through the burst filter, and the
+check's score is the **median** of the five, so one noisy stretch can't decide it. Then:
+
+1. **Learning across positions.** The first 3 checks learn the machine's normal. Between them, the owner lifts
+   the phone and puts it back on the sticker, so small changes in position are inside the normal.
+2. **Same spot.** The page asks for the phone flat on the machine's sticker, touching the metal, microphone
+   end towards the motor. The sticker marks the spot.
+3. **Confirm by re-placing.** One flagged check says "not sure yet: lift the phone, put it back, check once
+   more". Only when the next check (within 30 minutes) is flagged too does the owner hear "sounds off". A fault
+   is still there after the phone is put back. A bad placement or a passing noise usually isn't.
+4. **Even change.** If every band got louder or quieter by about the same amount, the phone is usually further
+   away or closer, or the shed is louder. The verdict says so. If it still happens after re-placing, the owner
+   hears "sounds off" with a note to check again when the shed is quiet.
+5. **Whole shed and the 2-of-3 rule**, as above, before any mechanic is booked.
+
+Not measured yet: how much a real phone's score moves when it is put down 5 cm away, on a real machine. The
+fan trial (`docs/FAN_TRIAL.md`) is the first place to measure it. Do 3 extra healthy checks there, each with
+the phone lifted and put back a little off the sticker.
+
 ## Two more checks added with this work
 
 * **Start check** (`edge/adapt.start_check`): each machine is judged against its own learned normal, so a

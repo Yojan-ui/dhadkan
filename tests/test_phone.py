@@ -231,8 +231,11 @@ def test_every_check_says_in_plain_words_what_it_found(world):
     assert first["left"] == 2 and "1 of 3 recordings saved" in first["text"]  # honest about baseline learning
     assert "सीख" in outs[0]["verdict_hi"]["text"]
     ok = check(c, 4, clip(rng)).json()["verdict"]
-    bad = check(c, 5, clip(rng, fault=True)).json()["verdict"]
+    unsure = check(c, 5, clip(rng, fault=True)).json()["verdict"]
+    bad = check(c, 6, clip(rng, fault=True)).json()["verdict"]
     assert ok["kind"] == "normal" and "sounds normal" in ok["text"]
+    # one flagged check is "not sure yet": lift the phone, put it back, check again; two in a row is "sounds off"
+    assert unsure["kind"] == "confirm" and "same spot" in unsure["text"]
     assert bad["kind"] == "off" and "sounds off" in bad["text"] and "mechanic" in bad["text"]
     # why, in numbers: the band that moved (dB against this machine's normal), the detector, the classifier
     assert bad["why"]["risk"] == bad["risk"] and "detector" in bad["why_text"]
@@ -251,11 +254,12 @@ def test_the_verdict_goes_to_whatsapp_in_the_chosen_language(world):
     sent = [o["whatsapp"] for o in outs]
     assert all(s and s["to"] == "+91 90000 00001" and s["lang"] == "ta" for s in sent)
     assert "LIVE (phone)" in sent[0]["body"] and "கற்றுக்கொள்கிறோம்" in sent[0]["body"]
-    bad = check(c, 5, clip(rng, fault=True)).json()
+    check(c, 5, clip(rng, fault=True))  # the first flagged check: "not sure yet, check once more"
+    bad = check(c, 6, clip(rng, fault=True)).json()
     assert bad["flagged"] and "சரியில்லை" in bad["whatsapp"]["body"]
     rows = app.state.brain.live.alerts.notifier.db.execute(
         "SELECT kind, lang FROM alerts WHERE kind IN ('phone_check', 'alert')").fetchall()  # fmt: skip
-    assert [r[0] for r in rows] == ["phone_check"] * 3 + ["alert"] and {r[1] for r in rows} == {"ta"}
+    assert [r[0] for r in rows] == ["phone_check"] * 4 + ["alert"] and {r[1] for r in rows} == {"ta"}
 
 
 def test_without_a_number_only_a_check_that_sounds_off_is_sent(world):
@@ -264,7 +268,8 @@ def test_without_a_number_only_a_check_that_sounds_off_is_sent(world):
     outs = learn(c, rng)
     assert all(o["whatsapp"] is None for o in outs)
     assert check(c, 4, clip(rng)).json()["whatsapp"] is None
-    bad = check(c, 5, clip(rng, fault=True)).json()
+    assert check(c, 5, clip(rng, fault=True)).json()["whatsapp"] is None  # not sure yet: nothing sent
+    bad = check(c, 6, clip(rng, fault=True)).json()
     assert bad["whatsapp"] is not None  # to the owner on file (or logged as no_contact)
 
 
@@ -314,7 +319,9 @@ def test_a_phone_alone_runs_a_check_on_the_public_website(tmp_path, monkeypatch)
     assert c.post("/api/phone/alert-to", json={"to": "+91 90000 00001"}).status_code == 503
     outs = learn(c, rng)
     assert [o["checks"]["done"] for o in outs] == [1, 2, 3] and all("whatsapp" not in o for o in outs)
-    bad = check(c, 4, clip(rng, fault=True)).json()
+    first = check(c, 4, clip(rng, fault=True)).json()
+    assert first["flagged"] and first["verdict"]["kind"] == "confirm"
+    bad = check(c, 5, clip(rng, fault=True)).json()
     assert bad["flagged"] and bad["verdict"]["kind"] == "off" and "whatsapp" not in bad
 
 
@@ -325,7 +332,8 @@ def test_send_on_whatsapp_sends_the_latest_check_with_the_machines_health(world)
     rng = np.random.default_rng(31)
     assert c.post("/api/phone/send", json={"machine": MID, "to": "+91 98765 43210"}).status_code == 409
     learn(c, rng)
-    bad = check(c, 4, clip(rng, fault=True)).json()
+    check(c, 4, clip(rng, fault=True))
+    bad = check(c, 5, clip(rng, fault=True)).json()
     assert bad["flagged"] and bad["health"]["status"]
     got = c.post("/api/phone/send", json={"machine": MID, "to": "+91 98765 43210", "lang": "en"}).json()[
         "sent"
@@ -397,8 +405,8 @@ def test_a_phone_without_the_owner_code_sends_only_the_recording_it_just_made(tm
         c.post("/api/phone/session", json={"machine": MID, "device": "friend"}, headers=tunnel).status_code
         == 200
     )
-    for i in range(1, 5):
-        assert check(c, i, clip(rng, fault=i == 4), device="friend").status_code == 200
+    for i in range(1, 6):
+        assert check(c, i, clip(rng, fault=i >= 4), device="friend").status_code == 200
 
     def send(device, headers=tunnel, sign=True):
         body = _json.dumps({"machine": MID, "to": "+91 98765 43210", "lang": "en"}).encode()
@@ -425,3 +433,23 @@ def test_a_phone_without_the_owner_code_sends_only_the_recording_it_just_made(tm
     assert send("other").status_code == 403
     # the papers, the every-check number and bookings stay owner-only
     assert c.post("/api/phone/alert-to", json={"to": "+91 90000 00001"}, headers=tunnel).status_code == 401
+
+
+def test_a_change_in_every_band_alike_is_named_as_maybe_position_or_shed():
+    """The phone put down further away, or the shed got louder: every band moves by about the same dB. The first
+    time it is "not sure yet" and says so; if it stays after the phone is put back, "sounds off" with a caveat.
+    """
+    for d in (6.0, -6.0):
+        v = phone.verdict("Pump 1", "pump", 2.5, True, 3, 3, None, "en", band_db=[d] * 64, confirmed=False)
+        assert v["kind"] == "confirm" and v["even_change"] and "position" in v["text"]
+        v2 = phone.verdict("Pump 1", "pump", 2.5, True, 3, 3, None, "en", band_db=[d] * 64, confirmed=True)
+        assert v2["kind"] == "off" and v2["even_change"] and "quiet" in v2["text"]
+    one_band = [0.0] * 64
+    one_band[40:46] = [12.0] * 6
+    v = phone.verdict("Pump 1", "pump", 2.5, True, 3, 3, None, "en", band_db=one_band, confirmed=False)
+    assert v["kind"] == "confirm" and not v["even_change"]
+    v = phone.verdict("Pump 1", "pump", 2.5, True, 3, 3, None, "en", band_db=one_band, confirmed=True)
+    assert v["kind"] == "off" and not v["even_change"]
+    for code in phone.diagnosis.LANGS:
+        assert phone.SAY_CONFIRM[code].format(m="x") and phone.SAY_NOISE[code] and phone.SAY_REPLACE[code]
+        assert phone.SAY_EVEN_TWICE[code]

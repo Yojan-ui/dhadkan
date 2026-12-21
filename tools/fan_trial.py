@@ -87,6 +87,7 @@ Written by `tools/fan_trial.py` from the checks the server stored. **Blank until
 | Normal learned from | {cell(f"{s['learn']} phone checks" if s and s.get("learn") else None)} |
 | **Catch rate** (coin checks flagged) | **{cell((s or {}).get("catch_rate"))}** |
 | **False alarms** (healthy checks flagged) | **{cell((s or {}).get("false_alarms"))}** |
+| Told "sounds off" (flagged twice in a row: healthy / coin) | {cell(f"{s['said_off']['healthy']} / {s['said_off']['coin']}" if s and s.get("said_off") and (h.get("n") or c.get("n")) else None)} |
 | Healthy scores (1.0 = alarm level) | {cell(risks(h.get("risks")))} |
 | Coin scores (1.0 = alarm level) | {cell(risks(c.get("risks")))} |
 | Notes | {cell(note)} |
@@ -97,6 +98,8 @@ Written by `tools/fan_trial.py` from the checks the server stored. **Blank until
   real machine; it is not a detection rate for factory machines.
 * The score comes from the microphone. Note on the accelerometer: {ACCEL_NOTE}.
 * A normal learned from {BASELINE_CHECKS} checks is a short learning period, labelled as such in the app.
+* One flagged check is "not sure yet, check once more"; the owner hears "sounds off" only when the next check,
+  phone lifted and put back, is flagged too. The catch rate above counts single checks.
 """
 
 

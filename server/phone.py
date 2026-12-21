@@ -37,6 +37,7 @@ simulator feeds never cause a real message.
 
 import hashlib
 import hmac
+import itertools
 import json
 import secrets
 import threading
@@ -50,6 +51,8 @@ import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from edge import adapt
 
 from . import auth, diagnosis, public, regional
 from .devicekeys import KEYS
@@ -65,6 +68,7 @@ ACCEL_NOTE = ("the phone's accelerometer reports about 60-200 Hz through the bro
               "checks that the phone stayed still; the score comes from the microphone")  # fmt: skip
 FLAGGED = ("measure_again", "monitor", "inspect", "maintenance", "urgent_owner_attention")
 REMINDER_HOUR = 9
+CONFIRM_WINDOW_S = 30 * 60  # "sounds off" needs a second flagged check, re-placed, within 30 minutes
 SEND_WINDOW_S = 15 * 60  # a phone without the owner code sends only the check it made in the last 15 minutes
 SEND_PER_HOUR = 5
 WA_OFF_PUBLIC = (
@@ -124,6 +128,39 @@ SAY_LEARNING = regional.extend({
     "hi_latn": "{m}: iski normal aawaz seekh rahe hain, {target} mein se {done} recording save. {target} ke baad har recording par nateeja milega.",
     "gu": "{m}: તેનો સામાન્ય અવાજ શીખી રહ્યા છીએ, {target} માંથી {done} રેકોર્ડિંગ સેવ. {target} પછી દરેક રેકોર્ડિંગ પર પરિણામ મળશે.",
 }, "phone", "learning")  # fmt: skip
+SAY_CONFIRM = regional.extend({
+    "en": "{m}: sounds different from its normal. Not sure yet: it could be the phone's position or shed noise. "
+          "Lift the phone, put it back on the same spot (the sticker) and check once more.",
+    "hi": "{m}: आवाज़ रोज़ से अलग है। अभी पक्का नहीं: फ़ोन की जगह या शेड का शोर भी हो सकता है। "
+          "फ़ोन उठाकर उसी जगह (स्टिकर पर) वापस रखें और एक बार फिर जाँचें।",
+    "hi_latn": "{m}: aawaz roz se alag hai. Abhi pakka nahi: phone ki jagah ya shed ka shor bhi ho sakta hai. "
+               "Phone utha kar usi jagah (sticker par) wapas rakhein aur ek baar phir check karein.",
+    "mr": "{m}: आवाज नेहमीपेक्षा वेगळा आहे. अजून नक्की नाही: फोनची जागा किंवा शेडचा आवाज असू शकतो. फोन उचलून त्याच जागी (स्टिकरवर) परत ठेवा आणि पुन्हा एकदा तपासा.",
+    "gu": "{m}: અવાજ રોજ કરતાં અલગ છે. હજી પાકું નથી: ફોનની જગ્યા કે શેડનો અવાજ પણ હોઈ શકે. ફોન ઉપાડીને એ જ જગ્યાએ (સ્ટિકર પર) પાછો મૂકો અને ફરી એકવાર તપાસો.",
+}, "phone", "confirm")  # fmt: skip
+SAY_NOISE = regional.extend({
+    "en": "The whole sound got louder or quieter evenly: that is usually the phone's position or the shed, not a fault.",
+    "hi": "पूरी आवाज़ बराबर तेज़ या धीमी हुई है: ऐसा अक्सर फ़ोन की जगह या शेड के शोर से होता है, ख़राबी से नहीं।",
+    "hi_latn": "Poori aawaz barabar tez ya dheemi hui hai: aisa aksar phone ki jagah ya shed ke shor se hota hai, kharabi se nahi.",
+    "mr": "संपूर्ण आवाज सारखाच मोठा किंवा कमी झाला आहे: हे बहुतेक फोनच्या जागेमुळे किंवा शेडमुळे होते, बिघाडामुळे नाही.",
+    "gu": "આખો અવાજ સરખો વધ્યો કે ઘટ્યો છે: આવું મોટેભાગે ફોનની જગ્યા કે શેડના કારણે થાય છે, ખરાબીથી નહીં.",
+}, "phone", "even_change")  # fmt: skip
+SAY_EVEN_TWICE = regional.extend({
+    "en": "The whole sound changed alike, twice: if the shed is louder than usual today (a generator, a new machine), check again when it is quiet before calling a mechanic.",
+    "hi": "पूरी आवाज़ दो बार एक जैसी बदली है: अगर आज शेड में रोज़ से ज़्यादा शोर है (जनरेटर, नई मशीन), तो मिस्त्री बुलाने से पहले शांत समय में फिर जाँचें।",
+    "mr": "संपूर्ण आवाज दोनदा सारखाच बदलला आहे: आज शेडमध्ये नेहमीपेक्षा जास्त आवाज असेल (जनरेटर, नवी मशीन), तर मिस्त्री बोलावण्याआधी शांत वेळी पुन्हा तपासा.",
+    "hi_latn": "Poori aawaz do baar ek jaisi badli hai: agar aaj shed mein roz se zyada shor hai (generator, nayi machine), to mistri bulane se pehle shant samay mein phir check karein.",
+    "gu": "આખો અવાજ બે વાર સરખો બદલાયો છે: જો આજે શેડમાં રોજ કરતાં વધુ અવાજ હોય (જનરેટર, નવું મશીન), તો મિસ્ત્રીને બોલાવતા પહેલાં શાંત સમયે ફરી તપાસો.",
+}, "phone", "even_twice")  # fmt: skip
+SAY_REPLACE = regional.extend({
+    "en": "Between these recordings, lift the phone and put it back on the same spot, so small changes in position "
+          "become part of its normal.",
+    "hi": "इन रिकॉर्डिंग के बीच फ़ोन उठाकर उसी जगह वापस रखें, ताकि जगह के छोटे बदलाव भी सामान्य आवाज़ में शामिल हों।",
+    "hi_latn": "In recordings ke beech phone utha kar usi jagah wapas rakhein, taaki jagah ke chhote badlav bhi normal "
+               "aawaz mein shaamil ho jayein.",
+    "mr": "या रेकॉर्डिंगच्या मध्ये फोन उचलून त्याच जागी परत ठेवा, म्हणजे जागेतले छोटे बदलही नेहमीच्या आवाजात येतील.",
+    "gu": "આ રેકોર્ડિંગ વચ્ચે ફોન ઉપાડીને એ જ જગ્યાએ પાછો મૂકો, જેથી જગ્યાના નાના ફેરફાર પણ સામાન્ય અવાજમાં આવી જાય.",
+}, "phone", "replace")  # fmt: skip
 SAY_MECHANIC = regional.extend({
     "en": "Get a mechanic to check it.",
     "hi": "मिस्त्री से जाँच करवाएँ।",
@@ -229,28 +266,46 @@ def why_text(why: dict[str, Any]) -> str:
 
 def verdict(name: str, mtype: str, risk: float | None, flagged: bool, done: int, target: int,
             band_z: list[float] | None, lang: str, band_db: list[float] | None = None,
-            classifier: dict[str, Any] | None = None) -> dict[str, Any]:  # fmt: skip
-    """What a check says: still learning (honest about how many more), sounds normal, or sounds off (likely X)."""
+            classifier: dict[str, Any] | None = None, confirmed: bool = True) -> dict[str, Any]:  # fmt: skip
+    """What a check says: still learning (honest about how many more), sounds normal, not sure yet (check once more
+    from the same spot), or sounds off (likely X).
+
+    A phone in a shed moves a little between checks and the shed's noise changes, so ONE flagged check is never
+    "sounds off": the owner is asked to lift the phone, put it back and check again (confirmed=False). Only when
+    that second check is also flagged does the verdict say "sounds off". A fault stays when the phone is put back;
+    a bad placement or a passing noise does not. A change that is the same in every band (louder or quieter
+    evenly, edge/adapt.noisy_shed in either direction) is named as possibly the position or the shed; if it stays
+    after the phone is put back, the verdict is "sounds off" with a note to check again when the shed is quiet.
+    """
     kb = diagnosis.load()
     say = lambda t: t.get(lang) or t["en"]  # noqa: E731
     if risk is None:
         left = max(0, target - done)
-        return {"kind": "learning", "left": left, "done": done, "target": target,
-                "text": say(SAY_LEARNING).format(m=name, done=done, target=target)}  # fmt: skip
+        text = say(SAY_LEARNING).format(m=name, done=done, target=target)
+        if left > 0:
+            text += " " + say(SAY_REPLACE)
+        return {"kind": "learning", "left": left, "done": done, "target": target, "text": text}
     change = sound_change(band_z, mtype, band_db)
     clf = {k: classifier[k] for k in ("says", "p_faulty", "confidence")} if classifier else None
     why = {"risk": round(risk, 2), "change": change, "classifier": clf}
     if not flagged:
         return {"kind": "normal", "risk": round(risk, 2), "text": say(SAY_OK).format(m=name),
                 "why": {**why, "change": None}, "why_text": why_text({**why, "change": None})}  # fmt: skip
+    even = band_db is not None and (adapt.noisy_shed(band_db) or adapt.noisy_shed([-d for d in band_db]))
+    if not confirmed:
+        text = say(SAY_CONFIRM).format(m=name) + (" " + say(SAY_NOISE) if even else "")
+        return {"kind": "confirm", "risk": round(risk, 2), "even_change": even, "text": text,
+                "why": why, "why_text": why_text(why)}  # fmt: skip
     faults = (change or {}).get("faults") or []
     names = [kb["faults"][f]["name"].get(lang) or kb["faults"][f]["name"]["en"] for f in faults]
     lines = [say(SAY_OFF).format(m=name)]
+    if even:  # twice, from a re-placed phone: still say it, but a louder shed can do this too
+        lines.append(say(SAY_EVEN_TWICE))
     if names:  # a guess, said to be one, then who confirms it
         lines += [say(SAY_LIKELY).format(fault=" / ".join(names)), say(SAY_MECHANIC)]
     else:
         lines.append(say(SHOW_MECHANIC))
-    return {"kind": "off", "risk": round(risk, 2), "change": change, "likely": faults, "likely_names": names,
+    return {"kind": "off", "risk": round(risk, 2), "even_change": even, "change": change, "likely": faults, "likely_names": names,
             "text": " ".join(lines), "why": why, "why_text": why_text(why)}  # fmt: skip
 
 
@@ -509,11 +564,21 @@ class PhoneChecks:
         )  # fmt: skip
         self.db.commit()
         row = self._row(self.db.execute("SELECT * FROM phone_checks WHERE id=?", (cur.lastrowid,)).fetchone())
+        self.evidence[mid]["confirmed"] = self.confirmed(mid, row) if flagged else True
         if risk is not None and b.store.open_case(mid):  # the planner's fresh recording, or new evidence
             b.ingest("owner_voice_note", machine=mid, factory=b.c.machines[mid]["factory"], source="phone",
                      payload={"text": "", "risk": round(float(risk), 3), "channel": "phone_check", "check": row["id"]},
                      idem=f"phone_check:{device}:{seq}")  # fmt: skip
         return self._out(mid, row, duplicate=False)
+
+    def confirmed(self, mid: str, row: dict[str, Any]) -> bool:
+        """Was the scored check before this one, within CONFIRM_WINDOW_S, also flagged? (verdict(): one flagged
+        check asks for a re-placed second check; two in a row say "sounds off".)"""
+        prev = self.db.execute(
+            "SELECT flagged, ts FROM phone_checks WHERE machine=? AND id<? AND risk IS NOT NULL ORDER BY id DESC LIMIT 1",
+            (mid, row["id"]),
+        ).fetchone()
+        return prev is not None and bool(prev["flagged"]) and row["ts"] - prev["ts"] <= CONFIRM_WINDOW_S
 
     def _out(self, mid: str, row: dict[str, Any], duplicate: bool) -> dict[str, Any]:
         h = self.b.health.get(mid, {})
@@ -541,7 +606,7 @@ class PhoneChecks:
         ev = self.evidence.get(mid) or {}
         return verdict(self.name_in(mid, lang), m["type"], risk, flagged, st["checks"]["done"], st["checks"]["target"],
                        (self.b.live.cache.get(mid) or {}).get("band_z"), lang, ev.get("band_db"),
-                       ev.get("classifier"))  # fmt: skip
+                       ev.get("classifier"), confirmed=ev.get("confirmed", True))  # fmt: skip
 
     # ------------------------------------------------------------------ the verdict on WhatsApp
     def name_in(self, mid: str, lang: str) -> str:
@@ -807,12 +872,19 @@ def summarise_trial(trial_id: str, rows: list[dict[str, Any]]) -> dict[str, Any]
     scored = {p: [r for r in rows if r["phase"] == p and r["risk"] is not None] for p in ("healthy", "coin")}
     caught = sum(r["flagged"] for r in scored["coin"])
     false = sum(r["flagged"] for r in scored["healthy"])
+
+    def said_off(
+        xs: list[dict[str, Any]],
+    ) -> int:  # flagged twice in a row: what the owner is told is "sounds off"
+        return sum(1 for a, b in itertools.pairwise(xs) if a["flagged"] and b["flagged"])
+
     return {"trial": trial_id, "checks": rows,
             "learn": sum(1 for r in rows if r["phase"] == "learn"),
             "healthy": {"n": len(scored["healthy"]), "flagged": false,
                         "risks": [round(r["risk"], 3) for r in scored["healthy"]]},
             "coin": {"n": len(scored["coin"]), "flagged": caught, "risks": [round(r["risk"], 3) for r in scored["coin"]]},
             "catch_rate": f"{caught}/{len(scored['coin'])}" if scored["coin"] else None,
+            "said_off": {p: said_off(scored[p]) for p in ("healthy", "coin")},
             "false_alarms": f"{false}/{len(scored['healthy'])}" if scored["healthy"] else None,
             "machine": rows[0]["machine"] if rows else None,
             "devices": sorted({r["device"] for r in rows}),

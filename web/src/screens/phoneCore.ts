@@ -132,8 +132,8 @@ export const P = {
   machine: { en: "Machine", hi: "मशीन" },
   pick: { en: "Pick the machine, or scan its sticker", hi: "मशीन चुनें, या उसका स्टिकर स्कैन करें" },
   place: {
-    en: "Place the phone on the machine, screen up (or hold it still, close to the motor). Same spot every time.",
-    hi: "फ़ोन को मशीन पर रखें, स्क्रीन ऊपर (या मोटर के पास स्थिर पकड़ें)। हर बार उसी जगह।",
+    en: "Lay the phone flat on the machine's sticker, screen up, microphone end towards the motor. Same spot every time, touching the metal.",
+    hi: "फ़ोन को मशीन के स्टिकर पर सीधा रखें, स्क्रीन ऊपर, माइक वाला सिरा मोटर की ओर। हर बार उसी जगह, धातु से सटा हुआ।",
   },
   upload: { en: "Or upload a recording", hi: "या रिकॉर्डिंग अपलोड करें" },
   uploadHint: {

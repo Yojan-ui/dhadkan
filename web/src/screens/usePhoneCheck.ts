@@ -27,7 +27,7 @@ export interface PhoneState {
   learn_label?: string | null;
 }
 export interface Verdict {
-  kind: "learning" | "normal" | "off";
+  kind: "learning" | "normal" | "confirm" | "off";
   text: string;
   left?: number;
   risk?: number;

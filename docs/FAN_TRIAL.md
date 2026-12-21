@@ -25,6 +25,7 @@ Written by `tools/fan_trial.py` from the checks the server stored. **Blank until
 | Normal learned from | _not run yet_ |
 | **Catch rate** (coin checks flagged) | **_not run yet_** |
 | **False alarms** (healthy checks flagged) | **_not run yet_** |
+| Told "sounds off" (flagged twice in a row: healthy / coin) | _not run yet_ |
 | Healthy scores (1.0 = alarm level) | _not run yet_ |
 | Coin scores (1.0 = alarm level) | _not run yet_ |
 | Notes | _not run yet_ |
@@ -35,3 +36,5 @@ Written by `tools/fan_trial.py` from the checks the server stored. **Blank until
   real machine; it is not a detection rate for factory machines.
 * The score comes from the microphone. Note on the accelerometer: the phone's accelerometer reports about 60-200 Hz through the browser (rate measured per check): it only checks that the phone stayed still; the score comes from the microphone.
 * A normal learned from 3 checks is a short learning period, labelled as such in the app.
+* One flagged check is "not sure yet, check once more"; the owner hears "sounds off" only when the next check,
+  phone lifted and put back, is flagged too. The catch rate above counts single checks.
