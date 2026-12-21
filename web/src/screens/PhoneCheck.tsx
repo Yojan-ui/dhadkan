@@ -28,11 +28,18 @@ function Verdict({ r, lang }: { r: CheckOut; lang: Lang }) {
         ? lang === "hi"
           ? "आवाज़ सामान्य"
           : "Sounds normal"
-        : lang === "hi"
-          ? "सामान्य आवाज़ सीख रहे हैं"
-          : "Learning its normal sound";
+        : v.kind === "confirm"
+          ? lang === "hi"
+            ? "अभी पक्का नहीं: एक बार फिर जाँचें"
+            : "Not sure yet: check once more"
+          : lang === "hi"
+            ? "सामान्य आवाज़ सीख रहे हैं"
+            : "Learning its normal sound";
   return (
-    <div className={`ph-verdict ${v.kind === "off" ? "flag" : ""}`} aria-live="polite">
+    <div
+      className={`ph-verdict ${v.kind === "off" ? "flag" : v.kind === "confirm" ? "unsure" : ""}`}
+      aria-live="polite"
+    >
       <b className="ph-head">{head}</b>
       <span>{v.text}</span>
       {v.why && <Why why={v.why} lang={lang} />}

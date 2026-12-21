@@ -261,6 +261,11 @@ on the machine, and the owner scans it, puts the phone on the motor and taps **C
 * The first 3 checks are that machine's normal, learned from that phone's microphone (browser echo
   cancellation, noise suppression and auto gain are off). After that each check is scored against it through
   the same detectors, health rule and planner as every other reading, and labelled **LIVE (phone)**.
+* **One flagged check is never "sounds off".** The phone moves a little between checks and the shed's noise
+  changes, so the owner is told "not sure yet: lift the phone, put it back on the same spot, check once more".
+  Only when that second check is flagged too does Dhadkan say "sounds off". A change that is the same in every
+  band (phone further away, louder shed) is named as such. While learning, the owner lifts and re-places the
+  phone between checks, so small position changes are part of the normal ([docs/NOISE.md](docs/NOISE.md)).
 * Before uploading, the page refuses a check where the phone moved, the sound clipped or nothing was heard.
   Checks made offline wait on the phone and are sent when it is back online.
 * When the planner is unsure it asks for a fresh recording (`request_rerecord`); with `PUBLIC_BASE_URL` set

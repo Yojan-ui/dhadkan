@@ -109,6 +109,9 @@
 .ph-verdict.flag {
   color: var(--accent);
 }
+.ph-verdict.unsure {
+  color: #ffb547; /* steady amber: not sure yet, check once more */
+}
 .ph-score {
   font-size: 32px;
   font-variant-numeric: tabular-nums;
