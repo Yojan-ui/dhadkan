@@ -69,6 +69,10 @@ export function mechanicLine(m: Machine, factories: Factory[]) {
     }
     case "watch":
       return `Close to its alarm level (${pct}%). Keep an ear on it.${rising}`;
+    case "learning": // its alarm level is still being learned: a score against it means nothing yet
+      return m.learning
+        ? `Learning what its normal sounds like: day ${m.learning.day} of ${m.learning.of}. No alarms until then.`
+        : "Learning what its normal sounds like. No alarms until then.";
     default:
       return pct < 85
         ? `Sounds like its normal self (${pct}% of alarm).`
