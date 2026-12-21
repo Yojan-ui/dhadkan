@@ -86,7 +86,13 @@ export function PapersBlock({ id, tick }: { id: string; tick: number }) {
     setN((x) => x + 1);
   }
 
-  if (!en) return err ? <p className="small muted">Couldn&rsquo;t load the papers: {err}.</p> : null;
+  if (!en) {
+    if (!err) return null;
+    // a visitor without the owner's code: the papers are the owner's, not an error to report
+    if (/sign in|unauthori[sz]ed|owner/i.test(err))
+      return <p className="small muted">Warranty and insurance papers: shown to the owner only.</p>;
+    return <p className="small muted">Couldn&rsquo;t load the papers: {err}.</p>;
+  }
   const cov = en.coverage;
   const [label, cls] = VERDICT[cov.verdict] ?? ["", ""];
   return (
