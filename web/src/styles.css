@@ -821,8 +821,16 @@ kbd {
 .controls {
   flex-wrap: nowrap;
 }
+/* over the scene, never above it: a banner that pushed the columns down resized the 3D canvas (a black frame) */
 .app.desk .banner {
-  position: static;
+  top: auto;
+  bottom: 64px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  pointer-events: none;
 }
 
 .body {
@@ -1788,6 +1796,9 @@ body:has(.lite) {
 .kdot-alert {
   background: var(--accent);
 }
+.kdot-learn {
+  background: #a8957a;
+}
 .kpi-sep,
 .ctl-sep {
   width: 1px;
@@ -1973,7 +1984,7 @@ body:has(.lite) {
   display: none;
 }
 .kpi.wide {
-  min-width: 0;
+  min-width: 128px;
   max-width: 300px;
 }
 .kpi.wide .kpi-label,
@@ -1985,7 +1996,7 @@ body:has(.lite) {
 .kpi .kpi-label {
   white-space: nowrap;
 }
-@media (max-width: 1360px) {
+@media (max-width: 1520px) {
   .kpis {
     gap: 18px;
   }

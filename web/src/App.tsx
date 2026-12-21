@@ -63,10 +63,26 @@ export default function App() {
   );
 }
 
+/** True once the connection has been down for `ms`: the socket drops and comes back within a second or two
+ * (a proxy's idle timeout, a phone waking), and a banner that came and went each time read as a flicker. */
+function useLostFor(connected: boolean, ms: number) {
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    if (connected) {
+      setLost(false);
+      return;
+    }
+    const t = setTimeout(() => setLost(true), ms);
+    return () => clearTimeout(t);
+  }, [connected, ms]);
+  return lost;
+}
+
 function Main() {
   const state = useLive();
   const meta = useMeta();
   const connected = useConnected();
+  const lost = useLostFor(connected, 5000);
   const phone = usePhone();
   const touch = useTouch();
   const reduced = useReducedMotion();
@@ -400,7 +416,7 @@ function Main() {
         toggle={toggle}
         onGuide={guide.show}
       />
-      {!connected && (
+      {lost && (
         <div className="banner" role="status">
           Lost the connection to the server. Retrying every 1.5 s; the last readings stay on screen.
         </div>
@@ -464,6 +480,7 @@ function TopBar({
   const ok = tw.filter((t) => t === "normal").length;
   const watch = tw.filter((t) => t === "watch").length;
   const alert = tw.filter((t) => t === "alert").length;
+  const learning = tw.filter((t) => t === "learning").length;
   const offline = state.machines.filter(
     (m) => m.operating?.running === false || m.operating?.sensor === "lost",
   ).length;
@@ -515,6 +532,15 @@ function TopBar({
               alert
             </span>
           </div>
+          {learning > 0 && (
+            <div className="kpi" title="Still learning what its normal sounds like: no alarms until it has">
+              <span className="kpi-num mono muted">{learning}</span>
+              <span className="kpi-label">
+                <i className="kdot kdot-learn" />
+                learning
+              </span>
+            </div>
+          )}
           {offline > 0 && (
             <div className="kpi">
               <span className="kpi-num mono muted">{offline}</span>

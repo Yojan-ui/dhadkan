@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Alert, Explanation, Factory, History, Machine, Message, Meta, Route } from "../api";
 import { get, post, store, useFrame } from "../api";
-import { fmtClock, mechanicLine, pct, SHAPE_WORD, sourceWord, STATUS_WORD, twinWords } from "../theme";
+import { fmtClock, mechanicLine, SHAPE_WORD, sourceWord, STATUS_WORD, timesAlarm, twinWords } from "../theme";
 import { ApprovalCard } from "./ApprovalBar";
 import { DiagnosisBlock } from "./Diagnosis";
 import { HealthRing, Spectro2D } from "./bits";
@@ -106,7 +106,7 @@ export function MachinePanel({
         <div className="row between small">
           <b>{past ? "That reading's sound" : "Live sound"}</b>
           <span className="muted mono">
-            {frame ? `${frame.energy.toFixed(0)} dBFS · ${pct(frame.risk)} of alarm` : ""}
+            {frame ? `${frame.energy.toFixed(0)} dBFS · ${timesAlarm(frame.risk)} alarm` : ""}
           </span>
         </div>
         <Spectro2D m={m} height={flat ? 110 : 84} hotBands={hotBands} />
@@ -158,11 +158,15 @@ export function MachinePanel({
             </tr>
             <tr>
               <th>last 3 readings</th>
-              <td>{pct(m.risk3)} of alarm</td>
+              <td>{m.risk3 == null ? "--" : `${timesAlarm(m.risk3)} alarm`}</td>
             </tr>
             <tr>
               <th>this reading</th>
-              <td>{l ? `${pct(l.risk)} (score ${l.score.toFixed(3)} / ${l.threshold.toFixed(3)})` : "--"}</td>
+              <td>
+                {l
+                  ? `${timesAlarm(l.risk)} alarm (score ${l.score.toFixed(3)} / ${l.threshold.toFixed(3)})`
+                  : "--"}
+              </td>
             </tr>
             <tr>
               <th>registry</th>
