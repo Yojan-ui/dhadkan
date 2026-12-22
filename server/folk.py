@@ -131,12 +131,47 @@ WHISPER_CODES = frozenset(
 )
 
 
+WHISPER_NEEDS_MB = 1500  # the app takes about 400 MB, the model and its working memory the rest
+NO_EARS = "This server is too small to listen to recordings. Please type, or use the microphone under Ask: your browser hears that one."  # fmt: skip
+
+
+class NoEars(RuntimeError):
+    """This server does not run speech-to-text."""
+
+
+def memory_mb(root: Path = Path("/sys/fs/cgroup")) -> int | None:
+    """The memory this container may use, in MB; None without a limit (a laptop, an own server, Windows)."""
+    for f in ("memory.max", "memory/memory.limit_in_bytes"):  # cgroup v2, v1
+        try:
+            n = int((root / f).read_text(encoding="utf-8"))
+        except (OSError, ValueError):  # no such file, or "max"
+            continue
+        return n // 2**20 if n < 2**50 else None
+    return None
+
+
+def whisper_on() -> bool:
+    """May Whisper be loaded here? DHADKAN_STT_WHISPER=0 or 1 decides; else a small host does without: loading it there
+    takes the whole site down."""
+    from .notify import env
+
+    said = (env.get("DHADKAN_STT_WHISPER") or "").strip()
+    if said in ("0", "1"):
+        return said == "1"
+    room = memory_mb()
+    if room is None:
+        return not env.get("RENDER")  # Render sets this on every service; its free plan has 512 MB
+    return room >= WHISPER_NEEDS_MB
+
+
 def transcribe(path: str | Path, language: str | None = None, model_size: str = "small") -> tuple[str, str]:
     """Local speech-to-text (faster-whisper). Audio is not stored or sent anywhere.
 
     `language` (hi/mr/en) comes from the owner's profile; Whisper guesses Marathi
     as Hindi otherwise.
     """
+    if not whisper_on():
+        raise NoEars(NO_EARS)
     import librosa
     from faster_whisper import WhisperModel
 

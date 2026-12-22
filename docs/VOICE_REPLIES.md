@@ -42,7 +42,9 @@ owner's yes to the echo is the logged approval, exactly like a typed 1 (`tests/t
 1. **AI4Bharat IndicConformer 600M** (local, MIT): trained on Indian speech in all 22 Eighth Schedule languages.
    Gated on Hugging Face: accept its terms at huggingface.co/ai4bharat/indic-conformer-600m-multilingual with the
    same account as `HF_TOKEN`. `DHADKAN_STT_INDIC=0` turns it off.
-2. **faster-whisper small** (local): what voice notes always used. English, Khasi, Mizo, and the fallback.
+2. **faster-whisper small** (local): what voice notes always used. English, Khasi, Mizo, and the fallback. It needs about
+   1.5 GB of memory, so a container with less, or any Render service, does not load it and asks the owner to type.
+   `DHADKAN_STT_WHISPER=1` turns it on anyway (a bigger plan), `0` turns it off.
 3. **Sarvam Saaras** (cloud, India): only when `SARVAM_API_KEY` is set **and** `DHADKAN_STT_CLOUD=1`, because the
    owner's audio then leaves the machine. Used as a second opinion when the local result could not be understood.
 

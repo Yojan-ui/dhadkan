@@ -63,7 +63,8 @@ is no microphone.
 one of [VOICE_NOTES.md](VOICE_NOTES.md) where it is installed (29 languages), else the browser's voice for that language.
 Khasi and Mizo have no voice. On WhatsApp the answer comes as text and, where a voice is installed, as a voice note.
 
-**On the free website** there is no speech engine: the site uses the browser's microphone and voice, and a WhatsApp voice
+**On the free website** no speech engine is loaded (Whisper needs about 1.5 GB of memory, the free plan has 512 MB; see
+`DHADKAN_STT_WHISPER` in `.env.example`): the site uses the browser's microphone and voice, and a WhatsApp voice
 note gets "I cannot listen to voice notes here, please type". With `SARVAM_API_KEY` and `DHADKAN_STT_CLOUD=1` it can hear
 and speak there too; the recording then goes to Sarvam. On an owner's own computer everything runs locally.
 

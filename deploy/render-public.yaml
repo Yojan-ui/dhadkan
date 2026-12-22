@@ -17,5 +17,7 @@ services:
         value: "15"
       - key: DHADKAN_LLM
         value: "0"
+      - key: DHADKAN_STT_WHISPER
+        value: "0"          # speech-to-text needs more than 512 MB; the browser listens instead (docs/HOSTING.md)
       - key: DHADKAN_PUBLIC_OWNER_KEY   # your own code: typed once on your phone, it lets you press every button
         sync: false                     # Render asks for it on Apply; nobody else sees it (docs/HOSTING.md)

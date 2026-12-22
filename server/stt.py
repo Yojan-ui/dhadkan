@@ -22,6 +22,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from . import folk
 from .notify import env
 
 # IndicConformer's language codes (its model card), and the owner languages that are spoken in one of them
@@ -78,7 +79,8 @@ def engines(lang: str | None) -> list[str]:
     out = []
     if s in INDIC and env.get("DHADKAN_STT_INDIC") != "0":
         out.append("indic-conformer")
-    out.append("whisper")
+    if folk.whisper_on():
+        out.append("whisper")
     if cloud_ok():
         out.append("sarvam")
     return out
@@ -114,8 +116,6 @@ def _indic_conformer(path: Path, lang: str) -> str:
 
 
 def _whisper(path: Path, lang: str | None) -> tuple[str, str]:
-    from . import folk
-
     return folk.transcribe(str(path), language=lang)
 
 
@@ -183,7 +183,7 @@ def can_hear(lang: str | None) -> bool:
     st = status()
     ready = {
         "indic-conformer": st["indic_conformer"]["installed"] and not st["indic_conformer"]["load_error"],
-        "whisper": st["whisper"]["installed"],
+        "whisper": st["whisper"]["installed"] and st["whisper"]["enabled"],
         "sarvam": st["sarvam"]["enabled"],
     }
     return any(ready[e] for e in engines(lang))
@@ -202,6 +202,6 @@ def status() -> dict[str, Any]:
             "hf_token": bool(env.get("HF_TOKEN")),
             "load_error": _indic.get("error"),
         },
-        "whisper": {"installed": have["faster_whisper"]},
+        "whisper": {"installed": have["faster_whisper"], "enabled": folk.whisper_on()},
         "sarvam": {"enabled": cloud_ok(), "key": bool(env.get("SARVAM_API_KEY"))},
     }

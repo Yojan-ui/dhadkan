@@ -52,6 +52,8 @@ the service restarts with "out of memory", change the instance to Standard ($25,
 **Not on Render:** Granite (a CPU server takes minutes per decision; the rules plan runs, the same fallback as
 on the Mac without Ollama) and the speech models for voice notes and voice replies (need the 4 GB, $85 plan).
 For those, keep the Mac (below) or use your own server (docs/SERVER.md, `deploy/dhadkan.sh voice`).
+`render.yaml` sets `DHADKAN_STT_WHISPER=0`, so a recording never loads a model that does not fit: the site's microphone
+uses the browser, and a WhatsApp voice note is answered with "please type". On a 4 GB plan set it to `1`.
 
 The WhatsApp link is unofficial (a linked device, like WhatsApp Web): WhatsApp can ban a number that sends
 automated messages. It keeps a 3 s gap and at most 30 messages an hour. Only one copy may run per number, so
