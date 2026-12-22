@@ -350,7 +350,7 @@ export function MachineTwinScreen({ id }: { id: string }) {
       </aside>
       <p className="mt-tag">
         {twin.label === "DEMO"
-          ? "Demo data: a simulated factory replaying real recordings (DCASE, NASA IMS)."
+          ? "Demo data: a demo factory replaying real recordings (DCASE, NASA IMS)."
           : "Live: fed by the phone or laptop recorder."}
       </p>
     </main>

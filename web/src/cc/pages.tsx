@@ -561,10 +561,10 @@ export function SettingsPage({ s }: { s: CCState }) {
           owner&rsquo;s WhatsApp replies. Messages wait in the queue while the link is down and go out once.
         </div>
         <button className="cc-btn" onClick={() => void post("/api/link", { up: !s.kpis.link_up })}>
-          {s.kpis.link_up ? "Cut the link (simulate)" : "Restore the link"}
+          {s.kpis.link_up ? "Cut the link (demo)" : "Restore the link"}
         </button>
       </Panel>
-      <Panel title="Demo scenario (simulated)">
+      <Panel title="Demo scenario">
         <div className="small muted">
           Switch a machine&rsquo;s replayed recordings to its recorded fault clips: the agents then work the
           case end to end. Owner approval, the technician&rsquo;s report and the recovery are steps you take.
@@ -581,7 +581,7 @@ export function SettingsPage({ s }: { s: CCState }) {
             className="cc-btn pri"
             onClick={() =>
               post("/api/cc/scenario", { machine: mid, mode: "fault" }).then(() =>
-                setMsg(`${mid}: recorded fault clips (simulated)`),
+                setMsg(`${mid}: recorded fault clips (demo)`),
               )
             }
           >

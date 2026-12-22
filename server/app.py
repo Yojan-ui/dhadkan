@@ -973,8 +973,8 @@ class Live:
                     self.demo["phase"] = "repair under way (the agent runs it; the replay is paused)"
                     break
                 while self.demo.get("stopped") or self.demo.get("muted"):  # a curveball: no readings arrive
-                    self.demo["phase"] = ("machine stopped (SIMULATED): readings paused" if self.demo.get("stopped")
-                                          else "sensor muted (SIMULATED): no readings arriving")  # fmt: skip
+                    self.demo["phase"] = ("machine stopped (DEMO): readings paused" if self.demo.get("stopped")
+                                          else "sensor muted (DEMO): no readings arriving")  # fmt: skip
                     await asyncio.sleep(0.5)
                 await asyncio.to_thread(self.step)
                 self.demo["at"] = k + 1

@@ -563,7 +563,7 @@ class Brain:
             "old_part_photo_sha256": job.get("photo_sha256"),
             "repaired_at": datetime.fromtimestamp(rep.get("at") or self.clock()).isoformat(timespec="minutes"),
             "verification": res, "against_baseline_version": 1, "after_risk": [round(x, 3) for x in after_risk],
-            "demo_note": (f"SIMULATED: {sim}" if sim else None),
+            "demo_note": (f"DEMO: {sim}" if sim else None),
         }  # fmt: skip
         sig = prove.sign(doc)
         self.live.c.db.executescript(prove.SCHEMA)
@@ -768,7 +768,7 @@ class Brain:
                 "pending_approvals": len(self.store.approvals(status="requested")),
                 "open_cases": len(self.store.cases(open_only=True)),
                 "link_up": bool(self.live.link_up), "sync": self.sync.status(),
-                "mode": "DEMO: simulated cluster replaying recorded sounds (MIMII / MIMII DUE)"}  # fmt: skip
+                "mode": "DEMO factory replaying recorded sounds (MIMII / MIMII DUE)"}  # fmt: skip
 
     def state(self) -> dict[str, Any]:
         with self.lock:

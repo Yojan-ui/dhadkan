@@ -19,7 +19,7 @@ export function shortReason(m: Machine) {
     m.fault_name?.en.toLowerCase() ?? (m.known_fault ? (FAULT[m.known_fault] ?? m.known_fault) : null);
   const pct = Math.round((m.risk3 ?? 0) * 100);
   const op = m.operating;
-  const sim = op?.simulated ? " (simulated)" : "";
+  const sim = op?.simulated ? " (demo)" : "";
   if (op?.running === false) return `Stopped${sim}`;
   if (op?.sensor === "lost") return `No signal since ${fmtClock(op.last_ts)}${sim}`;
   switch (m.status) {

@@ -126,8 +126,8 @@ export function TimeMachine({
       </div>
       {ib >= 0 && (
         <p className="small muted tm-note">
-          &ldquo;Breaks down&rdquo; = the first reading that is the recorded faulty machine itself (simulated
-          breakdown). Before it, the growing fault is a SYNTHETIC mix of faulty into healthy recordings.
+          &ldquo;Breaks down&rdquo; = the first reading that is the recorded faulty machine itself (demo
+          breakdown). Before it, the growing fault is a computer mix of faulty into healthy recordings.
         </p>
       )}
     </section>

@@ -44,7 +44,7 @@ def test_rupees_come_from_costs_json_only():
     idle = c["workers_idle"]["pump"] * 2  # it stops both test bays
     assert k["extra_inr"] == round(idle * c["wage_per_hour_inr"] * c["unplanned_downtime_hours"]["gearbox"])
     assert k["total_inr"] == k["own_inr"] + k["extra_inr"]
-    assert "simulated" in k["label"]
+    assert "demo" in k["label"]
 
 
 def test_summary_has_a_cascade_for_every_machine():

@@ -135,7 +135,7 @@ export function AttentionList({
         </label>
         <div>
           Sound × = latest reading against that machine&rsquo;s own alarm level. Readings are recorded clips
-          replayed by the simulator.
+          replayed by the demo.
         </div>
       </div>
     </Panel>

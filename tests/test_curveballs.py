@@ -47,7 +47,7 @@ def test_machine_stopped_holds_the_alarm_and_resume_releases_it(world):
     brain = app.state.brain
     before = len(sent(live))
     out = ball(client, "machine_stopped")
-    assert out["label"] == "SIMULATED" and live.demo["stopped"]
+    assert out["label"] == "DEMO" and live.demo["stopped"]
     line, cid = why(brain, "hold_alarm")
     assert "machine is off" in line and "not a fault" in line and "no WhatsApp" in line
     assert cid == brain.store.cases(DEMO)[0]["id"], "on the alarm's case"

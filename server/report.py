@@ -2,7 +2,7 @@
 
 Every amount is computed in server/app.py (Live.savings) from logged visits and
 the assumptions in data/sim/costs.json; this module only lays it out. The page
-says plainly that the data is simulated and the costs are assumptions.
+says plainly that this is demo data and the costs are assumptions.
 """
 
 import io
@@ -74,9 +74,9 @@ def render(d: dict[str, Any]) -> bytes:
         Paragraph(f"{f['area']} · owner {f['owner']} · {d['period_label']}", BASE),
         Spacer(1, 4),
         Paragraph(
-            "<b>Simulated demo data.</b> Machine sounds are real recordings (MIMII datasets) replayed in a "
-            "simulated cluster; faults that grow over time are synthetic mixes. Costs are assumptions listed "
-            "below, not measurements, quotes or an audit. Replace them with this factory's numbers before "
+            "<b>Demo data.</b> Machine sounds are real recordings (MIMII datasets) replayed in a "
+            "demo factory; faults that grow over time are mixed on a computer from healthy and faulty clips. "
+            "Costs are assumptions listed below, not measurements, quotes or an audit. Replace them with this factory's numbers before "
             "showing this page to anyone.",
             ParagraphStyle(
                 "warn", parent=BASE, textColor=ACCENT, borderColor=ACCENT, borderWidth=0.6, borderPadding=5

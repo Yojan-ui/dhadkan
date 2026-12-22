@@ -137,7 +137,7 @@ export function MachineDetail({
                 {m.live
                   ? `LIVE recorder · ${m.live.state === "learning" ? `learning ${m.live.progress.clips}/${m.live.progress.target} clips` : `${m.live.readings} clips`}${m.live.label ? ` · ${m.live.label}` : ""}`
                   : m.source === "simulated"
-                    ? "recorded clips replayed (simulated)"
+                    ? "recorded clips replayed (demo)"
                     : (m.source ?? "—")}
               </b>
             </div>
@@ -226,8 +226,8 @@ function RepairReport({
         <b>Technician {technician}:</b> report the job done
       </div>
       <label className="tiny">
-        <input type="checkbox" checked={sim} onChange={(e) => setSim(e.target.checked)} /> SIMULATE recovery
-        (the machine replays its recorded normal clips; no real repair)
+        <input type="checkbox" checked={sim} onChange={(e) => setSim(e.target.checked)} /> DEMO recovery (the
+        machine replays its recorded normal clips; no real repair)
       </label>
       <button
         className="cc-btn pri"

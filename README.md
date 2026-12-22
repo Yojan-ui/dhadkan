@@ -245,7 +245,7 @@ on the left, the 3D factory in the middle, and the machine's panel on the right 
   the type's **assumed** nameplate speed and stop when the backend says a machine stopped; each machine shakes
   with its live anomaly score. Around them is the **demo plant**: transformer, distribution panel,
   compressor, water tank, grain intake and dispatch, linked by power cables, air and water pipes and product
-  lanes. The screen labels the layout as not real.
+  lanes. The screen labels it "demo layout".
 - **The machine's panel.** One sentence on how it is, three numbers (times its alarm level, time left, ₹ at risk),
   and the owner's Haan / Nahi card (the same path as a WhatsApp reply). Below that, four tabs: **Now** (live sound and
   what changed in it), **Repair** (diagnosis, fix now against wait in ₹, warranty and insurance), **History** (its

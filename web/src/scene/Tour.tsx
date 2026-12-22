@@ -32,7 +32,7 @@ const millFeeder = ({ machines }: Ctx) =>
 export const STEPS: TourStep[] = [
   {
     title: "Three small factories, live",
-    body: "A weaving shed, a pump workshop and a flour mill near Pune. The layout and the owners are simulated; every machine plays real recorded machine sound from public lab datasets (MIMII, DCASE, NASA IMS, CWRU).",
+    body: "A weaving shed, a pump workshop and a flour mill near Pune. The layout and the owners are a demo; every machine plays real recorded machine sound from public lab datasets (MIMII, DCASE, NASA IMS, CWRU).",
     hi: "तीन छोटी फैक्ट्रियाँ — लेआउट नकली, मशीनों की आवाज़ असली रिकॉर्डिंग।",
     view: () => ({ kind: "cluster" }),
   },

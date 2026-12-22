@@ -136,7 +136,7 @@ export function sendOrder(q: Pending[]): Pending[] {
 export type Lang = "en" | "hi";
 export const T = {
   title: { en: "Live recorder", hi: "लाइव रिकॉर्डर" },
-  live: { en: "LIVE, not simulated", hi: "लाइव, सिमुलेशन नहीं" },
+  live: { en: "LIVE, not demo", hi: "लाइव, डेमो नहीं" },
   factory: { en: "Factory", hi: "फ़ैक्ट्री" },
   machine: { en: "Machine", hi: "मशीन" },
   newMachine: { en: "Register a new machine", hi: "नई मशीन जोड़ें" },

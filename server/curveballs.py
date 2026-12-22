@@ -1,4 +1,4 @@
-"""Demo-mode curveballs (Agentic plan A2): four SIMULATED surprises the agent has to re-plan around, live.
+"""Demo-mode curveballs (Agentic plan A2): four DEMO surprises the agent has to re-plan around, live.
 
 Each one is an input the system would get from the real world, sent through the same path a real one takes, so the
 planner re-plans on it and the trace says why:
@@ -13,7 +13,7 @@ planner re-plans on it and the trace says why:
                    sooner if it gets worse.
   resume           readings from a running machine again (undoes machine_stopped / sensor_muted).
 
-Every result is labelled SIMULATED. The replies are posed only on the dry-run provider or the demo mechanic's +0
+Every result is labelled DEMO. The replies are posed only on the dry-run provider or the demo mechanic's +0
 number (the same rule as /api/wa/simulate): a demo never poses as a real person on a real account.
 """
 
@@ -38,7 +38,7 @@ def apply(live: Any, kind: str, phones: dict[str, str | None], simulated_ok: Any
     if brain is None or not mid:
         raise Refused("start Demo mode first: the curveballs act on its machine")
     m = live.c.machines[mid]
-    out: dict[str, Any] = {"kind": kind, "machine": mid, "label": "SIMULATED"}
+    out: dict[str, Any] = {"kind": kind, "machine": mid, "label": "DEMO"}
     if kind in ("machine_stopped", "sensor_muted", "resume"):
         live.demo["stopped"] = kind == "machine_stopped"
         live.demo["muted"] = kind == "sensor_muted"

@@ -260,7 +260,7 @@ function TopBar({
         <button
           className={`cc-link ${k.link_up ? "ok" : "crit"}`}
           onClick={() => void post("/api/link", { up: !k.link_up })}
-          title={`cloud link (switch to simulate a cut) · ${k.sync.events_waiting + live.pending} events waiting to sync`}
+          title={`cloud link (switch to test a cut) · ${k.sync.events_waiting + live.pending} events waiting to sync`}
         >
           <Icon name="link" size={14} />
           {k.link_up ? "online" : "offline"}
@@ -270,18 +270,18 @@ function TopBar({
         <button
           className={`cc-mode ${playing ? "on" : ""}`}
           onClick={() => onPlay(!playing)}
-          title="advance the simulated clock: one reading every 2.5 s"
+          title="advance the demo clock: one reading every 2.5 s"
         >
           DEMO · {playing ? "pause" : "play"} readings
         </button>
         <button
           className="cc-ico"
           onClick={() => void post("/api/step", { n: 1 })}
-          title="next reading (simulated clock)"
+          title="next reading (demo clock)"
         >
           +1
         </button>
-        <span className="cc-clock mono small muted" title="simulated factory clock">
+        <span className="cc-clock mono small muted" title="demo factory clock">
           {s.clock.replace("T", " ")}
         </span>
         <div className="cc-bell">

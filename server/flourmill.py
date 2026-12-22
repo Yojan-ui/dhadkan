@@ -227,7 +227,7 @@ class FlourMillDemo:
                 self.store.log("system", "clock_moved_to_visit", None, day=day)
                 self.clock.t = visit
             self.agent.repair_done(
-                case["id"], technician=tech, work="inspection; bearing replaced (simulated visit)"
+                case["id"], technician=tech, work="inspection; bearing replaced (demo visit)"
             )
             self.events.append({"i": self.i, "kind": "repair_done", "technician": tech})
             self.agent.tick()
@@ -266,7 +266,7 @@ class FlourMillDemo:
             "provenance": {
                 "readings": f"RECORDED: {self.provenance['dataset']}, {UNIT}",
                 "people_and_stock": "DEMO DATA (invented mill, owner, technicians; MOCK dealer stock)",
-                "simulated": "clock (3 h per reading), network cut, technician visit, post-repair readings "
+                "demo": "clock (3 h per reading), network cut, technician visit, post-repair readings "
                 "(the unit's own held-out normal recordings; no real repair happened)",
             },
             "i": self.i,

@@ -223,7 +223,7 @@ function BearingDemo({ state }: { state: State }) {
       {d.machine && (
         <div className="demo-curveballs">
           <p className="small">
-            <b>Curveballs</b> <span className="mono tiny">SIMULATED</span>: surprises the agent must re-plan
+            <b>Curveballs</b> <span className="mono tiny">DEMO</span>: surprises the agent must re-plan
             around. Nothing here controls a machine; &ldquo;machine stopped&rdquo; only plays readings from a
             stopped one.
           </p>
@@ -291,8 +291,8 @@ function StoryDemo({ state, faultMachine }: { state: State; faultMachine: string
         </div>
       )}
       <p className="small muted">
-        The factories are simulated; the machine sounds are real public recordings. Starting clears the
-        readings on screen. Keyboard: D.
+        The factories are a demo; the machine sounds are real public recordings. Starting clears the readings
+        on screen. Keyboard: D.
       </p>
       {err && <p className="small accent">{err}</p>}
     </div>

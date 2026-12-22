@@ -323,7 +323,7 @@ function OperatingLine({ m }: { m: Machine }) {
   return (
     <p className="small muted op-line">
       {run} · {sensor}
-      {op.simulated && " · SIMULATED state"}
+      {op.simulated && " · DEMO state"}
     </p>
   );
 }
@@ -352,10 +352,8 @@ function SimulateBlock({ m }: { m: Machine }) {
   };
   return (
     <section className="op-block small">
-      <b>Simulate</b>
-      <span className="muted">
-        Changes the simulated state on screen only. Nothing here controls a machine.
-      </span>
+      <b>Demo controls</b>
+      <span className="muted">Changes the demo state on screen only. Nothing here controls a machine.</span>
       <div className="btn-row">
         <button
           className="btn ghost"

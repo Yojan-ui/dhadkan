@@ -123,7 +123,7 @@ export function TelemetryTable({
       </table>
       <div className="tiny muted pad">
         Sound = latest reading against that machine&rsquo;s own alarm level (1.00× = at alarm). Temp / Vib: no
-        sensor fitted. RPM* = nameplate (assumption). Readings: recorded clips replayed by the simulator.
+        sensor fitted. RPM* = nameplate (assumption). Readings: recorded clips replayed by the demo.
       </div>
     </Panel>
   );
