@@ -5,8 +5,8 @@ Problem statement 4.3: machine failure prediction for small factories.
 ## What to submit
 
 - **Repository:** https://github.com/Yojan-ui/dhadkan (branch `main`)
-- **Pitch deck:** `Dhadkan_Tech4Bharat.pptx` (the Tech4Bharat deck, 10 slides)
-- **Screenshot:** `docs/screenshots/readme/demo-alarm.png` (Demo mode, Loom 4 at its alarm, Hindi card)
+- **Pitch deck:** `Dhadkan_Tech4Bharat.pptx` (the Tech4Bharat deck, 12 slides)
+- **Screenshot:** `docs/screenshots/readme/demo-alarm.jpg` (Demo mode, Loom 4 at its alarm, Hindi card)
 - **Architecture diagram:** README → Architecture
 - **Demo video / GIF:** `docs/media/demo.gif` is from an older screen; re-record with `python -m tools.demo_gif` before submitting
 
@@ -33,6 +33,10 @@ Set `DHADKAN_DRY_RUN=1` in `.env` to rehearse without sending real WhatsApp mess
   0.5-4.9 days before the end while the healthy bearings on the same shaft stayed quiet (0.2-3.7% of
   readings); on 12 machines no model ever heard, the healthy/faulty ensemble scores AUC 82.7% (62% caught at
   9% false alarms). No field recordings yet. Numbers: `docs/DATA_MORE_RESULTS.md`, `docs/BEARING_FALSE_ALARMS.md`.
+- Blames the right machine: when one sensor hears a change, every other sensor in the shed is checked for the same
+  change and the loudest copy wins. In simulated sheds of 7 real machine recordings, a loud fault was put on the
+  right machine 99.8% of the time, and a healthy neighbour was also blamed 6.5% of the time (was 30.2%). Not
+  tested in a real shed yet (`docs/NOISE.md`).
 - Operating-state gate: a machine that is off, or running slower or unloaded, is not scored against its
   loaded normal, so a speed change is not an alarm.
 - Signed device readings: each sensor signs what it posts; unsigned or replayed posts are refused.
@@ -45,7 +49,7 @@ Set `DHADKAN_DRY_RUN=1` in `.env` to rehearse without sending real WhatsApp mess
   The demo sends through the built-in WhatsApp Web link (`tools/wa-web`); Meta Cloud API and Twilio are coded.
 - Anything that costs money waits for the owner's "1 = Haan". No tool can stop a machine.
 - Command centre maintenance agent on WhatsApp: booking question with a ref, rate-capped, only `.env` numbers.
-- 1,259 automated tests: 1,242 Python + 17 web (`make test`, 8 Dec 2026; in the cloud, 17 Python tests skip without the downloaded recordings).
+- 1,550 automated tests: 1,532 Python + 18 web (`make test`, 22 Dec 2026; in the cloud, 19 Python tests skip without the downloaded recordings).
 
 ## Demo steps (about 3 minutes)
 
