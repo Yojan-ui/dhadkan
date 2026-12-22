@@ -15,16 +15,16 @@ simulated and labelled so on screen.
 **Live site:** <https://dhadkan-3s6m.onrender.com>. It runs the same code as this repository's `main` branch:
 Render rebuilds it on every merge. Free plan, so the first visit after a quiet spell takes about a minute to wake.
 
-![The factory screen during Demo mode: Loom 4 past its alarm, the owner's visit request in Hindi with Haan / Nahi, live sound on the right](docs/screenshots/readme/demo-alarm.png)
+![The home screen during Demo mode: Loom 4 in the Alert group on the left, the loom glowing in the 3D factory, and its panel with the owner's visit request in Hindi, Haan / Nahi, and live sound](docs/screenshots/readme/demo-alarm.jpg)
 
 *Demo mode on the home screen. Loom 4's motor bearing is a real bearing that failed on the NASA IMS test
-rig (test 2, bearing 1), replayed as this loom; the factory around it is simulated. With no WhatsApp keys
-the alert is built and shown as a dry run.*
+rig (test 2, bearing 1), replayed as this loom; the factory around it is simulated. The other 11 machines are still
+learning their normal, so they raise no alarms.*
 
 ## Contents
 
 [What is real, what is simulated](#what-is-real-what-is-simulated) ·
-[Latest results](#latest-results-8-dec-2026) ·
+[Latest results](#latest-results-22-dec-2026) ·
 [Run it](#run-it-step-by-step) ·
 [WhatsApp](#whatsapp-alerts-from-your-own-number) ·
 [The factory screen](#the-factory-screen) ·
@@ -55,18 +55,21 @@ machines no model ever heard (DCASE 2020 evaluation IDs), the healthy/faulty ens
 catches 62% of faulty clips at 9% false alarms. There are no field recordings from a real shed yet, so this is
 "alerts when a machine moves away from its own normal", not "predicts the day it breaks".
 
-## Latest results (8 Dec 2026)
+## Latest results (22 Dec 2026)
 
 | what | measured | the catch |
 |---|---|---|
-| The agent on **IBM Granite, live** (local Ollama, one Mac, `make eval-agent LIVE=1`, run 6) | **54 of 54** scenarios on the demo factory (simulated data and clock): 42/42 decided by Granite, 12/12 misbehaviour checks caught by the guardrails, 9/9 re-plans, **0** approval-gate violations, median 36 s per turn | one run on one machine; owner language is checked by script (86% of 72 messages), so some Gujarati, Marathi and Hinglish replies pass the check but read badly |
-| **Healthy machines flagged** (12 machines no model was trained on, 400 machine-days each) | **0%** of healthy days, also **0%** after a speed / load change (was 28.8%) | it now catches 67.5% of faulty days instead of 69.5%, and waits 6.2 readings instead of 4.6 ([docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md)) |
-| **Voice-note alerts** in the owner's language | a natural voice in **29 of 31** languages (Indic Parler-TTS, local) | Khasi and Mizo get text only; no native speaker has listened yet ([docs/VOICE_NOTES.md](docs/VOICE_NOTES.md)) |
-| **Owners reply by voice note** | speech to text (IndicConformer, local), Dhadkan says back what it heard, and books only after a yes | speech-to-text accuracy on real shed noise is not measured ([docs/VOICE_REPLIES.md](docs/VOICE_REPLIES.md)) |
-| **Sound detection vs the DCASE 2020 baseline** | below the baseline on fan, pump and valve, level on slider (table in [Results](#results)) | the top DCASE systems score 94-98% AUC; closing that gap is open work |
+| **Which machine is faulty?** 7 machines running together, a phone on each, one loud fault | the right machine is named **99.8%** of the time; a healthy neighbour is also blamed **6.5%** of the time (was 30.2%); generator noise blamed on a machine **0%** (was 100%) | a **simulated shed** built from real machine recordings; no real shed tested yet. The three sheds gave 2.8% to 11.7% wrong blame. Quiet faults are caught only 22% of the time ([docs/NOISE.md](docs/NOISE.md)) |
+| **Horns, dropped parts, a neighbour starting** (6 dB louder than the machine) | false alarms **80% → 0%** of single readings with the burst filter | synthetic noise on real recordings; bursts only as loud as the machine still cause 21% ([docs/NOISE.md](docs/NOISE.md)) |
+| **Healthy machines flagged** (12 machines no model was trained on, 400 machine-days each) | **0%** of healthy days, also **0%** after a speed / load change (was 28.8%) | it catches 67.5% of faulty days and waits about 6 readings ([docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md)) |
+| **DCASE 2020 sound benchmark**, official rules, 4 machine types | our benchmark model averages **94.7 AUC**; official baseline 75.5, 2020 winner 95.5 | only for machines whose own normal recordings were in the training, and one training run. On 12 machines it had never heard: **81.8**. It is **not in the live app**, which uses a simpler loudness check ([docs/BENCHMARK.md](docs/BENCHMARK.md)) |
+| The agent on **IBM Granite, live** (local Ollama, one Mac, `make eval-agent LIVE=1`, run 6, 8 Dec) | **54 of 54** scenarios on the demo factory (simulated data and clock): 42/42 decided by Granite, 12/12 misbehaviour checks caught by the guardrails, 9/9 re-plans, **0** approval-gate violations, median 36 s per turn | one run on one machine; language is checked by script (86% of 72 messages), not by a native speaker |
+| **Voice notes, both ways** | alerts in a natural voice in **29 of 31** languages; owners can answer by voice, and Dhadkan books only after a yes | no native speaker has listened yet, and speech-to-text on real shed noise is not measured ([docs/VOICE_NOTES.md](docs/VOICE_NOTES.md), [docs/VOICE_REPLIES.md](docs/VOICE_REPLIES.md)) |
 
-The screen also works on a phone or tablet: a List / 3D switch and a bottom sheet for the machine panel.
-The live run record is `docs/runs/planner_20261208T101449Z.json`.
+**Why the live app does not use the 94.7 model:** on machines it has never heard, at a real alarm level, the
+loudness check caught more faulty clips (55% against 44%) with fewer false alarms (4.1% against 5.8%).
+
+The live agent run is `docs/runs/planner_20261208T101449Z.json`.
 
 ## Run it, step by step
 
@@ -104,7 +107,7 @@ are in the repo, so Demo mode needs no download.
 1. Press **Demo mode** in the top bar.
 2. Type a WhatsApp number (any +91 number) and pick a language. Press **Start Demo mode**.
 3. Loom 4's health score climbs as the real bearing wears out. When it passes the alarm, the CWRU classifier
-   names the fault from the vibration, the diagnosis card opens and the alert goes to the number you typed
+   names the fault from the vibration (see Loom 4's **Repair** tab) and the alert goes to the number you typed
    (or shows as **dry run** with no WhatsApp set up).
 4. Reply **1** on WhatsApp (or press **Haan** on the card) and the agent runs the repair: it books a demo
    mechanic, asks before buying the part, checks the repair and writes it in the machine's khata.
@@ -116,7 +119,9 @@ are in the repo, so Demo mode needs no download.
 make demo-data         # 198 MB of DCASE 2020 / MIMII clips from zenodo.org, replayed on the other machines
 ```
 
-Without it, the other machines show "no reading yet" and only Demo mode plays.
+Without it, the other machines show "no reading yet" and only Demo mode plays. To skip the download, copy the 180
+clips that ship with the repo: `mkdir -p data/raw && cp -r data/demo_clips/. data/raw/`. That is enough for the
+screen, not for every test in step 7.
 
 **6. (Optional) the local LLM**
 
@@ -214,32 +219,37 @@ it" is advice: **Dhadkan never stops a machine**, and only a reply of **1** book
 
 ## The factory screen
 
-The home screen ([web/src/scene/](web/src/scene/)): the top bar (machines OK / watch / alert, ₹ at risk in
-the next 2 days, the next mechanic visit), **Needs attention** on the left, the 3D factory in the middle, and
-the machine panel on the right when you click a machine.
+The home screen ([web/src/scene/](web/src/scene/), [web/src/ui/](web/src/ui/)) has three parts: **Needs attention**
+on the left, the 3D factory in the middle, and the machine's panel on the right when you click one.
 
-![Three sheds with their machines, power, air and water lines, Loom 4 in alarm](docs/twin/floor.png)
+![Three sheds with their machines; Loom 4 in alarm, with the mechanic's visit on the road below](docs/twin/floor.jpg)
 
+- **Top bar.** How many machines are normal, on watch, on alert or still learning, the ₹ at risk in the next
+  2 days, and the mechanic's next stop. Four buttons: **Record with phone**, **Demo mode**, **System** (log, scores,
+  operator controls, help) and **Guide**.
+- **Needs attention.** Machines grouped as Alert, Watch, Stopped or no signal, Normal and Learning. The last two
+  stay folded.
 - **The factory.** Three sheds with their machines running. Pulleys, belts and the loom's shuttle move at
   the type's **assumed** nameplate speed and stop when the backend says a machine stopped; each machine shakes
   with its live anomaly score. Around them is the **simulated plant**: transformer, distribution panel,
   compressor, water tank, grain intake and dispatch, linked by power cables, air and water pipes and product
-  lanes that move only while what feeds them runs. The layout is labelled "simulated layout".
-- **Connections.** Select a machine: the lines it depends on light up, the ones its stop would travel turn
+  lanes. The layout is labelled "simulated layout".
+- **The machine's panel.** One sentence on how it is, three numbers (times its alarm level, time left, ₹ at risk),
+  and the owner's Haan / Nahi card (the same path as a WhatsApp reply). Below that, four tabs: **Now** (live sound and
+  what changed in it), **Repair** (diagnosis, fix now against wait in ₹, warranty and insurance), **History** (its
+  past readings and trend) and **Details**.
+- **Connections.** The power, air, water and product lines. Select a machine and the lines its stop would travel turn
   orange, the machines it would stop are tagged, and a card gives the ₹ of its breakdown plus idle wages
   downstream (from `costs.json`; [server/plant.py](server/plant.py), `GET /api/plant`).
 - **Look inside** (or double-click a machine): the machine opened up, the part the diagnosis names coloured,
   a pull-apart slider, live sound, what a stop would cost, and the repair loop so far (heard → owner told →
   owner said 1 → mechanic job → verified by sound).
-- **How it works.** An 8-step guided walk: factory → sensor → the model learns normal → something changes →
-  connections → WhatsApp → repair loop → why it helps. It moves the camera and never sends anything.
-- **The machine panel.** Health, live spectrogram, trend against the machine's own alarm level, the diagnosis
-  card with fix-now vs wait in ₹, the owner's Haan / Nahi card (the same path as a WhatsApp reply), the
-  warranty and insurance papers, and the planner's trace for the open case.
+- **How it works.** An 8-step guided walk. It moves the camera and never sends anything.
+- **On a phone or tablet:** a List / 3D switch, and the panel opens as a bottom sheet.
 
-| Connections | Look inside |
-|---|---|
-| ![Connections view](docs/twin/connections.png) | ![Look inside view](docs/twin/inside.png) |
+| Connections | Look inside | On a phone |
+|---|---|---|
+| ![Connections view of one shed: power, air, water and product lines](docs/twin/connections.jpg) | ![Look inside view of Loom 4, its motor bearings marked](docs/twin/inside.jpg) | <img src="docs/screenshots/readme/phone-list.png" alt="The phone layout: Loom 4 on alert, with the owner's Haan / Nahi card" width="240"> |
 
 Other screens on the same server:
 
@@ -307,7 +317,7 @@ mechanic goes quiet or says 2 ─► reminder, then the next mechanic; the owner
   number that no tool returned is rejected. No tool can stop, slow or switch a machine
   ([tests/test_guardrails.py](tests/test_guardrails.py)).
 - **The trace** (event → reasoning → tool calls → approval → outcome, with the engine, tokens and ₹ of each
-  step) is on the command centre's AI Agents page and in the machine panel.
+  step) is on the command centre's AI Agents page and on the machine's close-up view (`/?view=machine`).
 - **Measured on Granite, live.** Run 6 of `make eval-agent LIVE=1` (IBM Granite 4.2 8B through Ollama, on a
   Mac) passed all 54 scenarios, played on the demo factory with simulated readings: Granite decided 42 of 42, the guardrails caught 12 of 12 scripted misbehaviours,
   it re-planned 9 of 9 times, and no action got past the approval gate. Median turn 36 s, 95th percentile 85 s.
@@ -317,7 +327,7 @@ mechanic goes quiet or says 2 ─► reminder, then the next mechanic; the owner
 
 *One case, start to end, with Ollama off: every step names its engine (template, code, rules).*
 
-**Curveballs (Demo mode, SIMULATED).** Buttons in the Demo mode bar throw a surprise at the case: *machine
+**Curveballs (Demo mode, SIMULATED).** Buttons in the Demo mode panel throw a surprise at the case: *machine
 stopped*, *sensor muted*, *mechanic says no*, *owner says wait* (and *resume*). Each goes through the same path a
 real input takes (`POST /api/demo/curveball/{kind}`, [server/curveballs.py](server/curveballs.py)). Code applies
 the re-plan first and the trace says why (alarm held, owner asked to check the sensor, next mechanic, re-check
@@ -360,16 +370,20 @@ flowchart LR
    verdict the agent reads (AUC 82.7% on 12 unseen machines). An **operating-state gate** keeps a machine that
    is merely running slower or unloaded (6-20 dB quieter) from being scored against its loaded normal, and a
    machine that is off is never scored.
-2. **Trend.** The recent trend is projected to the maintenance threshold, set from where real bearings
+2. **Blame the right machine.** Every sensor also hears the machines next door. When one sensor hears a change,
+   Dhadkan looks for the same change at every other sensor in the shed. A sound is strongest next to the machine
+   that makes it, so **the loudest copy wins**. If every sensor changed together, it is the shed (a generator, open
+   doors), and no machine is blamed ([edge/attribute.py](edge/attribute.py), [docs/NOISE.md](docs/NOISE.md)).
+3. **Trend.** The recent trend is projected to the maintenance threshold, set from where real bearings
    reached failure on NASA IMS. The output is a severity band and a range of days, or no estimate when the
    trend is not significant. It is never a failure date.
-3. **Name it.** With a vibration sensor, a random forest trained only on CWRU's labelled bearing faults says
+4. **Name it.** With a vibration sensor, a random forest trained only on CWRU's labelled bearing faults says
    inner race, outer race or ball. Without one, the owner's word for the sound picks the fault. The card says
    which source named it.
-4. **Diagnose.** `server/faults.yaml` covers seven faults (bearing wear, misalignment, imbalance, belt slip,
+5. **Diagnose.** `server/faults.yaml` covers seven faults (bearing wear, misalignment, imbalance, belt slip,
    cavitation, motor winding, looseness), each with a plain explanation, the part, a cited ₹ range, labour,
    misuse causes and what voids the warranty.
-5. **Tell the owner and fix it.** The case opens, the owner gets the WhatsApp alert, and the agent takes over
+6. **Tell the owner and fix it.** The case opens, the owner gets the WhatsApp alert, and the agent takes over
    from the owner's 1. With no network, alerts queue and go out when it returns.
 
 ## Warranty and insurance: "can I claim this repair?"
@@ -390,7 +404,7 @@ drawer. Dhadkan keeps each machine's papers and checks them on every alert
 The sample papers in [data/sample_docs/](data/sample_docs/) are made up and say so. "Likely claimable" is
 advice; the line always tells the owner to confirm with the company.
 
-![Warranty and insurance panel](docs/screenshots/digital-twin/5-papers.png)
+<img src="docs/screenshots/readme/papers.png" alt="Warranty and insurance in the Repair tab: likely claimable, with the WhatsApp text in Hindi and the three sample papers" width="380">
 
 ## Rebuild the results
 
@@ -400,6 +414,9 @@ make train       # anomaly models, CWRU fault classifier, IMS calibration, docs/
 make results     # regenerate docs/RESULTS.md and the table below from docs/runs/
 make eval-agent  # the planner's 54 scenarios on a scripted policy; LIVE=1 runs them on Granite
 make false-alarms # how often a healthy machine would be flagged, and the faults caught (docs/FALSE_ALARMS.md)
+make noise-test  # false alarms with shed noise and loud bursts mixed in (docs/NOISE.md)
+make which-machine # which machine gets blamed in a simulated shed (docs/NOISE.md)
+make bench       # the DCASE 2020 benchmark model, official scoring (docs/BENCHMARK.md; needs PyTorch)
 make mill        # the flour-mill story headless
 ```
 
@@ -434,10 +451,12 @@ The summary below is written by `python -m edge.results` from the records in `do
 
 How to read this honestly:
 
-- **Sound alone is weak per machine.** The autoencoders are below the DCASE baseline, and fan and valve are near
-  chance. The loudness detector has a held-out AUC of 0.72 with 4.9% false alarms (RESULTS.md 1c); the
-  ensemble verdict reaches 82.7% on unseen machines ([docs/DATA_MORE_RESULTS.md](docs/DATA_MORE_RESULTS.md)).
-  Loudness also moves with phone placement and shed noise.
+- **Sound alone is weak per machine.** The table's four sound rows are our autoencoder, which is below the DCASE
+  baseline. The loudness check the live app uses is about level with it (mean AUC 76.0 against 75.5 on the
+  evaluation machines). The benchmark model scores 94.7, but only on machines it has trained on
+  ([docs/BENCHMARK.md](docs/BENCHMARK.md)). The second-opinion ensemble reaches 82.7% on unseen machines, and it
+  learned from recorded faults, which the DCASE rules do not allow
+  ([docs/DATA_MORE_RESULTS.md](docs/DATA_MORE_RESULTS.md)).
 - **Early warning is a day or two, measured on vibration.** With the strict rule the 4 IMS failures were
   flagged 0.5-4.9 days before the end, and the never-failed bearings on the same shaft stayed quiet. Only
   vibration has run-to-failure data, so there is no measured lead time for sound.
@@ -447,23 +466,26 @@ How to read this honestly:
 
 - **No field data.** No recordings from a real shed and no owner or mechanic interviews yet.
   `scripts/score_recording.py` and docs/FIELD_NOTES.md are ready for the first visit.
-- **Shed noise is tested only with synthetic noise.** Steady shed noise is part of each machine's learned normal,
-  and a burst filter removes a neighbour starting, a horn or a dropped part. On real machine recordings with
-  synthetic shed noise, bursts 6 dB above the machine went from 80-100% false alarms to 0%. A real shed
-  recording hasn't been tried yet ([docs/NOISE.md](docs/NOISE.md)).
+- **The loud shed is simulated.** The machine sounds are real recordings; the shed around them, its noise and how
+  well each phone is shielded from the next machine are our assumptions. The real test is three phones on three
+  real machines, and it has not been done ([docs/NOISE.md](docs/NOISE.md)). With a phone far from its machine, a
+  healthy neighbour is still blamed about 25% of the time.
+- **Quiet faults are often missed.** The live loudness check caught 22% of the recorded faults over 3 readings in
+  the simulated shed when they were not made louder.
+- **The contact sensor is designed, not built** (`hardware/esp32_contact/`).
 - **The phone check has not been measured on a real machine.** docs/FAN_TRIAL.md is blank until the fan
   trial is run; its normal comes from only 3 checks, and the phone's accelerometer is too slow to score.
 - **The repair loop has only run on the Demo-mode replay and simulated phones.** Mechanics, dealers and orders
   are DEMO / MOCK: an order is recorded, never sent to a shop. In Demo mode the repair is "verified" against
   the healthy start of the same NASA IMS run, labelled SIMULATED in the signed record.
-- **Granite has one full live pass, on one Mac.** Run 6 passed 54 of 54, but the owner-language check looks
-  at the script, not the quality: some Gujarati replies open in Devanagari, some Marathi reads garbled, and
-  Hinglish replies are mostly English. Granite's diagnosis (`server/understand.py`) is not evaluated on CWRU yet.
+- **Granite has one full live pass, on one Mac.** Run 6 passed 54 of 54, but some of its Gujarati, Marathi and
+  Hinglish replies read badly. Since then, garbled replies are replaced by a checked template; the live run has not
+  been repeated with that change. Granite's diagnosis (`server/understand.py`) is not evaluated on CWRU yet.
 - **Fewer false alarms cost some faults.** The rule that flags no healthy day on the 12 unseen machines catches
   67.5% of their faulty days (62.1% on the held-out ones) and waits about 6 readings. A better detector, not a
   stricter rule, is what would lift both.
-- **Sound detection is below the DCASE 2020 baseline** on fan, pump and valve under the official rules. The
-  best published systems reach 94-98% AUC on the same machines.
+- **The strongest sound model is not in the live app.** It scores 94.7 on machines it trained on, but 81.8 on new
+  ones, and at a real alarm level the simpler loudness check does better there. Getting both is open work.
 - **WhatsApp has been used through the built-in link only**, on one Mac. It is unofficial; Meta and Twilio are
   coded and tested with fakes. Meta templates still need approval.
 - **DCASE training subset.** Bandwidth limited training to the first 100 normal clips per machine ID (about a
@@ -489,8 +511,9 @@ How to read this honestly:
 
 ```
 data/     real.py (DCASE 2020, NASA IMS, CWRU), download.py (MIMII DUE), presets.yaml, sim/ (plant, costs, cluster: simulated)
-edge/     features, autoencoder + TFLite, train.py, adapt.py, listen_eval.py (RMS baseline), faulttype.py (CWRU),
-          ims.py (run-to-failure + demo pack), results.py
+edge/     features, autoencoder + TFLite, train.py, adapt.py, confirm.py (no false alarms), attribute.py (which
+          machine), noise_mix.py (noise test), idclf.py (DCASE benchmark model), listen_eval.py (RMS baseline),
+          faulttype.py (CWRU), ims.py (run-to-failure + demo pack), results.py
 server/   app.py, faults.yaml + diagnosis.py, owner_alerts.py, notify/ (WhatsApp, SMS, queue), maint/ (cases, approval
           gate, fixed plan), planner/ (events, Granite planner, tools, grounding, Guardian, evaluate), modules/ (repair
           loop, khata), coverage.py (papers), plant.py, prove.py, onboard.py, factory/flow.py, wa_agent.py
@@ -498,7 +521,7 @@ web/      React + Vite + react-three-fiber: the factory screen (src/scene), mach
           mechanic phones, Demo mode, the live recorder
 tools/    wa-web (the built-in WhatsApp link), demo_gif.py, sim_device.py, lyzr_agent.py
 hardware/ esp32_vibration (untested on hardware)
-docs/     RESULTS.md (generated), ARCHITECTURE.md, DEMO_AGENT.md, DEMO_WHATSAPP.md, DEMO_LIVE.md, JUDGES.md,
+docs/     RESULTS.md (generated), NOISE.md, FALSE_ALARMS.md, BENCHMARK.md, ARCHITECTURE.md, DEMO_AGENT.md, DEMO_WHATSAPP.md, DEMO_LIVE.md, JUDGES.md,
           FIELD_NOTES.md, runs/ (every evaluation record cited anywhere)
 tests/    pytest
 ```
