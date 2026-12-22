@@ -24,13 +24,13 @@ screens: `?view=owner&f=A&lang=hi` and `?view=mechanic&f=A`. If the internet fai
 | Affordable hardware | phone mic; ESP32 + MPU6050 node (untested sketch); device ingest with live/upload/simulated labels; per-reading cost | [hardware/](../hardware/), [server/ingest.py](../server/ingest.py), [RESULTS.md 7](RESULTS.md) |
 | Help plan maintenance (agentic) | a persistent case per anomaly: recall history, find a technician, check parts, cite costs, ask, book, verify against the original baseline; recovers from network, provider, technician and crash failures | [server/maint/agent.py](../server/maint/agent.py), [RESULTS.md 6](RESULTS.md) (200 fault-injection runs) |
 | Production-stop decisions stay with the owner | no tool can stop a machine; paid actions refuse to run without an approved approval (checked again at send time) | [tests/test_maint_agent.py](../tests/test_maint_agent.py), [tests/test_guardrails.py](../tests/test_guardrails.py) |
-| Simulated or recorded signals | the flour-mill story replays real MIMII DUE recordings; everything simulated is labelled on screen | [server/flourmill.py](../server/flourmill.py), `?view=mill` |
+| Simulated or recorded signals | the flour-mill story replays real MIMII DUE recordings; everything that is demo is labelled on screen | [server/flourmill.py](../server/flourmill.py), `?view=mill` |
 
 **The Digital Twin (main screen) and the owner's agent:**
 
 | what | where | screenshot |
 |---|---|---|
-| Factory digital twin: machines running, shaking with the live score; simulated plant (power, air, water, product links), workers, forklift | [web/src/scene/](../web/src/scene/), [data/sim/plant.json](../data/sim/plant.json) | [floor](twin/floor.jpg) |
+| Factory digital twin: machines running, shaking with the live score; demo plant (power, air, water, product links), workers, forklift | [web/src/scene/](../web/src/scene/), [data/sim/plant.json](../data/sim/plant.json) | [floor](twin/floor.jpg) |
 | Connections: what one stop takes with it, ₹ from costs.json | [server/plant.py](../server/plant.py), [tests/test_plant.py](../tests/test_plant.py) | [cascade](twin/connections.jpg) |
 | Look inside a machine; How it works walkthrough | [web/src/scene/Inside.tsx](../web/src/scene/Inside.tsx), [web/src/scene/Tour.tsx](../web/src/scene/Tour.tsx) | [inside](twin/inside.jpg), [walkthrough](twin/walkthrough.jpg) |
 | One planner for every alarm, owner reply, voice note and mechanic reply: local IBM Granite (Ollama), the fixed rules plan when Ollama is not answering; one trace names each step's engine; acts on an alarm by itself; money waits for "1 = Haan" | [server/planner/](../server/planner/), [server/owner_agent.py](../server/owner_agent.py), [tests/test_one_brain.py](../tests/test_one_brain.py), [tests/test_owner_agent.py](../tests/test_owner_agent.py) | [agent chat](screenshots/digital-twin/4-agent.png) |

@@ -34,7 +34,7 @@ Set `DHADKAN_DRY_RUN=1` in `.env` to rehearse without sending real WhatsApp mess
   readings); on 12 machines no model ever heard, the healthy/faulty ensemble scores AUC 82.7% (62% caught at
   9% false alarms). No field recordings yet. Numbers: `docs/DATA_MORE_RESULTS.md`, `docs/BEARING_FALSE_ALARMS.md`.
 - Blames the right machine: when one sensor hears a change, every other sensor in the shed is checked for the same
-  change and the loudest copy wins. In simulated sheds of 7 real machine recordings, a loud fault was put on the
+  change and the loudest copy wins. With 7 real machine recordings mixed on a computer into one shed, a loud fault was put on the
   right machine 99.8% of the time, and a healthy neighbour was also blamed 6.5% of the time (was 30.2%). Not
   tested in a real shed yet (`docs/NOISE.md`).
 - Operating-state gate: a machine that is off, or running slower or unloaded, is not scored against its

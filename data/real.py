@@ -4,7 +4,7 @@
     python -m data.real dcase2020-full dcase2020-eval femto xjtu   # the larger sets (see docs/DATA_MORE.md)
 
 DCASE 2020 Task 2 development set (pump, fan, valve, slider): official train (normal only) and
-  test (normal + anomalous) splits, Zenodo record 3678171, CC BY 4.0.
+  test (normal + anomalous) splits, Zenodo record 3678171, CC BY-NC-SA 4.0.
 NASA IMS bearings (Lee, Qiu, Yu, Lin, Rexnord / U. Cincinnati), run-to-failure, via the NASA
   Prognostics Center of Excellence data repository. Only the bearing channels that failed (plus
   test 2's healthy bearings, for false-alarm checks) are kept, as float16 arrays + timestamps.
