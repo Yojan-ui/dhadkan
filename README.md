@@ -45,6 +45,7 @@ added noise or mixed machines together on a computer, the results table says so.
 | real data | what was recorded | where we got it |
 |---|---|---|
 | **DCASE 2020 Task 2 / MIMII** (Hitachi, NTT) | 32,000+ ten-second clips of 28 real fans, pumps, sliders and valves, healthy and faulty, with background noise recorded in real factories | [Zenodo 3678171](https://zenodo.org/records/3678171), [3727685](https://zenodo.org/records/3727685), [3841772](https://zenodo.org/records/3841772) |
+| **DCASE 2022 Task 2** (Hitachi) | 15 sets of recordings of real bearings, fans, gearboxes, sliders and valves under changing speed, load and background | [Zenodo 6355122](https://zenodo.org/records/6355122) |
 | **MIMII DUE** (Hitachi) | 360 clips of real gearboxes, with noise from real factories | [Zenodo 4740355](https://zenodo.org/records/4740355) |
 | **NASA IMS** (University of Cincinnati) | real bearings on a test rig, run day and night until they failed | [NASA data repository](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/) |
 | **FEMTO-ST** and **XJTU-SY** | 32 more real bearings on test rigs, run until they failed | [NASA data repository](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/), [XJTU-SY](https://github.com/WangBiaoXJTU/xjtu-sy-bearing-datasets) |
@@ -74,9 +75,9 @@ catches 62% of faulty clips at 9% false alarms. There are no field recordings fr
 |---|---|---|
 | **Which machine is faulty?** 7 real machines' recordings played together as one shed, a phone on each, one real fault made louder | the right machine is named **99.8%** of the time; a healthy neighbour is also blamed **6.5%** of the time (was 30.2%); generator noise blamed on a machine **0%** (was 100%) | the machines are real recordings; we mixed them into one shed on a computer, with computer-made shed noise. Not tested in a working shed yet. The three sheds gave 2.8% to 11.7% wrong blame. Quiet faults are caught only 22% of the time ([docs/NOISE.md](docs/NOISE.md)) |
 | **Horns, dropped parts, a neighbour starting** (6 dB louder than the machine) | false alarms **80% → 0%** of single readings with the burst filter | real machine recordings, computer-made horns and knocks; bursts only as loud as the machine still cause 21% ([docs/NOISE.md](docs/NOISE.md)) |
-| **Healthy machines flagged** (12 machines no model was trained on, 400 machine-days each) | **0%** of healthy days, also **0%** after a speed / load change (was 28.8%) | it catches 67.5% of faulty days and waits about 6 readings ([docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md)) |
+| **Healthy machines flagged** (12 machines no model was trained on, 400 machine-days each) | **0%** of healthy days, also **0%** after a speed / load change (was 28.8%) | it catches 67.5% of faulty days and waits about 6 readings. On 15 newer sets of real recordings it flagged **24%** of healthy days ([docs/COMPRESSOR.md](docs/COMPRESSOR.md)) ([docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md)) |
 | **DCASE 2020 sound benchmark**, official rules, 4 machine types | our benchmark model averages **94.7 AUC**; official baseline 75.5, 2020 winner 95.5 | only for machines whose own normal recordings were in the training, and one training run. On 12 machines it had never heard: **81.8**. It is **not in the live app**, which uses a simpler loudness check ([docs/BENCHMARK.md](docs/BENCHMARK.md)) |
-| **A real air compressor in its own factory**, 9.4 hours, same code as the live app | **not good enough yet**: caught **5 of 21** unhealthy recordings, and gave false alarms on 2 of 5 healthy ones | the live check listens for loudness, and this machine's faults change the tone, not the loudness. The tone checks we already have separate them better (AUC 91-93%), but their alarm level does not hold from one recording to the next yet ([docs/COMPRESSOR.md](docs/COMPRESSOR.md)) |
+| **A real air compressor in its own factory**, 9.4 hours, same code as the live app | **not good enough yet**: caught **5 of 21** unhealthy recordings, and gave false alarms on 2 of 5 healthy ones | the live check listens for loudness, and this machine's faults change the tone, not the loudness. A tone check hears them better (AUC 91-93%), but it also alarmed on healthy machines when we tried it on 15 other sets of real recordings, so it is not in the app ([docs/COMPRESSOR.md](docs/COMPRESSOR.md)) |
 | The agent on **IBM Granite, live** (local Ollama, one Mac, `make eval-agent LIVE=1`, run 6, 8 Dec) | **54 of 54** scenarios on the demo factory (demo data and clock): 42/42 decided by Granite, 12/12 misbehaviour checks caught by the guardrails, 9/9 re-plans, **0** approval-gate violations, median 36 s per turn | one run on one machine; language is checked by script (86% of 72 messages), not by a native speaker |
 | **Voice notes, both ways** | alerts in a natural voice in **29 of 31** languages; owners can answer by voice, and Dhadkan books only after a yes | no native speaker has listened yet, and speech-to-text on real shed noise is not measured ([docs/VOICE_NOTES.md](docs/VOICE_NOTES.md), [docs/VOICE_REPLIES.md](docs/VOICE_REPLIES.md)) |
 
@@ -486,8 +487,10 @@ How to read this honestly:
   real machines, and it has not been done ([docs/NOISE.md](docs/NOISE.md)). With a phone far from its machine, a
   healthy neighbour is still blamed about 25% of the time.
 - **On a compressor the live check is no better than guessing.** On 9.4 hours of a real one it caught 5 of 21 unhealthy
-  recordings. It needs to score tone as well as loudness, and learn over several days
-  ([docs/COMPRESSOR.md](docs/COMPRESSOR.md)).
+  recordings. We tried adding a tone check; it caught more but also alarmed on more healthy machines, so it is not in
+  the app ([docs/COMPRESSOR.md](docs/COMPRESSOR.md)).
+- **Very small loudness changes can set off the alarm.** On 15 newer sets of real recordings (DCASE 2022) it alarmed
+  on 24% of healthy days, and on 39% when speed, load or background had changed. One fan was only 0.7 dB quieter.
 - **Quiet faults are often missed.** The live loudness check caught 22% of the recorded faults over 3 readings in
   the 7-machine shed test when they were not made louder.
 - **The contact sensor is designed, not built** (`hardware/esp32_contact/`).
