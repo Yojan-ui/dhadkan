@@ -944,8 +944,11 @@ def router(brain: Any) -> APIRouter:
             if url
             else None
         )
+        alert = ph.alert_to()
+        if auth.current(request)["role"] != "owner":  # a visitor's browser never gets the number set here
+            alert = {**alert, "to": None}
         return {"public": base, "https": bool(base and base.startswith("https://")), "local": local,
-                "machine": mid, "url": url, "qr_svg": qr, "alert": ph.alert_to(), "site_public": public.on(),
+                "machine": mid, "url": url, "qr_svg": qr, "alert": alert, "site_public": public.on(),
                 "machines": [{k: m.get(k) for k in ("id", "name", "factory", "type", "phone", "state", "checks")}
                              for m in mids],
                 "how": "no https link: run the tunnel on this computer (make tunnel / .\\dev.ps1 tunnel)"

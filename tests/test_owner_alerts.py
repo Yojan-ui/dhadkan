@@ -4,10 +4,12 @@ its alarm -> diagnosis card -> WhatsApp alert with media -> signed webhook reply
 import hashlib
 import hmac
 import json
+import re
 
 import pytest
+from fastapi.testclient import TestClient
 
-from tests.conftest import OWNER_A, ims_world, needs_ims
+from tests.conftest import OWNER_A, SUPERVISOR_A, ims_world, needs_ims
 
 pytestmark = needs_ims
 DEMO_TO = "+91 90000 44444"
@@ -117,6 +119,59 @@ def test_demo_number_only_hears_about_the_demo_machine(tmp_path):
         assert live.alerts.notifier.recent(50) == []
     finally:
         mp.undo()
+
+
+VISITOR = {"X-Forwarded-For": "203.0.113.9", "Host": "dhadkan.example"}  # through the host's proxy
+NUMBERS = {re.sub(r"\D", "", n)[-10:] for n in (OWNER_A, SUPERVISOR_A, DEMO_TO)}
+
+
+def leaked(text: str) -> set[str]:
+    """The test's phone numbers found in an answer, however they are spaced."""
+    return {n for n in NUMBERS if n in re.sub(r"[ ()\-]", "", text)}
+
+
+def test_no_page_gives_a_visitor_somebodys_phone_number(tmp_path):
+    """Alerts went to a judge, the owner and the supervisor; a visitor of the site can read every GET route and
+    the live stream, and none of them may hold a full number or a file path of this computer."""
+    mp = pytest.MonkeyPatch()
+    try:
+        app, _, live, rec = ims_world(tmp_path, mp, to=DEMO_TO, lang="en")
+        live.brain.phone.set_alert_to(DEMO_TO, "en")
+        client = TestClient(app, headers=VISITOR)
+        sent_to = {a["to_phone"] for a in live.alerts.notifier.recent(50)}
+        assert DEMO_TO in sent_to and rec.sent  # there is something to leak
+        fill = {"mid": "A-G1", "machine": "A-G1", "factory": "A", "which": "now", "lang": "en"}
+        seen = 0
+        for path, ops in app.openapi()["paths"].items():
+            if "get" not in ops:
+                continue
+            url = re.sub(r"\{(\w+)(:path)?\}", lambda m: fill.get(m[1], "1"), path)
+            r = client.get(url)
+            if r.status_code == 200 and "audio" not in r.headers["content-type"]:
+                seen += 1
+                assert not leaked(r.text), f"{url} shows a phone number"
+                assert str(tmp_path) not in r.text, f"{url} shows a file path"
+        assert seen > 20
+        with client.websocket_connect("/ws") as ws:
+            state = ws.receive_json()["state"]
+        assert not leaked(json.dumps(state)) and str(tmp_path) not in json.dumps(state)
+        shown = next(a for a in state["alerts"] if a["machine"] == "A-G1" and a["to_phone"])
+        assert "…" in shown["to_phone"] and not {"error", "provider_ids"} & set(shown)
+        assert all("path" not in m for a in state["alerts"] for m in a["media"])
+    finally:
+        mp.undo()
+
+
+def test_the_owner_still_gets_the_number_set_on_the_phone_panel(world):
+    """The owner's own browser fills the number box; a visitor's gets an empty one."""
+    app, client, live, _ = world
+    live.brain.phone.set_alert_to(DEMO_TO, "en")
+    try:
+        assert client.get("/api/phone/link").json()["alert"]["to"] == DEMO_TO
+        visitor = TestClient(app, headers=VISITOR).get("/api/phone/link").json()["alert"]
+        assert visitor["to"] is None and visitor["set_here"] and visitor["lang"] == "en"
+    finally:
+        live.brain.phone.set_alert_to(None, None)
 
 
 def test_demo_endpoint_accepts_every_owner_language():
