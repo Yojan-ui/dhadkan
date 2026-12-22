@@ -48,6 +48,7 @@ added noise or mixed machines together on a computer, the results table says so.
 | **MIMII DUE** (Hitachi) | 360 clips of real gearboxes, with noise from real factories | [Zenodo 4740355](https://zenodo.org/records/4740355) |
 | **NASA IMS** (University of Cincinnati) | real bearings on a test rig, run day and night until they failed | [NASA data repository](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/) |
 | **FEMTO-ST** and **XJTU-SY** | 32 more real bearings on test rigs, run until they failed | [NASA data repository](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/), [XJTU-SY](https://github.com/WangBiaoXJTU/xjtu-sy-bearing-datasets) |
+| **Industrial air compressor** (Shaikh, Jawarkar, Ahmed) | 9.4 hours of one real compressor recorded where it works, healthy and in 14 unhealthy states; nothing mixed in, nothing damaged on purpose | [Zenodo 12685116](https://zenodo.org/records/12685116) |
 | **CWRU** (Case Western Reserve University) | 48 vibration recordings of healthy and damaged motor bearings | [CWRU Bearing Data Center](https://engineering.case.edu/bearingdatacenter) |
 
 The WhatsApp alert and reply loop was tested on a real phone. Prices and warranties in `server/faults.yaml` each
@@ -75,6 +76,7 @@ catches 62% of faulty clips at 9% false alarms. There are no field recordings fr
 | **Horns, dropped parts, a neighbour starting** (6 dB louder than the machine) | false alarms **80% → 0%** of single readings with the burst filter | real machine recordings, computer-made horns and knocks; bursts only as loud as the machine still cause 21% ([docs/NOISE.md](docs/NOISE.md)) |
 | **Healthy machines flagged** (12 machines no model was trained on, 400 machine-days each) | **0%** of healthy days, also **0%** after a speed / load change (was 28.8%) | it catches 67.5% of faulty days and waits about 6 readings ([docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md)) |
 | **DCASE 2020 sound benchmark**, official rules, 4 machine types | our benchmark model averages **94.7 AUC**; official baseline 75.5, 2020 winner 95.5 | only for machines whose own normal recordings were in the training, and one training run. On 12 machines it had never heard: **81.8**. It is **not in the live app**, which uses a simpler loudness check ([docs/BENCHMARK.md](docs/BENCHMARK.md)) |
+| **A real air compressor in its own factory**, 9.4 hours, same code as the live app | **not good enough yet**: caught **5 of 21** unhealthy recordings, and gave false alarms on 2 of 5 healthy ones | the live check listens for loudness, and this machine's faults change the tone, not the loudness. The tone checks we already have separate them better (AUC 91-93%), but their alarm level does not hold from one recording to the next yet ([docs/COMPRESSOR.md](docs/COMPRESSOR.md)) |
 | The agent on **IBM Granite, live** (local Ollama, one Mac, `make eval-agent LIVE=1`, run 6, 8 Dec) | **54 of 54** scenarios on the demo factory (demo data and clock): 42/42 decided by Granite, 12/12 misbehaviour checks caught by the guardrails, 9/9 re-plans, **0** approval-gate violations, median 36 s per turn | one run on one machine; language is checked by script (86% of 72 messages), not by a native speaker |
 | **Voice notes, both ways** | alerts in a natural voice in **29 of 31** languages; owners can answer by voice, and Dhadkan books only after a yes | no native speaker has listened yet, and speech-to-text on real shed noise is not measured ([docs/VOICE_NOTES.md](docs/VOICE_NOTES.md), [docs/VOICE_REPLIES.md](docs/VOICE_REPLIES.md)) |
 
@@ -428,6 +430,7 @@ make eval-agent  # the planner's 54 scenarios on a scripted policy; LIVE=1 runs 
 make false-alarms # how often a healthy machine would be flagged, and the faults caught (docs/FALSE_ALARMS.md)
 make noise-test  # false alarms with shed noise and loud bursts mixed in (docs/NOISE.md)
 make which-machine # which machine gets blamed when 7 real recordings play as one shed (docs/NOISE.md)
+make compressor  # the live check on 9.4 hours of a real air compressor (docs/COMPRESSOR.md)
 make bench       # the DCASE 2020 benchmark model, official scoring (docs/BENCHMARK.md; needs PyTorch)
 make mill        # the flour-mill story headless
 ```
@@ -482,6 +485,9 @@ How to read this honestly:
   and how well each phone is shielded from the next machine are our assumptions. The real test is three phones on three
   real machines, and it has not been done ([docs/NOISE.md](docs/NOISE.md)). With a phone far from its machine, a
   healthy neighbour is still blamed about 25% of the time.
+- **On a compressor the live check is no better than guessing.** On 9.4 hours of a real one it caught 5 of 21 unhealthy
+  recordings. It needs to score tone as well as loudness, and learn over several days
+  ([docs/COMPRESSOR.md](docs/COMPRESSOR.md)).
 - **Quiet faults are often missed.** The live loudness check caught 22% of the recorded faults over 3 readings in
   the 7-machine shed test when they were not made louder.
 - **The contact sensor is designed, not built** (`hardware/esp32_contact/`).
@@ -532,7 +538,7 @@ web/      React + Vite + react-three-fiber: the factory screen (src/scene), mach
           mechanic phones, Demo mode, the live recorder
 tools/    wa-web (the built-in WhatsApp link), demo_gif.py, sim_device.py, lyzr_agent.py
 hardware/ esp32_vibration (untested on hardware)
-docs/     RESULTS.md (generated), NOISE.md, FALSE_ALARMS.md, BENCHMARK.md, ARCHITECTURE.md, DEMO_AGENT.md, DEMO_WHATSAPP.md, DEMO_LIVE.md, JUDGES.md,
+docs/     RESULTS.md (generated), NOISE.md, FALSE_ALARMS.md, COMPRESSOR.md, BENCHMARK.md, ARCHITECTURE.md, DEMO_AGENT.md, DEMO_WHATSAPP.md, DEMO_LIVE.md, JUDGES.md,
           FIELD_NOTES.md, runs/ (every evaluation record cited anywhere)
 tests/    pytest
 ```
