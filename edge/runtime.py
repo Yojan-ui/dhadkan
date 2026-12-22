@@ -5,6 +5,7 @@ numbers on screen come from the same model that would ship to Android.
 """
 
 import json
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -25,16 +26,18 @@ class EdgeModel:
         self.sd = np.array(self.meta["mel_std"], dtype=np.float32)[:, None]
         self.interp = Interpreter(model_path=str(d / "model.tflite"), num_threads=4)
         self._n = None
+        self._lock = threading.Lock()  # an interpreter runs one clip at a time
 
     def _run(self, x: np.ndarray) -> np.ndarray:
-        if self._n != len(x):
-            inp = self.interp.get_input_details()[0]["index"]
-            self.interp.resize_tensor_input(inp, x.shape)
-            self.interp.allocate_tensors()
-            self._n = len(x)
-        self.interp.set_tensor(self.interp.get_input_details()[0]["index"], x)
-        self.interp.invoke()
-        return self.interp.get_tensor(self.interp.get_output_details()[0]["index"])
+        with self._lock:
+            if self._n != len(x):
+                inp = self.interp.get_input_details()[0]["index"]
+                self.interp.resize_tensor_input(inp, x.shape)
+                self.interp.allocate_tensors()
+                self._n = len(x)
+            self.interp.set_tensor(self.interp.get_input_details()[0]["index"], x)
+            self.interp.invoke()
+            return self.interp.get_tensor(self.interp.get_output_details()[0]["index"])
 
     def normalise(self, wins: np.ndarray) -> np.ndarray:
         return ((wins - self.mu) / self.sd)[..., None].astype(np.float32)

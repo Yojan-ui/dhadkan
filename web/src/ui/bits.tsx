@@ -1,6 +1,6 @@
 // Small 2D pieces shared by the desktop overlay and phone mode.
-import { useEffect, useRef } from "react";
-import { HISTORY, store, type Machine } from "../api";
+import { useEffect, useRef, type ReactNode } from "react";
+import { HISTORY, signIn, store, useVisitor, type Machine } from "../api";
 import { C, ringCSS, ringFill, TWIN_HEX, twinState } from "../theme";
 
 /** Same ring as on the 3D floor: fills clockwise toward this machine's alarm level. */
@@ -238,6 +238,19 @@ export function Tabs<T extends string>({
           {word}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Buttons only the owner may press. A visitor of the public site sees why they are missing, and the way in. */
+export function OwnerOnly({ children }: { children: ReactNode }) {
+  if (!useVisitor()) return <>{children}</>;
+  return (
+    <div className="row gap small muted owner-only">
+      Only the owner can use these.
+      <button className="btn ghost" onClick={() => void signIn()}>
+        I am the owner
+      </button>
     </div>
   );
 }

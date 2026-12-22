@@ -107,7 +107,8 @@ def test_modules_are_listed_with_their_label(world):
     rows = {m["name"]: m for m in TestClient(world.app).get("/api/modules").json()["modules"]}
     assert {"consent", "papers", "demo"} <= set(rows)
     assert rows["demo"]["label"] == "DEMO" and rows["demo"]["status"] == "on"
-    assert set(rows["consent"]["title"]) == set(diagnosis.LANGS)
+    for name, row in rows.items():  # each has a title in every language, not its file name
+        assert name == "demo" or set(row["title"]) == set(diagnosis.LANGS), name
 
 
 T = lambda n: lambda self: [Tool(spec(n), lambda box: {})]  # noqa: E731

@@ -12,6 +12,12 @@ Dhadkan does, what we measured, and what is still open.
 | **Shed-wide change** | the generator runs during a power cut, doors open, a whole line starts | every machine gets louder at once | the **shed-wide check**: if this machine and most other machines in the shed got louder at the same time, Dhadkan says "measure again", not "fault" (`edge/adapt.shed_wide`) |
 | **Flat rise** | louder everywhere in the spectrum by the same amount | looks like noise, not a fault (a fault changes some bands) | the **noisy-shed flag** (`edge/adapt.noisy_shed`), also "measure again" |
 
+**Fixed 22 Dec 2026:** in the live app the shed-wide check and the which-machine check ([below](#which-machine-is-it))
+looked only at readings that had passed the loudness gate. A shed that got much louder was therefore invisible to
+them, and one machine could still raise the alarm. They now look at every reading of a running machine
+(`server/brain.py`), and a change that belongs to the whole shed or to a neighbour ends in "measure again" however
+loud it is.
+
 Then the false-alarm layer from [FALSE_ALARMS.md](FALSE_ALARMS.md) still applies: 2 different detectors must
 agree, 2 of the last 3 readings must be bad, and idle running is never scored against loaded running.
 

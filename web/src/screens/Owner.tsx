@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { get, post, useLive, useMeta, type DiagnosisCard, type Machine } from "../api";
 import { ASK_CODE, inLang, langInfo, type Lang } from "../langs";
 
-const L: Partial<Record<Lang, Record<string, string>>> = {
+const L: Record<Lang, Record<string, string>> = {
   hi: {
     suno: "सुनो",
     novoice: "आवाज़ अभी नहीं बन सकी",
@@ -137,6 +137,235 @@ const L: Partial<Record<Lang, Record<string, string>>> = {
     sent: "ପଠାଗଲା",
     noreq: "ଏବେ କୌଣସି ଅନୁରୋଧ ନାହିଁ",
   },
+  // drafts, not yet reviewed by a native speaker
+  as: {
+    suno: "শুনক",
+    novoice: "এতিয়া মাত তৈয়াৰ নহ'ল",
+    title: "মোৰ মেচিন",
+    ok: "ঠিক আছে",
+    learning: "শিকি আছে",
+    risk: "বিপদত (2 দিন)",
+    none: "সকলো ঠিক আছে।",
+    demo: "ডেমো ডাটা",
+    sent: "পঠিওৱা হ'ল",
+    noreq: "এতিয়া কোনো অনুৰোধ নাই",
+  },
+  brx: {
+    suno: "खोनासं",
+    novoice: "दानो गारां गैया",
+    title: "आंनि मेसिनफोर",
+    ok: "मोजां",
+    learning: "सोलोंगासिनो दं",
+    risk: "खैफोदाव (2 सान)",
+    none: "गासैबो मोजां।",
+    demo: "डेमो डाटा",
+    sent: "दैथायहरबाय",
+    noreq: "दानो जेबो खावलायनाय गैया",
+  },
+  doi: {
+    suno: "सुनो",
+    novoice: "अवाज़ अजें नेईं बनी सकी",
+    title: "मेरियां मशीनां",
+    ok: "ठीक",
+    learning: "सिक्खा करदी ऐ",
+    risk: "खतरे च (2 दिन)",
+    none: "सब ठीक ऐ।",
+    demo: "डेमो डेटा",
+    sent: "भेजी दित्ता",
+    noreq: "अजें कोई अनुरोध नेईं",
+  },
+  ks: {
+    suno: "بوزِو",
+    novoice: "وۄنۍ چھِنہٕ آواز",
+    title: "مؠانہِ مشینہٕ",
+    ok: "ٹھیک",
+    learning: "ہیچھان",
+    risk: "خطرس منٛز (2 دۄہ)",
+    none: "سورُے چھُ ٹھیک۔",
+    demo: "ڈیمو ڈیٹا",
+    sent: "سوزنہٕ آو",
+    noreq: "وۄنۍ چھُنہٕ کانٛہہ درخواست",
+  },
+  kok: {
+    suno: "आयकात",
+    novoice: "आवाज आतां तयार जावंक ना",
+    title: "म्हजीं मशिनां",
+    ok: "बरें",
+    learning: "शिकता",
+    risk: "धोक्यांत (2 दीस)",
+    none: "सगळें बरें आसा.",
+    demo: "डेमो डेटा",
+    sent: "धाडलें",
+    noreq: "आतां विनंती ना",
+  },
+  mai: {
+    suno: "सुनू",
+    novoice: "आवाज एखन नहि बनि सकल",
+    title: "हमर मशीन सभ",
+    ok: "ठीक",
+    learning: "सीखि रहल अछि",
+    risk: "खतरामे (2 दिन)",
+    none: "सभ ठीक अछि।",
+    demo: "डेमो डेटा",
+    sent: "पठा देल",
+    noreq: "एखन कोनो अनुरोध नहि",
+  },
+  mni: {
+    suno: "ꯇꯥꯕꯤꯌꯨ",
+    novoice: "ꯍꯧꯖꯤꯛ ꯈꯣꯟꯖꯦꯜ ꯂꯩꯇꯦ",
+    title: "ꯑꯩꯒꯤ ꯃꯦꯁꯤꯟꯁꯤꯡ",
+    ok: "ꯐꯩ",
+    learning: "ꯇꯝꯂꯤ",
+    risk: "ꯈꯨꯗꯣꯡꯊꯤꯕꯗ (2 ꯅꯨꯃꯤꯠ)",
+    none: "ꯄꯨꯝꯅꯃꯛ ꯐꯩ꯫",
+    demo: "ꯗꯦꯃꯣ ꯗꯦꯇꯥ",
+    sent: "ꯊꯥꯈ꯭ꯔꯦ",
+    noreq: "ꯍꯧꯖꯤꯛ ꯍꯥꯏꯖꯕ ꯂꯩꯇꯦ",
+  },
+  ne: {
+    suno: "सुन्नुहोस्",
+    novoice: "आवाज अहिले बन्न सकेन",
+    title: "मेरा मेसिनहरू",
+    ok: "ठीक",
+    learning: "सिक्दै छ",
+    risk: "जोखिममा (2 दिन)",
+    none: "सबै ठीक छ।",
+    demo: "डेमो डेटा",
+    sent: "पठाइयो",
+    noreq: "अहिले कुनै अनुरोध छैन",
+  },
+  sa: {
+    suno: "शृणोतु",
+    novoice: "इदानीं ध्वनिः न सिद्धः",
+    title: "मम यन्त्राणि",
+    ok: "सम्यक्",
+    learning: "शिक्षते",
+    risk: "संकटे (2 दिने)",
+    none: "सर्वं सम्यक् अस्ति।",
+    demo: "डेमो-दत्तांशः",
+    sent: "प्रेषितम्",
+    noreq: "इदानीं कोऽपि अनुरोधः नास्ति",
+  },
+  sat: {
+    suno: "ᱟᱸᱡᱚᱢ ᱢᱮ",
+    novoice: "ᱱᱤᱛᱚᱜ ᱟᱲᱟᱝ ᱵᱟᱹᱱᱩᱜᱼᱟ",
+    title: "ᱤᱧᱟᱜ ᱢᱮᱥᱤᱱ",
+    ok: "ᱵᱮᱥ",
+    learning: "ᱪᱮᱫᱚᱜ ᱠᱟᱱᱟ",
+    risk: "ᱵᱤᱯᱚᱫ ᱨᱮ (2 ᱢᱟᱦᱟᱸ)",
+    none: "ᱡᱚᱛᱚ ᱵᱮᱥ ᱜᱮᱭᱟ᱾",
+    demo: "ᱰᱮᱢᱚ ᱰᱟᱴᱟ",
+    sent: "ᱠᱩᱞ ᱮᱱᱟ",
+    noreq: "ᱱᱤᱛᱚᱜ ᱱᱮᱦᱚᱨ ᱵᱟᱹᱱᱩᱜᱼᱟ",
+  },
+  sd: {
+    suno: "ٻڌو",
+    novoice: "آواز هاڻي نه ٺهي سگهيو",
+    title: "منهنجون مشينون",
+    ok: "ٺيڪ",
+    learning: "سکي رهي آهي",
+    risk: "خطري ۾ (2 ڏينهن)",
+    none: "سڀ ٺيڪ آهي.",
+    demo: "ڊيمو ڊيٽا",
+    sent: "موڪليو ويو",
+    noreq: "هاڻي ڪا درخواست ناهي",
+  },
+  ur: {
+    suno: "سنیں",
+    novoice: "آواز ابھی نہیں بن سکی",
+    title: "میری مشینیں",
+    ok: "ٹھیک",
+    learning: "سیکھ رہی ہے",
+    risk: "خطرے میں (2 دن)",
+    none: "سب ٹھیک ہے۔",
+    demo: "ڈیمو ڈیٹا",
+    sent: "بھیج دیا",
+    noreq: "ابھی کوئی درخواست نہیں",
+  },
+  bho: {
+    suno: "सुनीं",
+    novoice: "आवाज अबहीं ना बन पाइल",
+    title: "हमार मशीन",
+    ok: "ठीक",
+    learning: "सीखत बा",
+    risk: "खतरा में (2 दिन)",
+    none: "सब ठीक बा।",
+    demo: "डेमो डेटा",
+    sent: "भेज दिहल गइल",
+    noreq: "अबहीं कवनो अनुरोध नइखे",
+  },
+  raj: {
+    suno: "सुणो",
+    novoice: "आवाज हाल कोनी बण सकी",
+    title: "म्हारी मशीनां",
+    ok: "ठीक",
+    learning: "सीख री है",
+    risk: "खतरा में (2 दिन)",
+    none: "सगळो ठीक है।",
+    demo: "डेमो डेटा",
+    sent: "भेज दियो",
+    noreq: "हाल कोई अरज कोनी",
+  },
+  hne: {
+    suno: "सुनव",
+    novoice: "आवाज अभी नइ बन सकिस",
+    title: "मोर मसीन मन",
+    ok: "ठीक",
+    learning: "सीखत हे",
+    risk: "खतरा म (2 दिन)",
+    none: "सब ठीक हे।",
+    demo: "डेमो डेटा",
+    sent: "भेज देहेन",
+    noreq: "अभी कोनो अनुरोध नइ हे",
+  },
+  bgc: {
+    suno: "सुणो",
+    novoice: "आवाज इब्बै कोनी बण सकी",
+    title: "मेरी मशीन",
+    ok: "ठीक",
+    learning: "सीखण लाग री सै",
+    risk: "खतरे म्हं (2 दिन)",
+    none: "सब ठीक सै।",
+    demo: "डेमो डेटा",
+    sent: "भेज दिया",
+    noreq: "इब्बै कोए अरज कोनी",
+  },
+  tcy: {
+    suno: "ಕೇಣ್ಲೆ",
+    novoice: "ಇತ್ತೆ ಸ್ವರ ಇಜ್ಜಿ",
+    title: "ಎನ್ನ ಮೆಸಿನ್‌ಲು",
+    ok: "ಸರಿ",
+    learning: "ಕಲ್ತೊಂದುಂಡು",
+    risk: "ಅಪಾಯೊಡು (2 ದಿನ)",
+    none: "ಮಾತಲಾ ಸರಿ ಉಂಡು.",
+    demo: "ಡೆಮೊ ಡೇಟಾ",
+    sent: "ಕಡಪುಡ್‌ದ್ಂಡ್",
+    noreq: "ಇತ್ತೆ ವಿನಂತಿ ಇಜ್ಜಿ",
+  },
+  kha: {
+    suno: "Sngap",
+    novoice: "Ym don sur mynta",
+    title: "Ki mashin jong nga",
+    ok: "Biang",
+    learning: "Dang pule",
+    risk: "ha ka jingma (2 sngi)",
+    none: "Baroh ki biang.",
+    demo: "demo data",
+    sent: "La phah",
+    noreq: "Ym don jingpan mynta",
+  },
+  lus: {
+    suno: "Ngaithla rawh",
+    novoice: "Tunah aw a awm lo",
+    title: "Ka machine te",
+    ok: "A ṭha",
+    learning: "A zir mek",
+    risk: "hlauhawm (ni 2)",
+    none: "Engkim a ṭha.",
+    demo: "demo data",
+    sent: "Thawn a ni",
+    noreq: "Tunah dilna a awm lo",
+  },
   en: {
     suno: "Listen",
     novoice: "No voice right now",
@@ -150,7 +379,7 @@ const L: Partial<Record<Lang, Record<string, string>>> = {
     noreq: "No open request",
   },
 };
-const BUTTONS: Partial<Record<Lang, [string, string, string, string]>> = {
+const BUTTONS: Record<Lang, [string, string, string, string]> = {
   hi: ["मिस्त्री बुलाओ", "बाद में", "पूरी जानकारी", "क्लेम मदद"],
   hi_latn: ["Mechanic bulao", "Baad mein", "Details", "Claim madad"],
   mr: ["मिस्त्री बोलवा", "उद्या", "माहिती", "क्लेम मदत"],
@@ -190,7 +419,7 @@ export function OwnerScreen({ factory, lang }: { factory: string; lang: Lang }) 
   const state = useLive();
   const meta = useMeta();
   const f = meta?.factories.find((x) => x.id === factory);
-  const t = inLang(L, lang);
+  const t = L[lang];
   if (!state || !meta) return <main className="lite">…</main>;
   const mine = state.machines
     .filter((m) => m.factory === factory)
@@ -228,7 +457,7 @@ const ORDER = ["watch", "repair_soon", "stop_now", "replace"];
 type Alerted = { level: string; label: string };
 
 function OwnerCard({ m, lang, tick }: { m: Machine; lang: Lang; tick: number }) {
-  const t = inLang(L, lang);
+  const t = L[lang];
   const [card, setCard] = useState<DiagnosisCard | null>(null);
   const [alerted, setAlerted] = useState<Alerted | null>(null);
   const [out, setOut] = useState<string | null>(null);
@@ -292,7 +521,7 @@ function OwnerCard({ m, lang, tick }: { m: Machine; lang: Lang; tick: number }) 
         </p>
       )}
       <div className="lite-btns">
-        {inLang(BUTTONS, lang).map((b, i) => (
+        {BUTTONS[lang].map((b, i) => (
           <button
             key={b}
             className={i === 0 ? "lite-go" : "lite-btn"}

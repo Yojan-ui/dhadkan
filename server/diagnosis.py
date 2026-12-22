@@ -167,8 +167,9 @@ def card(
     ignored = _ignored_cost(f, kb, hp, rate)
     down = costs.breakdown(factory, machine["type"], machine.get("known_fault"), service_h)
     p_week = forecast.p_before({**est, "crossings": est.get("crossings", [])}, WAIT_DAYS) if est else 0.0
-    planned = down["planned_service_h"] * c["output_per_hour_inr"][factory]
-    unplanned = down["unplanned_downtime_h"] * c["output_per_hour_inr"][factory]
+    planned = round(down["planned_service_h"] * c["output_per_hour_inr"][factory])
+    # the same figure as "at risk" on the home screen (server/agent.py): one breakdown, one price
+    breakdown = down["breakdown_cost_inr"]
     out.update(
         name=f["name"],
         what=f["what"],
@@ -184,13 +185,16 @@ def card(
         warranty=f["warranty"],
         if_ignored={"what": f["if_ignored"]["what"], "repair_inr": ignored},
         money={
-            "fix_now_inr": [fix_now[0] + round(planned), fix_now[1] + round(planned)],
+            "repair_inr": list(fix_now),  # part + labour: the price the WhatsApp alert gives
+            "planned_stop_inr": planned,  # output lost while the planned repair runs
+            "fix_now_inr": [fix_now[0] + planned, fix_now[1] + planned],
             "wait_days": WAIT_DAYS,
             "p_fault_within_wait": round(p_week, 2),
-            "breakdown_inr": ignored + round(unplanned),
-            "expected_if_wait_inr": round(p_week * (ignored + unplanned)),
+            "breakdown_inr": breakdown,
+            "expected_if_wait_inr": round(p_week * breakdown),
             "basis": "fix now = part + labour at the assumed technician rate + planned downtime; "
-            "breakdown = repair after failure + unplanned downtime (data/sim/costs.json, assumptions)",
+            "breakdown = unplanned downtime, lost output and idle wages (data/sim/costs.json, assumptions); "
+            "the repair after failure comes on top (if_ignored)",
         },
         days=(
             est.get("low")

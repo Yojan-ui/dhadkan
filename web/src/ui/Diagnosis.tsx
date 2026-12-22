@@ -63,7 +63,10 @@ export function DiagnosisBlock({ id, tick, alerts }: { id: string; tick: number;
               </tr>
               <tr>
                 <th>fix now</th>
-                <td className="mono">{range(card.money?.fix_now_inr)} incl. labour and planned downtime</td>
+                <td className="mono">
+                  repair {range(card.money?.repair_inr)} + stopped work{" "}
+                  {inr(card.money?.planned_stop_inr ?? 0)}
+                </td>
               </tr>
               <tr>
                 <th>wait {card.money?.wait_days} days</th>

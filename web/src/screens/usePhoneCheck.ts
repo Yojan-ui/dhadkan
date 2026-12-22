@@ -2,6 +2,7 @@
 // a signed upload to /api/ingest/reading, and an offline queue in IndexedDB that is resent oldest first.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post } from "../api";
+import { saved } from "../saved";
 import { decodeAudioFile, Mic } from "./mic";
 import {
   audioProblem,
@@ -103,26 +104,18 @@ export async function postCheck<T>(p: PhonePending, key: CryptoKey | null): Prom
 }
 
 // ---------------------------------------------------------------- this phone
-function store(k: string, v?: string): string | null {
-  try {
-    if (v !== undefined) localStorage.setItem(k, v);
-    return localStorage.getItem(k);
-  } catch {
-    return v ?? null;
-  }
-}
 export function deviceId(): string {
-  const id = store("dhadkan.device");
+  const id = saved("dhadkan.device");
   if (id) return id;
   const made = "phone-" + Math.random().toString(36).slice(2, 10);
-  return store("dhadkan.device", made) ?? made;
+  return saved("dhadkan.device", made) ?? made;
 }
 function nextSeq(): number {
-  const n = Number(store("dhadkan.seq") ?? "0") + 1;
-  return Number(store("dhadkan.seq", String(n)) ?? Date.now());
+  const n = Number(saved("dhadkan.seq") ?? "0") + 1;
+  return Number(saved("dhadkan.seq", String(n)) ?? Date.now());
 }
-export const rememberToken = (mid: string, token: string) => store(`dhadkan.sticker.${mid}`, token);
-const tokenOf = (mid: string) => store(`dhadkan.sticker.${mid}`);
+export const rememberToken = (mid: string, token: string) => saved(`dhadkan.sticker.${mid}`, token);
+const tokenOf = (mid: string) => saved(`dhadkan.sticker.${mid}`);
 
 // ---------------------------------------------------------------- offline queue
 function openQueue(): Promise<IDBDatabase | null> {

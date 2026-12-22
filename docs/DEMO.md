@@ -33,7 +33,7 @@ replay script in `server/app.py` and the logged run `docs/runs/story_20261115T15
   screen.
 
 **Keys:** `?` all shortcuts · `1 2 3` sheds · `0` cluster · `[ ]` machines · `← →` time machine
-(Shift = a day) · `Space` play · `N` now · `D` replay · `Esc` close panel / whole estate.
+(Shift = a day) · `Space` play · `N` now · `D` Demo mode · `Esc` close panel / whole estate.
 
 Screenshots: [current layout](screenshots/redesign/after) · [before the redesign](screenshots/redesign/before) ·
 [Phase 2 round](screenshots/after) · [before Phase 2](screenshots/before).

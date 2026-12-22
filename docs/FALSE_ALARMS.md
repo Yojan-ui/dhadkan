@@ -44,6 +44,20 @@ alarm: it was trained on other machines' faults.
    those days are shuffled recordings, and no healthy machine in them has more than 3 clips above 1.5x, so 5 in a
    row almost cannot happen. The case that could go wrong is a planned load or speed change that lasts and that
    the learned states do not cover. Testing it needs healthy recordings in time order, from a real machine.
+6. **Mostly loudness? Ask the owner first** (added 22 Dec 2026, `server/modules/load.py`). More work makes a healthy
+   machine louder, and so do some faults; sound alone cannot tell them apart. When an alarm rests on loudness
+   (`Policy.mostly_loudness`: at most two detectors agree on every strong reading, or only one on some of them),
+   the owner gets one question on WhatsApp: "Did its work change?"
+   - **Yes:** no alarm. After 10 readings the new work is learned as a second normal *beside* the old one, and a
+     change that is more than loudness still alarms, at either load.
+   - **No, or no answer within 8 hours (one shift, our assumption):** the alarm goes ahead. A machine whose owner
+     has no phone number on file alarms at once.
+
+   **What it costs:** in trials on the demo recordings the question came before about 80% of the alarms that heavier
+   work caused (the same healthy clips played 1.4x and 1.8x louder), but also before about half of the alarms for
+   recorded faults. Those owners hear "did its work change?" first, and the alarm up to 8 hours later if they do not
+   answer. These are trials on 5 s clips from 7 machines, not a recorded run, and louder playback is only a stand-in
+   for heavier work.
 
 `server/health.py` applies this to every reading the baseline store scores (it stores the cross-check count per
 reading). The planner's `get_machine_health` answer keeps its shape; the cross-check reason appears in `evidence`.

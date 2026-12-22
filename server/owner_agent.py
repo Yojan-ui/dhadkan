@@ -266,10 +266,10 @@ class AgentTools:
         money = card.get("money")
         if not money:
             return {"summary": "no cost estimate (no named fault)"}
-        lo, hi = money["fix_now_inr"]
-        return {"fix_now_inr": [lo, hi], "wait_days": money["wait_days"], "p_breakdown": money["p_fault_within_wait"],
+        (lo, hi), stop = money["repair_inr"], money["planned_stop_inr"]
+        return {"repair_inr": [lo, hi], "planned_stop_inr": stop, "wait_days": money["wait_days"], "p_breakdown": money["p_fault_within_wait"],
                 "breakdown_inr": money["breakdown_inr"],
-                "summary": f"fix now {inr(lo)}-{inr(hi)}; wait {money['wait_days']} d: "
+                "summary": f"repair {inr(lo)}-{inr(hi)} + stopped work {inr(stop)}; wait {money['wait_days']} d: "
                            f"{round(money['p_fault_within_wait'] * 100)}% chance of {inr(money['breakdown_inr'])}"}  # fmt: skip
 
     def check_warranty_insurance(self, mid: str) -> dict[str, Any]:
@@ -463,7 +463,7 @@ def run_rules(live: Any, text: str, factory: str | None, lang: str) -> dict[str,
         reply = _t("unsure", lang, m=name)
     else:
         what = card["what"].get(lang) or card["what"]["en"]
-        lo, hi = cost.get("fix_now_inr", [0, 0])
+        lo, hi = cost.get("repair_inr", [0, 0])
         wait = _t("wait", lang, d=cost.get("wait_days", 7), p=round((cost.get("p_breakdown") or 0) * 100),
                   cost=inr(cost.get("breakdown_inr") or 0, words=False))  # fmt: skip
         reply = _t("why", lang, m=name, what=what, price=f"{inr(lo)}-{inr(hi)}", wait=wait)

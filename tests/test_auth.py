@@ -33,6 +33,13 @@ OWNER_ONLY = [
     ("POST", "/api/docs/A-G1", None),
     ("DELETE", "/api/docs/A-G1/x", None),
     ("POST", "/api/cc/decide", {"approval_id": "x", "decision": "approved"}),
+    # the demo's own controls: they change what every visitor sees
+    ("POST", "/api/step", {"n": 1}),
+    ("POST", "/api/mode", {"machine": "A-F1", "mode": "fault"}),
+    ("POST", "/api/label", {"text": "khat-khat"}),
+    ("POST", "/api/publish", None),
+    ("POST", "/api/machine/A-F1/operating", {"run": "stopped"}),
+    ("POST", "/api/link", {"up": False}),
 ]
 STAFF = [  # owner or technician
     ("POST", "/api/repair/A-G1", {}),

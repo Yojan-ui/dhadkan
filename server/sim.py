@@ -77,7 +77,11 @@ class Cluster:
         self._clip_scores: dict[tuple[str, str, str], dict[str, Any]] = {}
         self._pool = ThreadPoolExecutor(max_workers=1 if self.low_mem else 8)
         self._pools = None
+        self._normals: dict[str, Path] = {}  # source -> the healthy clip "Play its normal" plays
         self.on_step: list[Any] = []  # callbacks(tick, {machine: (audio, result)}) after every reading
+        # callbacks(machine, audio, result) while a sound is scored: they add what they measured to the result,
+        # from the sound alone (they run without the server's lock, several at a time)
+        self.on_sound: list[Any] = []
 
     # -- clips ------------------------------------------------------------
     def pools(self) -> dict[str, dict[int, list[Path]]]:
@@ -88,6 +92,13 @@ class Cluster:
                 for c in data.clips_for(t):
                     if c.split == "test" and c.condition in data.HEADLINE_CONDITIONS:
                         by_source.setdefault(c.unit, {0: [], 1: []})[c.label].append(c.path)
+                    elif c.split == "val" and c.label == 0:
+                        self._normals.setdefault(c.unit, c.path)
+            for source, clips in by_source.items():
+                # "Play its normal" needs a healthy clip that no reading replays. The full recordings have one
+                # (validation); the small set in the repo has only test clips, so the last healthy one is kept.
+                if source not in self._normals and len(clips[0]) > 1:
+                    self._normals[source] = clips[0].pop()
             sharing = {}
             for m in self.cfg["machines"]:
                 sharing.setdefault(m["source"], []).append(m["id"])
@@ -106,6 +117,11 @@ class Cluster:
                 print(f"note: no recordings for {', '.join(missing)} (data/raw missing: run .\\dev.ps1 demo-data "
                       "or make demo-data); those machines send no readings")  # fmt: skip
         return self._pools
+
+    def normal_clip(self, source: str) -> Path | None:
+        """A healthy recording of this source that the readings never replay."""
+        self.pools()
+        return self._normals.get(source)
 
     def has_clips(self, mid: str) -> bool:
         """Demo-mode machines play IMS; the others need their recordings in data/raw."""
@@ -206,39 +222,63 @@ class Cluster:
 
     def step(self) -> dict[str, tuple[np.ndarray, dict[str, Any]]]:
         """Play and score one reading per machine. Returns {machine: (audio, score_audio result)}."""
+        plan = self.plan()
+        return self.save(plan, self.play(plan))
+
+    # The three parts of a reading. Scoring takes seconds on a small server, so the live server holds its lock
+    # for the first and the last only (server/app.py, Live._reading), and pages keep opening meanwhile.
+    def plan(self) -> dict[str, Any]:
+        """The next reading: its time, and what each machine plays."""
         tick = self.tick_no() + 1
-        ts = self.now(tick).isoformat(timespec="minutes")
         # a stopped machine makes no sound to score, a lost sensor sends nothing, and a machine whose
         # recordings are not installed has nothing to replay
         live = [
             mid for mid in self.machines if self.operating(mid) == ("running", "ok") and self.has_clips(mid)
         ]
-        modes = {mid: self.next_mode(mid) for mid in live}
+        return {
+            "tick": tick,
+            "ts": self.now(tick).isoformat(timespec="minutes"),
+            "modes": {mid: self.next_mode(mid) for mid in live},
+        }
 
-        def play(mid: str) -> tuple[str, str, np.ndarray, dict[str, Any]]:
-            audio, clip = self.audio(mid, tick, *modes[mid])
-            if mid in self.ims:
-                return mid, clip, audio, self.ims[mid].result(tick)
+    def play(self, plan: dict[str, Any]) -> dict[str, tuple[str, np.ndarray, dict[str, Any]]]:
+        """{machine: (clip, audio, result)}. Sound and models only: no database, nothing shared is changed."""
+
+        def one(item: tuple[str, tuple[str, float]]) -> tuple[str, np.ndarray, dict[str, Any]]:
+            mid, (mode, mix) = item
+            audio, clip = self.audio(mid, plan["tick"], mode, mix)
             src = self.machines[mid]["source"]
-            if not self.low_mem or modes[mid][0] == "onset":  # onset mixes change every reading
-                return mid, clip, audio, self.scorer(mid).score_audio(audio, src)
-            key = (src, clip, modes[mid][0])
-            if key not in self._clip_scores:
-                self._clip_scores[key] = self.scorer(mid).score_audio(audio, src)
-            return mid, clip, audio, copy.deepcopy(self._clip_scores[key])
 
+            def heard() -> dict[str, Any]:
+                ims = self.ims.get(mid)
+                r = ims.result(plan["tick"]) if ims else self.scorer(mid).score_audio(audio, src)
+                for listen in self.on_sound:
+                    listen(mid, audio, r)
+                return r
+
+            if not self.low_mem or mid in self.ims or mode == "onset":  # onset mixes change every reading
+                return clip, audio, heard()
+            key = (src, clip, mode)
+            if key not in self._clip_scores:
+                self._clip_scores[key] = heard()
+            return clip, audio, copy.deepcopy(self._clip_scores[key])
+
+        return dict(zip(plan["modes"], self._pool.map(one, plan["modes"].items()), strict=True))
+
+    def save(
+        self, plan: dict[str, Any], played: dict[str, tuple[str, np.ndarray, dict[str, Any]]]
+    ) -> dict[str, tuple[np.ndarray, dict[str, Any]]]:
+        """Compare with the registry, write the readings and tell the callbacks."""
+        tick, ts = plan["tick"], plan["ts"]
         out = {}
         self.db.execute(
             "INSERT OR REPLACE INTO ticks VALUES (?,?)", (tick, ts)
         )  # the clock moves even if all are quiet
-        if not live:
-            self.db.commit()
-            for cb in self.on_step:
-                cb(tick, {})
-            return {}
-        for mid, clip, audio, r in self._pool.map(play, live):
+        for mid, (clip, audio, r) in played.items():
+            if self.operating(mid) != ("running", "ok"):
+                continue  # stopped, or its sensor went, while the sound was scored
             m = self.machines[mid]
-            mode, mix = modes[mid]
+            mode, mix = plan["modes"][mid]
             em = self.model(m["type"])
             out[mid] = (audio, r)
             cos, level, fp_id = None, None, None

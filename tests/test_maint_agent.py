@@ -333,3 +333,14 @@ def test_fault_injection_runs_never_violate_approval_or_duplicate(tmp_path):
         r = evaluate.one_run(seed, d)
         assert r["approval_violations"] == 0 and r["duplicate_sends"] == 0
         assert r["untraced_actions"] == 0 and r["audit_intact"] and r["undelivered"] == 0
+
+
+def test_a_case_without_a_learned_normal_says_so():
+    """The agent board read "baseline from None readings" in Demo mode."""
+    from server.maint.agent import summarise
+
+    assert (
+        summarise("recall", {"earlier_cases": 2, "repairs": 1})
+        == "2 earlier cases, 1 repairs; no baseline learned yet"
+    )
+    assert summarise("recall", {"baseline_v1_learned_from": 40}).endswith("baseline from 40 readings")

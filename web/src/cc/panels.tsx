@@ -2,6 +2,7 @@
 // have none; RPM is the nameplate figure (assumption); sound risk is the reading against its own normal.
 import { useEffect, useMemo, useState } from "react";
 import { get, post } from "../api";
+import { dayRange } from "../theme";
 import { HEALTH_WORD, healthClass, ts, type CCState, type Detail, type Row } from "./data";
 import { Bars, Dot, Lines, Panel } from "./ui";
 
@@ -281,7 +282,7 @@ export function PredictChart({ s, selected }: { s: CCState; selected: string | n
       <div className="tiny muted">
         {est
           ? est.status === "estimate"
-            ? `Maintenance threshold in ${est.low}-${est.high} days (10-90% range; ${est.meaning}).`
+            ? `Maintenance threshold: ${dayRange(est.low, est.high, " days")} (10-90% range; ${est.meaning}).`
             : est.status === "insufficient_data"
               ? `Time to threshold: not enough data (${est.reason ?? "too few readings"}).`
               : est.status === "no_trend"

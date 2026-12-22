@@ -114,6 +114,13 @@ export function fmtClock(iso: string | null | undefined, withDay = true) {
   return withDay ? `${day} ${t}` : t;
 }
 
+/** A day range in words: "0.2–4.8 d", ">6 d", or "today" once its far end is within half a day. */
+export function dayRange(low: number | null | undefined, high: number | null | undefined, unit = " d") {
+  if (low == null) return "";
+  if (high == null) return `>${low}${unit}`;
+  return high <= 0.5 ? "today" : `${low}–${high}${unit}`;
+}
+
 export function fmtT(s: number | null | undefined) {
   if (s == null) return "0:00";
   const m = Math.floor(s / 60);

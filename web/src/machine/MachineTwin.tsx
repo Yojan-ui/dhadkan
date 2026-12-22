@@ -7,7 +7,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { get, useLive, useMeta, type DiagnosisCard, type Machine } from "../api";
 import { TwinNav } from "../iso/Nav";
 import { P, statusColour } from "../iso/palette";
-import { useReducedMotion } from "../theme";
+import { dayRange, useReducedMotion } from "../theme";
 import { driverWord, engineWord } from "../cc/engine";
 import { ApprovalCard } from "../ui/ApprovalBar";
 import { Spectro2D } from "../ui/bits";
@@ -227,7 +227,7 @@ export function MachineTwinScreen({ id }: { id: string }) {
             {!fc || fc.status === "too_few"
               ? "forecast: too few readings"
               : fc.status === "estimate"
-                ? `maintenance threshold in ${fc.low}–${fc.high} days (range; mid ${fc.mid})`
+                ? `maintenance threshold: ${dayRange(fc.low, fc.high, " days")} (range; mid ${fc.mid})`
                 : fc.status === "at_fault_level"
                   ? "already at the maintenance threshold"
                   : fc.status === "no_trend"
@@ -277,8 +277,9 @@ export function MachineTwinScreen({ id }: { id: string }) {
                   <div>
                     <small>fix now</small>
                     <b>
-                      {inr(card.money.fix_now_inr[0])}–{inr(card.money.fix_now_inr[1])}
+                      {inr(card.money.repair_inr[0])}–{inr(card.money.repair_inr[1])}
                     </b>
+                    <small>+ {inr(card.money.planned_stop_inr)} stopped work</small>
                   </div>
                   <div>
                     <small>wait {card.money.wait_days} d</small>

@@ -87,6 +87,19 @@ class Policy:
             return False
         return risk >= self.threshold and (agree if agree is not None else 0) >= self.agree
 
+    def mostly_loudness(self, risks: Sequence[float | None], agrees: Sequence[int | None]) -> bool:
+        """Do the readings behind an alarm say little more than "louder" (or softer)? True if one of them moved the
+        loudness detector alone, or none moved more than one other. A healthy machine given heavier work looks like
+        that in about 80% of its alarms on the recordings here (faulty ones at the same work: about half), so the
+        owner is asked about its work before the alarm goes out (server/modules/load.py)."""
+        run: list[int | None] = []
+        for r, a in list(zip(risks, agrees, strict=True))[::-1]:
+            if r is None or r < self.threshold or len(run) == max(self.streak, self.n):
+                break
+            run.append(a)
+        known = [a for a in run if a is not None]
+        return bool(known) and len(known) == len(run) and (min(known) <= 1 or max(known) <= 2)
+
     def decide(self, risks: Sequence[float | None], agrees: Sequence[int | None]) -> dict[str, Any]:
         """risks / agrees: one machine's scored readings, oldest first. Returns the decision on the last one:
         ok | rerecord (unsure: ask for a fresh recording, no alarm) | alarm (tell the owner)."""
@@ -198,6 +211,19 @@ class OperatingStates:
         ]
         self._fit_models(x)
         return self
+
+    @staticmethod
+    def side_by_side(parts: "Sequence[OperatingStates]") -> "OperatingStates":
+        """The states of several normals as one set (edge/baseline.py, CHANGED WORK): each keeps its own limits."""
+        if len(parts) == 1:
+            return parts[0]
+        o = object.__new__(OperatingStates)
+        o.__dict__.update(parts[0].__dict__)
+        o.models = [m for p in parts for m in p.models]
+        o.cross = [m for p in parts for m in p.cross]
+        o.sizes = [n for p in parts for n in p.sizes]
+        o.k = len(o.models)
+        return o
 
     def _fit_models(self, x: np.ndarray) -> None:
         if list(self.names) == list(CROSS_CHECK) and self.fusion == "mean":

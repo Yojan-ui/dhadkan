@@ -214,3 +214,26 @@ def test_restart_after_demo_mode_starts_clean(tmp_path):
         )
     finally:
         mp.undo()
+
+
+def test_the_command_centre_shows_the_demo_alarm_like_the_home_screen(tmp_path):
+    """During Demo mode the bearing's machine is past its alarm level on the home screen; the command centre
+    must say the same, not "no signal" and 0 alerts."""
+    mp = pytest.MonkeyPatch()
+    try:
+        _, client, live, _ = ims_world(tmp_path, mp)
+        home = next(r for r in live.ranking() if r["machine_id"] == "A-G1")
+        assert home["status"] == "alarm"
+        cc = client.get("/api/cc/state").json()
+        row = next(m for m in cc["machines"] if m["id"] == "A-G1")
+        assert (
+            row["health"] == "repair_soon" and row["sound_risk"] == round(home["risk"], 3) and row["last_ts"]
+        )
+        assert cc["kpis"]["alerts"] >= 1
+        assert any(r["machine"] == "A-G1" for r in cc["recommendations"])
+        detail = client.get("/api/cc/machine/A-G1").json()
+        assert detail["health"]["status"] == "repair_soon" and detail["trend"][-1]["risk"] > 1
+        live.reset()  # Demo mode over: the machine is judged on its own sound again
+        assert all(m["health"] != "repair_soon" for m in client.get("/api/cc/state").json()["machines"])
+    finally:
+        mp.undo()

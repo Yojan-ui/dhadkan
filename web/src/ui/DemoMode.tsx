@@ -1,7 +1,8 @@
-// Demo mode: replay the real NASA IMS bearing failure on Loom 1 and send the alert to a judge's WhatsApp.
+// Demo mode: replay the real NASA IMS bearing failure on one loom and send the alert to a judge's WhatsApp.
 import { useEffect, useState } from "react";
 import { get, post, type State } from "../api";
 import { LANG_GROUPS, LANG_LIST } from "../langs";
+import { saved } from "../saved";
 import { fmtT } from "../theme";
 import { Tabs } from "./bits";
 
@@ -125,9 +126,9 @@ function DemoMechanic({ factory, tick }: { factory: string; tick: number }) {
 
 function BearingDemo({ state }: { state: State }) {
   const [to, setTo] = useState("");
-  const [lang, setLangState] = useState(() => localStorage.getItem(LANG_KEY) || "hi");
+  const [lang, setLangState] = useState(() => saved(LANG_KEY) || "hi");
   const setLang = (v: string) => {
-    localStorage.setItem(LANG_KEY, v);
+    saved(LANG_KEY, v);
     setLangState(v);
   };
   const [err, setErr] = useState<string | null>(null);
@@ -158,9 +159,9 @@ function BearingDemo({ state }: { state: State }) {
     <div className="demo">
       <p className="small">
         Replays a real bearing failure: <b>NASA IMS test 2, bearing 1</b> (outer race, February 2004), run to
-        destruction over 7 days, played as Loom 1&rsquo;s motor bearing. When its health score crosses the
-        alarm, the fault-type classifier (trained on CWRU) names the fault from the vibration and the alert
-        goes out on WhatsApp.
+        destruction over 7 days, played as {state.demo.name ?? "Loom 1"}&rsquo;s motor bearing. When its
+        health score crosses the alarm, the fault-type classifier (trained on CWRU) names the fault from the
+        vibration and the alert goes out on WhatsApp.
       </p>
       <label className="small">
         Judge&rsquo;s WhatsApp number

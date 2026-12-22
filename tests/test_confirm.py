@@ -136,6 +136,18 @@ def test_baseline_store_records_agreement_and_states(tmp_path):
     assert st.history("m1")[-1]["agree"] == out["agree"]
 
 
+def test_an_alarm_that_rests_on_loudness_is_told_apart_from_one_that_does_not():
+    quiet = ([0.2, 0.3], [0, 0])
+
+    def mostly(risks, agrees):
+        return CHOSEN.mostly_loudness([*quiet[0], *risks], [*quiet[1], *agrees])
+
+    assert mostly([2.0, 2.4], [2, 2]) and mostly([2.0, 2.4, 3.0], [1, 3, 2])  # little more than louder
+    assert not mostly([2.0, 2.4], [3, 3]) and not mostly([2.0, 2.4], [2, 4])  # the sound itself changed
+    assert not mostly([2.0, 2.4], [None, 2])  # not every reading was cross-checked: the alarm goes out
+    assert not mostly([0.5], [1])  # nothing is loud now
+
+
 def test_loudness_only_change_alarms_after_a_streak_of_fresh_readings():
     # one detector only (agree=1): never confirmed by the cross-check, so the first readings ask to re-record
     risks, agrees = [0.2, 0.3, 2.0, 2.4], [0, 0, 1, 1]

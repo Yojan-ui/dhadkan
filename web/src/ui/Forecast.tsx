@@ -8,7 +8,9 @@ export function forecastWords(f: F | null | undefined): string {
     case "estimate":
       return f.high == null
         ? `Trend estimate: more than ${f.low} days to its recorded-fault level. A range, not a date.`
-        : `Trend estimate: ${f.low}–${f.high} days to its recorded-fault level. A range, not a date.`;
+        : f.high <= 0.5
+          ? "Trend estimate: at its recorded-fault level today."
+          : `Trend estimate: ${f.low}–${f.high} days to its recorded-fault level. A range, not a date.`;
     case "at_fault_level":
       return "Already sounds like its recorded faulty clips.";
     case "no_trend":

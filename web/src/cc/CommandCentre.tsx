@@ -2,7 +2,7 @@
 // the centre (secondary charts in a drawer under it), and the picked machine (or what waits for the owner) on
 // the right. The full telemetry table lives on Live Telemetry. Every number comes from /api/cc/state or the live WebSocket.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { post, useLive, useMeta } from "../api";
+import { post, signIn, useLive, useMeta, useVisitor } from "../api";
 import type { View } from "../scene/CameraRig";
 import { useReducedMotion } from "../theme";
 import { useCC, withHealth, type CCState } from "./data";
@@ -68,7 +68,7 @@ export function CommandCentre() {
   };
   useEffect(() => {
     if (!playing) return;
-    const t = setInterval(() => void post("/api/step", { n: 1 }), 2500);
+    const t = setInterval(() => post("/api/step", { n: 1 }).catch(() => setPlaying(false)), 2500);
     return () => clearInterval(t);
   }, [playing]);
   // optional: fly to a machine the moment it becomes urgent
@@ -220,6 +220,7 @@ function TopBar({
 }) {
   const k = s.kpis;
   const [bell, setBell] = useState(false);
+  const visitor = useVisitor();
   const pending = s.approvals.filter((a) => a.status === "requested");
   return (
     <header className="cc-top">
@@ -259,7 +260,8 @@ function TopBar({
         <Kpi label="agents" value={k.agents_active} cls="acc" />
         <button
           className={`cc-link ${k.link_up ? "ok" : "crit"}`}
-          onClick={() => void post("/api/link", { up: !k.link_up })}
+          disabled={visitor}
+          onClick={() => post("/api/link", { up: !k.link_up }).catch(() => undefined)}
           title={`cloud link (switch to test a cut) · ${k.sync.events_waiting + live.pending} events waiting to sync`}
         >
           <Icon name="link" size={14} />
@@ -267,20 +269,32 @@ function TopBar({
         </button>
       </div>
       <div className="cc-top-r">
-        <button
-          className={`cc-mode ${playing ? "on" : ""}`}
-          onClick={() => onPlay(!playing)}
-          title="advance the demo clock: one reading every 2.5 s"
-        >
-          DEMO · {playing ? "pause" : "play"} readings
-        </button>
-        <button
-          className="cc-ico"
-          onClick={() => void post("/api/step", { n: 1 })}
-          title="next reading (demo clock)"
-        >
-          +1
-        </button>
+        {visitor ? (
+          <button
+            className="cc-mode"
+            onClick={() => void signIn()}
+            title="only the owner can play the demo clock"
+          >
+            DEMO · view only
+          </button>
+        ) : (
+          <>
+            <button
+              className={`cc-mode ${playing ? "on" : ""}`}
+              onClick={() => onPlay(!playing)}
+              title="advance the demo clock: one reading every 2.5 s"
+            >
+              DEMO · {playing ? "pause" : "play"} readings
+            </button>
+            <button
+              className="cc-ico"
+              onClick={() => post("/api/step", { n: 1 }).catch(() => undefined)}
+              title="next reading (demo clock)"
+            >
+              +1
+            </button>
+          </>
+        )}
         <span className="cc-clock mono small muted" title="demo factory clock">
           {s.clock.replace("T", " ")}
         </span>
@@ -340,12 +354,13 @@ function Kpi({ label, value, cls = "" }: { label: string; value: string | number
 
 function User() {
   const [me, setMe] = useState<{ role: string; demo: boolean; name: string } | null>(null);
+  const visitor = useVisitor(); // asks again after the owner's code
   useEffect(() => {
     fetch("/api/cc/me")
       .then((r) => (r.ok ? r.json() : null))
       .then(setMe)
       .catch(() => setMe(null));
-  }, []);
+  }, [visitor]);
   return (
     <button className="cc-user small" onClick={() => (location.hash = "settings")} title="account">
       <Icon name="user" size={15} />

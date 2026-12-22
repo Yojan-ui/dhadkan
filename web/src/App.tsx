@@ -11,8 +11,10 @@ import { FanTrialScreen } from "./screens/FanTrial";
 import { ModulesScreen } from "./screens/Modules";
 import { MachineTwinScreen } from "./machine/MachineTwin";
 import { LazyMotion, domAnimation } from "framer-motion";
-import { get, post, store, useConnected, useLive, useMeta, type Machine, type PastReading } from "./api";
+import { get, store, useConnected, useLive, useMeta, type Machine, type PastReading } from "./api";
+import { SceneGuard } from "./scene/SceneGuard";
 import type { View } from "./scene/CameraRig";
+import { saved } from "./saved";
 import { fmtClock, fmtT, inr, twinState, usePhone, useReducedMotion, useTouch } from "./theme";
 import { ApprovalBar } from "./ui/ApprovalBar";
 import { Attention, sortByAttention } from "./ui/Attention";
@@ -97,10 +99,10 @@ function Main() {
   const touch = useTouch();
   const reduced = useReducedMotion();
   // phones open on the plain list; the light 3D factory is one tap away and only then downloaded
-  const [phone3d, setPhone3d] = useState(() => localStorage.getItem("dhadkan.phoneView") === "3d");
+  const [phone3d, setPhone3d] = useState(() => saved("dhadkan.phoneView") === "3d");
   const pickPhoneView = (on: boolean) => {
     setPhone3d(on);
-    localStorage.setItem("dhadkan.phoneView", on ? "3d" : "list");
+    saved("dhadkan.phoneView", on ? "3d" : "list");
   };
   const [view, setView] = useState<View>(() => {
     const m = new URLSearchParams(location.search).get("m"); // ?m=B-F1 opens a machine directly
@@ -264,9 +266,7 @@ function Main() {
     step: sel ? step : undefined,
     play: sel ? play : undefined,
     live: sel ? live : undefined,
-    replay: () => {
-      if (state) post("/api/replay", { on: !state.replay.on });
-    },
+    demo: () => setDrawer((d) => (d === "demo" ? null : "demo")),
   });
 
   // the guide opens by itself on the first visit (not when a phone arrives from the QR to record)
@@ -367,20 +367,22 @@ function Main() {
         </div>
         {phone3d ? (
           <main className="stage">
-            <Suspense fallback={<div className="skel scene-skel" aria-label="loading the 3D view" />}>
-              <Scene
-                state={state}
-                machines={machines}
-                meta={meta}
-                view={view}
-                reduced={reduced}
-                hover={hover}
-                onHover={setHover}
-                onView={setView}
-                lite
-                touch
-              />
-            </Suspense>
+            <SceneGuard>
+              <Suspense fallback={<div className="skel scene-skel" aria-label="loading the 3D view" />}>
+                <Scene
+                  state={state}
+                  machines={machines}
+                  meta={meta}
+                  view={view}
+                  reduced={reduced}
+                  hover={hover}
+                  onHover={setHover}
+                  onView={setView}
+                  lite
+                  touch
+                />
+              </Suspense>
+            </SceneGuard>
             {right && (
               <section className={`sheet ${sheetFull ? "full" : ""}`} aria-label={sel ? sel.name : "panel"}>
                 <button
@@ -442,22 +444,24 @@ function Main() {
           onHover={setHover}
         />
         <main className="stage">
-          <Suspense fallback={<div className="skel scene-skel" aria-label="loading the 3D view" />}>
-            <Scene
-              state={state}
-              machines={machines}
-              meta={meta}
-              view={view}
-              reduced={reduced}
-              hover={hover}
-              onHover={setHover}
-              onView={setView}
-              touch={touch}
-              lite={
-                touch
-              } /* tablets and phones held sideways: the phone's lighter 3D, not the laptop's effects */
-            />
-          </Suspense>
+          <SceneGuard>
+            <Suspense fallback={<div className="skel scene-skel" aria-label="loading the 3D view" />}>
+              <Scene
+                state={state}
+                machines={machines}
+                meta={meta}
+                view={view}
+                reduced={reduced}
+                hover={hover}
+                onHover={setHover}
+                onView={setView}
+                touch={touch}
+                lite={
+                  touch
+                } /* tablets and phones held sideways: the phone's lighter 3D, not the laptop's effects */
+              />
+            </Suspense>
+          </SceneGuard>
         </main>
         <div className="right" aria-hidden={!right}>
           {right}
@@ -495,7 +499,11 @@ function TopBar({
     (m) => m.operating?.running === false || m.operating?.sensor === "lost",
   ).length;
   const rupees = state.machines.reduce((a, m) => a + m.rupees_at_risk, 0);
-  const leg = state.route?.legs[0];
+  const legs = state.route?.legs ?? [];
+  const next = legs.find((l) => !l.passed);
+  const unanswered = (l: (typeof legs)[number]) =>
+    state.messages.some((x) => x.machine === l.machine && x.approved === null);
+  const leg = next ?? legs.find(unanswered); // no visit left on the clock: the one nobody answered in time
   const legMachine = leg && state.machines.find((m) => m.id === leg.machine);
   const legFactory = leg && meta.factories.find((f) => f.id === leg.factory);
   const replay = state.replay;
@@ -573,7 +581,7 @@ function TopBar({
                 </span>
                 <span className="kpi-label">
                   {leg
-                    ? `${state.route?.technician.split(" ")[0]}'s next stop · ${fmtClock(leg.arrive)}`
+                    ? `${next ? `${state.route?.technician.split(" ")[0]}'s next stop` : "visit missed"} · ${fmtClock(leg.arrive)}`
                     : "technician"}
                 </span>
               </div>

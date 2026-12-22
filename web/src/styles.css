@@ -1858,6 +1858,13 @@ body:has(.lite) {
     font-size: 21px;
   }
 }
+/* no room for the next stop beside the buttons: it stays in the machine's panel */
+@media (max-width: 1360px) {
+  .kpi-sep + .kpi.wide,
+  .kpi-sep:has(+ .kpi.wide) {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .brand-mark,
   .sim-chip i {
@@ -2082,15 +2089,13 @@ body:has(.lite) {
     padding: 0 12px;
   }
   .kpis {
-    gap: 16px;
+    gap: 12px;
+  }
+  .kpi-sep {
+    display: none;
   }
   .kpi-num {
     font-size: 20px;
-  }
-  .kpi.wide,
-  .kpi.wide + .kpi-sep,
-  .kpi-sep:has(+ .kpi.wide) {
-    display: none;
   }
   .body,
   .body.with-right {

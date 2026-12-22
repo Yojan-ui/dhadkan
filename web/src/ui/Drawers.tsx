@@ -4,6 +4,7 @@ import { useState } from "react";
 import { m as anim } from "framer-motion";
 import { post, type Meta, type State } from "../api";
 import { fmtT } from "../theme";
+import { OwnerOnly } from "./bits";
 import { alertWord } from "./Diagnosis";
 
 export function Drawer({
@@ -41,7 +42,15 @@ export function Drawer({
   );
 }
 
-export function Operator({ state, meta }: { state: State; meta: Meta }) {
+export function Operator(p: { state: State; meta: Meta }) {
+  return (
+    <OwnerOnly>
+      <OperatorButtons {...p} />
+    </OwnerOnly>
+  );
+}
+
+function OperatorButtons({ state, meta }: { state: State; meta: Meta }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -59,7 +68,8 @@ export function Operator({ state, meta }: { state: State; meta: Meta }) {
         setBusy(null);
       }
     };
-  const lock = state.replay.on || busy !== null;
+  const demo = state.replay.on || state.demo.on;
+  const lock = demo || busy !== null;
   const lab = state.pending_label;
   const B = (p: {
     name: string;
@@ -74,9 +84,12 @@ export function Operator({ state, meta }: { state: State; meta: Meta }) {
   );
   return (
     <div className="ops">
-      {state.replay.on && (
+      {demo && (
         <p className="small accent">
-          Demo replay is running ({fmtT(state.replay.t)}, {state.replay.phase}). Switch it off to use these.
+          {state.replay.on
+            ? `The 14-day story is running (${fmtT(state.replay.t)}, ${state.replay.phase}).`
+            : "Demo mode is running."}{" "}
+          Stop it to use these.
         </p>
       )}
       <div className="row gap">
