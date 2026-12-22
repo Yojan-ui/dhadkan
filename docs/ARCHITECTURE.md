@@ -126,8 +126,13 @@ is never resized or re-scaled live, no shader is built at the moment of an alert
 no detail thinner than a pixel, and a canvas the browser takes away is built again (`Guard`, same file).
 Measured in a headless
 browser at 1512x860, three runs of each build in turns: 2.0 to 2.7 ms of page work per frame (2.6 to 3.5 ms before
-the rig), 5 KB sent to the graphics card per frame (52 KB before), 269 draw calls, 0.97 M triangles over all passes
-(0.66 M before). `?debug` shows the frame rate on a real screen.
+the rig), 5 KB sent to the graphics card per frame (52 KB before), 260 draw calls, 0.96 M triangles over all passes.
+
+Speed on a real graphics card (Apple M4, 1512x982 at 2x, headless Chrome, 22 Dec 2026): the whole factory view ran at
+53 frames a second and now holds 60, no frame over 17 ms. Three things did it: the contact shadows no longer redraw
+the see-through pieces (`plainShadows`), the effects' output buffer is not edge-smoothed a second time (`plainOutput`),
+and nothing over the 3D uses a CSS blur. On 120 Hz and faster screens `Pace` draws every second beat, because an
+uneven 95 frames a second looks worse than an even 60. `?debug` shows the frame rate on a real screen.
 
 ## Command centre and agents (2026-11-16)
 

@@ -8,7 +8,7 @@
   --alert: #fe5101;
   --ink: #ffffff;
   --muted: #8a8a8a;
-  --panel: rgba(20, 21, 23, 0.78);
+  --panel: rgba(20, 21, 23, 0.9);
   --line: rgba(255, 255, 255, 0.18);
   position: fixed;
   inset: 0;
@@ -198,7 +198,6 @@
   border: 1px solid var(--line);
   white-space: nowrap;
   font-size: 12px;
-  backdrop-filter: blur(6px);
 }
 .mt-tip b {
   font-size: 13px;
@@ -245,7 +244,6 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px 12px;
-  backdrop-filter: blur(8px);
 }
 .mt-panel > header {
   display: flex;

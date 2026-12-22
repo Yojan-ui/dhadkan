@@ -1362,7 +1362,6 @@ body:has(.lite) {
 }
 .scene-tools .btn {
   background: rgba(18, 20, 23, 0.88);
-  backdrop-filter: blur(4px);
 }
 .tiny {
   font-size: 11px;
@@ -1624,7 +1623,7 @@ body:has(.lite) {
   --line2: #3a3733;
   --ok: #3fb26f;
   --watch: #e3a23b;
-  --glass: rgba(14, 13, 12, 0.72);
+  --glass: rgba(16, 15, 14, 0.86); /* no blur behind it: over the moving 3D a blur is redrawn every frame */
 }
 .app.desk .top {
   height: 60px;
@@ -1755,12 +1754,10 @@ body:has(.lite) {
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   background: var(--glass);
-  backdrop-filter: blur(10px) saturate(1.2);
 }
 .scene-tools .btn {
   border: 0;
   background: transparent;
-  backdrop-filter: none;
   border-radius: 7px;
   padding: 6px 12px;
   color: #d9d4cc;
@@ -1793,7 +1790,6 @@ body:has(.lite) {
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 999px;
   background: var(--glass);
-  backdrop-filter: blur(10px);
 }
 .sim-chip {
   display: inline-flex;
@@ -1803,7 +1799,6 @@ body:has(.lite) {
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 999px;
   background: var(--glass);
-  backdrop-filter: blur(10px);
   color: #bdb7ad;
   font-size: 11px;
   letter-spacing: 0.04em;
@@ -1818,21 +1813,18 @@ body:has(.lite) {
 }
 .shed-label {
   background: var(--glass);
-  backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 8px;
   padding: 5px 11px;
 }
 .mtag {
   background: var(--glass);
-  backdrop-filter: blur(6px);
   border-color: rgba(255, 255, 255, 0.09);
   border-radius: 6px;
   padding: 3px 8px;
 }
 .alert-tag {
   background: rgba(20, 10, 6, 0.85);
-  backdrop-filter: blur(6px);
   border-radius: 6px;
   padding: 4px 9px;
   box-shadow: 0 0 18px rgba(254, 81, 1, 0.35);
@@ -2178,15 +2170,6 @@ body:has(.lite) {
 @media (max-width: 420px) {
   .phone-qr {
     grid-template-columns: 1fr;
-  }
-}
-
-/* touch screens: a blur behind a panel over the moving 3D is redrawn every frame and makes phones stutter;
-   the panels are near-opaque already, so they simply drop it */
-@media (pointer: coarse) {
-  * {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
   }
 }
 
