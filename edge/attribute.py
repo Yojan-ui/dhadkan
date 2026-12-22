@@ -32,8 +32,9 @@ assumption: measure it on site with `isolation`, which needs nothing but one mac
 Evaluation (main): a SIMULATED shed built from REAL machine recordings (DCASE 2020 / MIMII DUE demo clips). Each
 sensor hears its own machine plus every neighbour, faded with distance, plus diffuse SYNTHETIC shed noise as loud
 as the machine. One machine plays a real recorded fault. The rule's 3 cut-offs are TUNED on one shed (2 x 4 grid,
-seed 0) and then SCORED, frozen, on two different sheds never used for tuning (random layouts, other machine
-levels, sensor gains, noise and fault draws: seeds 1 and 2). Each case is 3 readings in a row, scored with the
+seed 0). Two more sheds (seeds 1, 2) were looked at while the rule was being written, so they are not a clean
+test. The headline is three FRESH sheds (seeds 3, 4, 5: random layouts, other machine levels, sensor gains, noise
+and fault draws), first simulated after the rule was frozen. All sheds draw from the same recordings. Each case is 3 readings in a row, scored with the
 live app's 2-of-3 rule. Before = each machine judged alone (today). After = with attribution.
 """
 
@@ -425,7 +426,7 @@ def tune(datasets: list[dict[str, Any]]) -> tuple[Rule, list[dict[str, Any]]]:
 
 
 def chart(res: dict[str, Any], path: Path = CHART) -> Path:
-    """Bars per isolation, before / after, on the HELD-OUT sheds."""
+    """Bars per isolation, before / after, on the FRESH sheds."""
     w, h, pad = 900, 340, 56
     isos = list(res)
     groups = [("Loud fault: right machine named", "louder_fault", "right_machine"),
@@ -458,8 +459,8 @@ def chart(res: dict[str, Any], path: Path = CHART) -> Path:
         "orange = with attribution · x axis = isolation (how much quieter a neighbour 3 m away is at a sensor)</text>"
     )
     out.append(
-        f'<text x="{pad}" y="{h - 12}" font-size="10" fill="#888">HELD-OUT simulated sheds (rule tuned on a '
-        "different one), REAL DCASE/MIMII recordings, SYNTHETIC shed noise and events, 2-of-3 rule. "
+        f'<text x="{pad}" y="{h - 12}" font-size="10" fill="#888">3 NEW simulated sheds (made after the rule was '
+        "frozen), REAL DCASE/MIMII recordings, SYNTHETIC shed noise and events, 2-of-3 rule. "
         "Record: docs/runs/attribute_*.json</text>"
     )
     svg = (
@@ -490,20 +491,21 @@ def main(argv: list[str] | None = None) -> Path:
     res_fresh = score(fresh_ds, RULE)
     run_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     rec = {"run_id": run_id, "what": "which-machine test (edge/attribute.py)",
-           "shed": "SIMULATED: 7 real machines; tuning shed = 2 x 4 grid 3 m apart (seed 0); held-out sheds = random "
-                   "layouts in a 15 x 9 m shed, >= 2 m apart (seeds 1, 2), with their own machine levels, sensor "
-                   "gains, noise and fault draws",
+           "shed": "SIMULATED: 7 real machines; tuning shed = 2 x 4 grid 3 m apart (seed 0); the others = random "
+                   "layouts in a 15 x 9 m shed, >= 2 m apart, with their own levels, gains, noise and fault draws. "
+                   "checked = seeds 1, 2 (looked at while writing the rule); fresh = seeds 3, 4, 5 (first simulated "
+                   "after the rule was frozen). All sheds draw from the same recordings",
            "machines": list(noise_mix.units()), "shed_noise": f"SYNTHETIC diffuse, {SHED_SNR_DB:+g} dB vs the machine",
            "shed_event": "SYNTHETIC generator drone + rumble, +6 dB, about equal at every sensor",
            "detector": chosen(), "readings": "3 in a row per case, 2-of-3 rule", "louder_fault_db": LOUD_FAULT_DB,
            "grid_search": GRID_SEARCH, "picked": asdict(picked), "shipped": asdict(RULE),
-           "tuning_trials": trials, "tuning_shed": res_tune, "held_out": res_held, "held_out_shipped_rule": res_ship,
+           "tuning_trials": trials, "tuning_shed": res_tune, "checked": res_checked, "fresh": res_fresh,
            "seconds": round(time.time() - t0, 1)}  # fmt: skip
     RUNS.mkdir(parents=True, exist_ok=True)
     out = RUNS / f"attribute_{run_id}.json"
     out.write_text(json.dumps(rec, indent=1), encoding="utf-8")
     chart(res_fresh)
-    print(json.dumps({"picked": asdict(picked), "held_out_shipped_rule": res_ship}, indent=1))
+    print(json.dumps({"picked": asdict(picked), "fresh": res_fresh}, indent=1))
     print(f"wrote {out.relative_to(ROOT)} and {CHART.relative_to(ROOT)}")
     return out
 

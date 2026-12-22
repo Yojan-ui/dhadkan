@@ -125,7 +125,7 @@ def assess(
             strong = [
                 float(h["risk"]) for h in scored[-policy.n :] if policy.strong(h["risk"], h.get("agree"))
             ]
-            med = float(np.median(strong))
+            med = float(np.median(strong or recent))  # none is "strong" when the streak rule alarmed
     severity = ("none" if not persistent else "severe" if med >= a["severe"] else "marked" if med >= a["marked"]
                 else "mild")  # fmt: skip
     status_rul = (rul or {}).get("status")
@@ -167,6 +167,9 @@ def assess(
         )
     if any(h.get("after_gap") for h in scored[-a["recent"] :]):
         reasons.append("machine restarted after a long stop; the first readings after a restart often differ")
+    if persistent and (decision or {}).get("single_view"):
+        reasons.append("only one detector changed (for example only louder): a planned load or speed change "
+                       "looks the same, ask the owner")  # fmt: skip
     if noisy_shed:
         reasons.append("the whole spectrum got louder evenly: more likely background noise than this machine")
     if shed_wide:
