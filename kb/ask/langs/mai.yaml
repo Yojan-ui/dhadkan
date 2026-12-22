@@ -89,7 +89,7 @@ buttons:
   stop_it: "की अहाँ {m} बंद कऽ सकैत छी?"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [किएक, कियैक, किए, kiyaik, kiyek]
-  when: [कहिया, kahiya]
+  when: [कहिया, kahiya, कोन दिन]
   howlong: [कतेक दिन, कते दिन, कतेक समय, कतेक काल, कतेक देर, कतेक घंटा, katek din]
   howmuch: [कतेक, कते, katek]
   where: [कतए, कतय, कत्त]
@@ -106,7 +106,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   until: [धरि, dhari]
   break: [खराब हो, टूट, बन्न भ जाएत]
   fault: [खराबी, दिक्कत, गड़बड़, गड़बड़ी, की भेल, खराब अछि, ki bhel, kharab achi]
-  ok: [ठीक अछि, नीक, ठीक छै, thik achi, neek]
+  ok: [ठीक अछि, नीक, ठीक छै, thik achi, neek, ठीक चल]
   status: [केहन, हाल, kehan]
   alert: [खतरा, लाल]
   worst: [पहिने, सभसँ पहिने, सभसँ खराब, जरूरी, pahine]

@@ -89,7 +89,7 @@ buttons:
   stop_it: "केह् तुस {m} बंद करी सकदे ओ?"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [कीऽ, की जे, कैह्ली, की लेई, kaihli]
-  when: [कदूं, कदुं, kadun]
+  when: [कदूं, कदुं, kadun, कुस दिन]
   howlong: [किन्ने दिन, कितने दिन, किन्ना चिर, किन्ना समां, किन्ने घैंटे, kinne din]
   howmuch: [किन्ना, किन्ने, किन्नी, kinna]
   where: [कुत्थें, कुत्थै, kuthe]
@@ -106,7 +106,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   until: [तगर, तोड़ी, tagar]
   break: [खराब हो, टुट्ट, बंद होई जाह्ग]
   fault: [खराबी, दिक्कत, गड़बड़, केह् होआ, केह होआ, के होआ, खराब ऐ, केह् खराबी, keh hoa]
-  ok: [ठीक ऐ, ठीक न, अच्छी, बधिया, thik ai]
+  ok: [ठीक ऐ, ठीक न, अच्छी, बधिया, thik ai, खरी चला, ठीक चल]
   status: [कनेही, हाल, किस हाल, कैसी]
   alert: [खतरा, लाल]
   worst: [पैह्लें, पैहलें, सारें शा पैह्लें, सारें शा खराब, जरूरी]
@@ -125,7 +125,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   startmachine: [चालू कर, शुरू कर]
   stopeffect: [होर केह् रुक, होर केह्ड़ी, दूई मशीन]
   risk: [नकसान, नुकसान, घाटा]
-  do: [केह् करां, केह करां, केह् करना, के करां, keh karan]
+  do: [केह् करां, केह करां, केह् करना, के करां, keh karan, के करना]
   overall: [सब ठीक, सारियां मशीनां, सब किश ठीक, sab thik]
   machine: [मशीन]
   factory: [कारखाना]

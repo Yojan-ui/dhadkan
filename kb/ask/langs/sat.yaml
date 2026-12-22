@@ -74,7 +74,7 @@ buttons:
   alerts: "ᱚᱠᱟ ᱢᱮᱥᱤᱱ ᱨᱮ ᱫᱷᱤᱭᱟᱱ ᱮᱢ ᱦᱩᱭᱩᱜᱼᱟ?"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [ᱪᱮᱫᱟᱜ, ᱪᱮᱫᱟᱹᱜ, ᱪᱮᱫ ᱤᱭᱟᱹᱛᱮ, cedak, chedak]
-  when: [ᱛᱤᱥ, ᱛᱤᱱ ᱨᱮ, tis]
+  when: [ᱛᱤᱥ, ᱛᱤᱱ ᱨᱮ, tis, ᱚᱠᱟ ᱢᱟᱦᱟᱸ]
   howlong: [ᱛᱤᱱᱟᱹᱜ ᱢᱟᱦᱟᱸ, ᱛᱤᱱᱟᱹᱜ ᱫᱤᱱ, ᱛᱤᱱᱟᱹᱜ ᱚᱠᱛᱚ, ᱛᱤᱱᱟᱹᱜ ᱜᱷᱚᱰᱤ, ᱛᱤᱱ ᱢᱟᱦᱟᱸ, tinak maha, tinak din]
   howmuch: [ᱛᱤᱱᱟᱹᱜ, ᱛᱤᱱᱟᱜ, tinak]
   where: [ᱚᱠᱟ ᱨᱮ, ᱚᱠᱟᱨᱮ, okare]

@@ -89,7 +89,7 @@ buttons:
   stop_it: "भवान् {m} स्थगयितुं शक्नोति किम्?"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [किमर्थम्, किमर्थं, कुतः एवम्, कस्मात्, कारणम्, कारणं, kimartham]
-  when: [कदा, kada]
+  when: [कदा, kada, कस्मिन् दिने]
   howlong: [कति दिनानि, कियन्तं कालम्, कियत्कालम्, कियत्कालं, कियान् कालः, कति घण्टाः, कियान् समयः, kati dinani]
   howmuch: [कियत्, कियान्, कति, kiyat, kiyan]
   where: [कुत्र, kutra]
@@ -98,7 +98,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   howto: [कथम्, कथं, katham]
   whatis: [नाम किम्, इत्युक्ते किम्]
   cost: [व्ययः, व्यय, मूल्यम्, मूल्य, धनम्, धन, रूप्यक, vyayah]
-  repair: [समीकर, समीकरण, संस्कार, जीर्णोद्धार, मरम्मत, सुधार]
+  repair: [समीकर, समीकरण, संस्कार, जीर्णोद्धार, मरम्मत, सुधार, संशोधन]
   replace: [परिवर्तनीय, नूतन, नवीन]
   wait: [न समीक, असमीकृत, यदि न समीक, त्यजामि, विलम्ब, प्रतीक्ष]
   run: [चालयितुं, चालयेयम्, चालयामि, चालयितुम्]

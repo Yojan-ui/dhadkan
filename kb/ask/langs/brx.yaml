@@ -76,7 +76,7 @@ buttons:
   stop_it: "नोंथाङा {m} बन्द खालामनो हागौ नामा?"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [मानो, मा थाखाय, मानोनो, manw, mano]
-  when: [माब्ला, mabla]
+  when: [माब्ला, mabla, बबे साना]
   howlong: [बेसेबां सान, बेसे सान, बेसेबां सम, बेसेबां घन्टा, beseba san]
   howmuch: [बेसेबां, बेसे, beseba]
   where: [बबेयाव, बबेहा, बबेवाव]

@@ -89,7 +89,7 @@ buttons:
   stop_it: "का तुमन {m} बंद कर सकथव?"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [काबर, काबर कि, kabar]
-  when: [कब, कब तक आही]
+  when: [कब, कब तक आही, कोन दिन]
   howlong: [कतका दिन, कतेक दिन, कतका समय, कतका बेर, कतका घंटा, kataka din, katka din]
   howmuch: [कतका, कतेक, katka]
   where: [कहाँ, कहां, कोन जगा]
@@ -106,7 +106,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   until: [तक, तलक, ले चल]
   break: [खराब हो, टूट, बंद हो जाही]
   fault: [खराबी, दिक्कत, गड़बड़, का होगे, काय होगे, का होगिस, खराब हे, का खराबी, ka hoge]
-  ok: [ठीक हे, बने हे, बने, बढ़िया, thik he]
+  ok: [ठीक हे, बने हे, बने, बढ़िया, thik he, बने चलत, ठीक चल]
   status: [कइसे हे, हाल, कइसन]
   alert: [खतरा, लाल]
   worst: [पहिली, पहली, सबले पहिली, सबले खराब, जरूरी, pahili]

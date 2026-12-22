@@ -89,7 +89,7 @@ buttons:
   stop_it: "ڇا توهان {m} بند ڪري سگهو ٿا؟"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [ڇو, ڇاڪاڻ, سبب, chho]
-  when: [ڪڏهن, kadhen]
+  when: [ڪڏهن, kadhen, ڪهڙي ڏينهن]
   howlong: [ڪيترا ڏينهن, گھڻا ڏينهن, ڪيترو وقت, گھڻو وقت, ڪيترو عرصو, ڪيترا ڪلاڪ, ketra deenhan]
   howmuch: [ڪيترو, ڪيترا, ڪيتري, گھڻو, گهڻو, گھڻا, ketro]
   where: [ڪٿي, kithe]
@@ -106,7 +106,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   until: [تائين, taeen]
   break: [خراب ٿي وي, خراب ٿيندي, ٽٽ, بند ٿي وي]
   fault: [خرابي, مسئلو, خراب, ڇا ٿيو, گڙٻڙ, نقص, cha thyo]
-  ok: [ٺيڪ آهي, ٺيڪ آهن, سٺي, صحيح, theek ahe]
+  ok: [ٺيڪ آهي, ٺيڪ آهن, سٺي, صحيح, theek ahe, ٺيڪ هل]
   status: [ڪيئن آهي, حال, حالت, kian ahe]
   alert: [خطرو, خطري, ڳاڙهي, ڳاڙهو]
   worst: [پهريان, سڀ کان پهريان, سڀ کان خراب, ضروري, توجهه]

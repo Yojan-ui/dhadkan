@@ -122,6 +122,12 @@ def _pick(
         if best.id == "cause" and not _same_thing(q, best, True):
             best = hits["why"]
         odds = max(odds, p["why"] + p["status"] + (p["cause"] if best.id == "why" else 0))
+    if q.lang and named and best.id in ("cost_wait", "risk_money"):  # "how much do I lose": either answers it
+        odds = max(odds, p["cost_wait"] + p["risk_money"])
+    if q.lang and named and "ok" in q.concepts and q.concepts <= _FINE:
+        return hits["status"], ranked  # "is Pump 1 running well?", also with a word for "running" we do not know
+    if best.id == "run_until" and not named and not q.concepts & _RUNS:
+        return None, ranked  # "will it rain tomorrow?": a day alone is not about a machine
     if q.lang and {"stopmachine", "startmachine"} & q.concepts and "dhadkan" in q.concepts:
         return hits["can_it_stop"], ranked  # "can Dhadkan stop the machine?"
     if {"stopmachine", "startmachine"} & q.concepts and best.id in ("stop_it", "do_now"):
@@ -146,11 +152,15 @@ def _pick(
         if not near:
             return None, ranked
         best = max(near, key=lambda h: h.mix + p[h.id] + 0.2 * (open_ and h.needs == "machine"))
-    elif (strange := classify.odd(q)) and (odds < VERY or not (named or (q.lang and _enough(q, strange)))):
+    elif (strange := classify.odd(q)) and (odds < (0.8 if q.lang else VERY) or not (named or (q.lang and _enough(q, strange)))):
         return None, ranked
     if not _same_thing(q, best, named or q.refers) or (odds < VERY and search.pulls_away(q, best)[0] > PULL):
         return None, ranked
     return best, ranked
+
+
+_FINE = words.QUESTION | {"ok", "machine", "pump", "loom", "fan", "mill", "run", "left", "work", "status"}
+_RUNS = frozenset({"run", "left", "until", "break", "ok", "wait", "safe", "stopmachine", "machine"})
 
 
 def _enough(q: Parsed, strange: list[str]) -> bool:

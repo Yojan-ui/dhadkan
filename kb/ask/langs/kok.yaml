@@ -89,7 +89,7 @@ buttons:
   stop_it: "तुमी {m} बंद करूंक शकतात?"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [कित्याक, किद्याक, कारण, kityak, kiteak]
-  when: [केन्ना, kenna]
+  when: [केन्ना, kenna, कसल्या दिसा]
   howlong: [कितले दीस, कितलो वेळ, कितलीं वरां, कितलो काळ, kitle dis, kitlo vell]
   howmuch: [कितलो, कितले, कितली, कितलें, कितलीं, kitlo, kitle]
   where: [खंय, khoim]
@@ -102,7 +102,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   replace: [बदलप, बदलचो, नवो, नवें, नवी]
   wait: [दुरुस्त करिना, दुरुस्त केलें ना, दुरुस्त ना, करिनासतना, तशेंच सोडल्यार, सोडल्यार, रावल्यार]
   run: [चलोव, चलयतां, चलयत, वापर, chalov]
-  left: [चलतली, टिकतली, चलता आसतली, उरल्यात, chaltali]
+  left: [चलतली, टिकतली, चलता आसतली, उरल्यात, chaltali, चलतलें, चलतलो, तिगतलें]
   until: [मेरेन, पर्यान, meren]
   break: [बिगडटली, बिगडत, मोडत, बंद पडटली]
   fault: [बिघाड, त्रास, समस्या, कितें जालां, कितें जालें, कितें जालो, बिगडलां, बिगडल्या, प्रॉब्लेम, kitem zalam, kitem zalem]

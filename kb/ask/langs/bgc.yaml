@@ -89,7 +89,7 @@ buttons:
   stop_it: "के थम {m} बंद कर सको सो?"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [क्यूँ, क्यूं, क्यां तैं, kyun]
-  when: [कद, kad]
+  when: [कद, kad, किस दिन]
   howlong: [कितने दिन, कितणे दिन, कितणी देर, कितणा टेम, कितणे घंटे, kitne din, kitne din]
   howmuch: [कितणा, कितणी, कितणे, kitna]
   where: [कड़ै, कित, kade]
@@ -106,7 +106,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   until: [ताहीं, ताईं, तक, tahi]
   break: [खराब हो, टूट, बंद हो]
   fault: [खराबी, दिक्कत, गड़बड़, के होया, के होग्या, के हो ग्या, खराब सै, के खराबी, ke hoya]
-  ok: [ठीक सै, बढ़िया, आच्छी, thik sai]
+  ok: [ठीक सै, बढ़िया, आच्छी, thik sai, ठीक चल]
   status: [किसी सै, हाल, किसा सै, kisi sai]
   alert: [खतरा, लाल]
   worst: [पहल्यां, पहलां, सबतै पहल्यां, सबतै खराब, जरूरी]

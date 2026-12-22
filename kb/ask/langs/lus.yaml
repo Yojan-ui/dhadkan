@@ -74,7 +74,7 @@ buttons:
   alerts: "Eng machine-te nge ngaihven ngai?"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [engvangin, engvang in, enga vangin, engati nge, engatinge, engah, chhan]
-  when: [engtikah, engtik ah, engtik, enghun ah]
+  when: [engtikah, engtik ah, engtik, enghun ah, eng ni]
   howlong: [ni engzat, ni eng zat, eng chen, engchen, hun eng chen, darkar engzat, eng tia rei, rei engzat]
   howmuch: [engzat, eng zat, engja]
   where: [khawiah, khawi ah, khawilai]
@@ -122,7 +122,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   loose: [thawl]
   hot: [sa]
 grammar:  # small words that carry no meaning here, days, numbers, and the kinds of machine
-  small: [a, an, ka, i, nge, ni, nih, em, ang, la, hi, chu, ah, in, leh, atan, ta, tan, tur, awm, ka ta, min, mi, he, hemi, kha, saw, tunah, tuna, vawiin, ngai, duh, theih, thei, tih, rawh, hrilh, ka pu, pu, eng, enge, na, nan, te, hian, ve, chuan, loh, lo, rawh le, siamna atan, khan, mek, neih, neihin, dah, pe, lo kal, kan, kei, hei, pakhat, emaw, chungchang, atangin]
+  small: [a, an, ka, i, nge, ni, nih, em, ang, la, hi, chu, ah, in, leh, atan, ta, tan, tur, awm, ka ta, min, mi, he, hemi, kha, saw, tunah, tuna, vawiin, ngai, duh, theih, thei, tih, rawh, hrilh, ka pu, pu, eng, enge, na, nan, te, hian, ve, chuan, loh, lo, rawh le, siamna atan, khan, mek, neih, neihin, dah, pe, lo kal, kan, kei, hei, pakhat, emaw, chungchang, atangin, en, turin]
   not: [lo, loh]
   weekdays: [[thawhtanni], [thawhlehni], [nilaini], [ningani], [zirtawpni], [inrinni], [pathianni]]
   numbers: [[pakhat], [pahnih], [pathum], [pali], [panga], [paruk], [pasarih], [pariat], [pakua], [sawm]]

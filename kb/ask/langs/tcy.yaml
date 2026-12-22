@@ -89,7 +89,7 @@ buttons:
   stop_it: "ಈರ್ {m} ನ್ ಬಂದ್ ಮಲ್ಪುವರಾ?"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [ದಾಯೆ, ದಾಯೆಗ್, ಕಾರಣೊ, daye, dayeg]
-  when: [ಏಪ, ಏಪೊ, epa]
+  when: [ಏಪ, ಏಪೊ, epa, ಒವು ದಿನ]
   howlong: [ಏತ್ ದಿನ, ಏತ್ ಪೊರ್ತು, ಏತ್ ಸಮಯ, ಏತ್ ಗಂಟೆ, et dina, eth dina]
   howmuch: [ಏತ್, ಏತು, eth]
   where: [ಓಲು, ಒಲ್ಪ, olpa]
@@ -102,7 +102,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   replace: [ಬದಲ್, ಬದಲಾಪ, ಪೊಸ]
   wait: [ರಿಪೇರಿ ಮಲ್ಪಂದೆ, ರಿಪೇರಿ ಮಲ್ಪಾವಂದೆ, ಸರಿ ಮಲ್ಪಂದೆ, ಮಲ್ಪಂದೆ, ಮಲ್ಪಾವಂದೆ, ಬುಡ್ಂಡ, ಅಂಚೆನೆ ಬುಡ, ಕಾತ್ಂಡ, ತಡ, malpande]
   run: [ಓಡಾವ, ಓಡಾಪ, ನಡಪಾವ, ಗಳಸ, odavo]
-  left: [ಓಡುಂಡು, ನಡಪುಂಡು, ಬಾಳ್ವಿ, ಒರಿದ್, ಓಡು]
+  left: [ಓಡುಂಡು, ನಡಪುಂಡು, ಬಾಳ್ವಿ, ಒರಿದ್, ಓಡು, ಪೋವು, ಪೋಪುಂಡು, ಬಾಳುಂಡು]
   until: [ಮುಟ್ಟ, muta]
   break: [ಹಾಳಾಪು, ಕೆಡುವುಂಡು, ಪೊಲಿಯುಂಡು, ಉಂತುಂಡು]
   fault: [ಸಮಸ್ಯೆ, ತೊಂದರೆ, ದೋಷ, ದಾದ ಆತ್ಂಡ್, ದಾದ ಆಂಡ್, ದಾದಾತ್ಂಡ್, ಹಾಳಾತ್ಂಡ್, ಪ್ರಾಬ್ಲಂ, dada and, dada aand]

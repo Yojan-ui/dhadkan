@@ -36,9 +36,9 @@ def _starts(word: str, entry: str, least: int = 3) -> bool:
 
 
 def _alike(word: str, small: str) -> bool:
-    """Two forms of one small word: करवाईं and करवाने, کروں and کرو."""
+    """Two forms of one small word: करवाईं and करवाने. Four letters at least: بارش (rain) is no form of بارے (about)."""
     n = next((i for i, (a, b) in enumerate(zip(word, small, strict=False)) if a != b), min(len(word), len(small)))
-    return min(len(word), len(small)) >= 4 and n >= max(3, 0.6 * max(len(word), len(small)))
+    return min(len(word), len(small)) >= 4 and n >= max(4, 0.6 * max(len(word), len(small)))
 
 
 class _Reader:
@@ -179,6 +179,12 @@ class _Reader:
             self.p.kinds.append((k, None, t))
             return self.add("concept", i, 1, frozenset({AS_CONCEPT[k]}))
         cs = self.meaning(t)
+        if (n := self.period(t)) is not None:
+            if self.joined(n):
+                return 1
+        elif cs is None and self.doubled(i):  # "ચીં ચીં", "কিঁচকিঁচ": how a machine sounds
+            belt = any("belt" in (self.meaning(x) or ()) for x in self.ts)  # a belt that squeaks is slipping
+            return self.add("concept", i, 1 + self.at(i + 1).startswith(t), frozenset({"slip" if belt else "sound"}))
         if cs:
             if "repair" in cs and any(self.at(i + d) in f.neg for f in self.fam for d in (-2, -1, 1, 2)):
                 cs = frozenset({"wait"})  # "if I do not repair it"
@@ -188,6 +194,23 @@ class _Reader:
             base = next((f for f in words.forms(t) if vectors.known(f)), None) if t.isascii() else None
             self.p.units.append(Unit("word", base) if base else Unit("unknown", t))
         return 1
+
+    def period(self, t: str) -> int | None:
+        return None if t.isdigit() else self.unit(t)
+
+    def joined(self, days: int) -> bool:
+        """ "Which day" asks when, "how many months" asks how long: both are said in two words in most languages."""
+        last = self.p.units[-1] if self.p.units else None
+        new = {"which": "when", "howmuch": "howlong"}.get(min(last.concepts, default="")) if last else None
+        if new and last:
+            grease = any("grease" in (self.meaning(t) or ()) for t in self.ts)
+            self.p.units[-1] = Unit("concept", last.surface, frozenset({"often" if grease and new == "howlong" else new}))
+        return new is not None
+
+    def doubled(self, i: int) -> bool:
+        t = self.at(i)
+        half = len(t) // 2
+        return len(t) >= 2 and (self.at(i + 1).startswith(t) or (half >= 2 and t[:half] == t[half:]))
 
     def add(self, kind: str, i: int, n: int, cs: frozenset[str] = frozenset()) -> int:
         self.p.units.append(Unit(kind, " ".join(self.ts[i : i + n]), cs))

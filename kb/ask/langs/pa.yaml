@@ -147,9 +147,9 @@ buttons:
   machines: "ਇੱਥੇ ਕਿਹੜੀਆਂ ਮਸ਼ੀਨਾਂ ਹਨ?"
   phone_no: "ਕੀ ਫ਼ੋਨ ਨੰਬਰ ਮਿਲ ਸਕਦਾ ਹੈ?"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
-  why: [ਕਿਉਂ, ਕਾਰਨ, ਕਿਸ ਕਰਕੇ, kyon, kyu]
+  why: [ਕਿਉਂ, ਕਾਰਨ, ਕਿਸ ਕਰਕੇ, kyon, kyu, ਵਜ੍ਹਾ]
   when: [ਕਦੋਂ, ਕਿਸ ਦਿਨ, kadon, kado]
-  howlong: [ਕਿੰਨੇ ਦਿਨ, ਕਿੰਨਾ ਸਮਾਂ, ਕਿੰਨਾ ਟਾਈਮ, ਕਿੰਨੇ ਘੰਟੇ, ਕਿੰਨੀ ਦੇਰ, kinne din, kinna time, kinni der]
+  howlong: [ਕਿੰਨੇ ਦਿਨ, ਕਿੰਨਾ ਸਮਾਂ, ਕਿੰਨਾ ਟਾਈਮ, ਕਿੰਨੇ ਘੰਟੇ, ਕਿੰਨੀ ਦੇਰ, kinne din, kinna time, kinni der, ਕਿੰਨਾ ਚਿਰ]
   howmuch: [ਕਿੰਨ, kinna, kinne, kinni]
   where: [ਕਿੱਥੇ, kithe]
   who: [ਕੌਣ, ਕਿਸਨੂੰ, ਕਿਸ ਨੂੰ, kaun, kon]
@@ -159,9 +159,9 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   cost: [ਖਰਚ, ਖ਼ਰਚ, ਕੀਮਤ, ਪੈਸੇ, ਪੈਸਾ, ਰੁਪਏ, ਬਿੱਲ, kharcha, paise]
   repair: [ਠੀਕ ਕਰ, ਮੁਰੰਮਤ, ਰਿਪੇਅਰ, ਠੀਕ ਕਰਾ, thik kar, murammat]
   replace: [ਬਦਲਣ, ਬਦਲਾਉ, ਨਵਾਂ, ਨਵੀਂ, navi, badalni]
-  wait: [ਠੀਕ ਨਾ ਕਰ, ਠੀਕ ਨਹੀਂ ਕਰ, ਨਾ ਕਰਾ, ਨਾ ਕਰਵਾ, ਉਡੀਕ, ਬਾਅਦ ਵਿੱਚ, ਛੱਡ ਦ, na karaya]
+  wait: [ਠੀਕ ਨਾ ਕਰ, ਠੀਕ ਨਹੀਂ ਕਰ, ਨਾ ਕਰਾ, ਨਾ ਕਰਵਾ, ਉਡੀਕ, ਬਾਅਦ ਵਿੱਚ, ਛੱਡ ਦ, na karaya, ਇੱਦਾਂ ਹੀ, ਇਸੇ ਤਰ੍ਹਾਂ, ਏਦਾਂ ਹੀ]
   run: [ਚਲਾ, ਵਰਤ, chalana]
-  left: [ਚੱਲੇਗੀ, ਚੱਲੇਗਾ, ਚੱਲੂ, ਬਾਕੀ, challegi]
+  left: [ਚੱਲੇਗੀ, ਚੱਲੇਗਾ, ਚੱਲੂ, ਬਾਕੀ, challegi, ਕੱਢੇਗਾ, ਕੱਢੂ]
   until: [ਤੱਕ, ਤਕ, tak]
   break: [ਟੁੱਟ, ਖਰਾਬ ਹੋ ਜਾ, ਬੰਦ ਹੋ ਜਾ, tutt]
   fault: [ਖਰਾਬੀ, ਖਰਾਬ, ਸਮੱਸਿਆ, ਦਿੱਕਤ, ਨੁਕਸ, ਗੜਬੜ, ਕੀ ਹੋਇਆ, ਕੀ ਹੋ ਗਿਆ, ki hoya, kharabi, dikkat]
@@ -221,7 +221,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   voltage: [ਵੋਲਟੇਜ]
   safe: [ਸੁਰੱਖਿਅਤ]
 grammar:  # small words that carry no meaning here, days, numbers, and the kinds of machine
-  small: [ਹੈ, ਹਨ, ਹਾਂ, ਸੀ, ਕੀ, ਇਹ, ਉਹ, ਇਸ, ਉਸ, ਮੈਨੂੰ, ਮੇਰੀ, ਮੇਰਾ, ਮੇਰੇ, ਸਾਡੀ, ਮੈਂ, ਅਸੀਂ, ਦਾ, ਦੀ, ਦੇ, ਨੂੰ, ਨੇ, ਤੇ, ਵਿੱਚ, ਵਿਚ, ਤੋਂ, ਨਾਲ, ਲਈ, ਹੁਣ, ਅੱਜ, ਦੱਸੋ, ਦੱਸ, ਹੋਵੇਗਾ, ਹੋਵੇਗੀ, ਲੱਗੇਗਾ, ਲੱਗਣਗੇ, ਲੱਗੂ, ਚਾਹੀਦਾ, ਚਾਹੀਦੀ, ਕਰਨਾ, ਕਰਨ, ਕਰਾਉਣ, ਕਰਵਾਉਣ, ਕਰਨੀ, ਸਕਦਾ, ਸਕਦੇ, ਸਕਦੀ, ਕੋਈ, ਕੁਝ, ਹੋਰ, ਅਤੇ, ਜਾਂ, ਜੇ, ਤਾਂ, ਵੀ, ਹੀ, ਇੱਕ, ਜੀ, ਭਾਜੀ, ਰਹੀ, ਰਿਹਾ, ਰਹੇ, ਗਈ, ਗਿਆ, ਨਾ, ਨਹੀਂ, ਬਹੁਤ, ਪਵੇਗਾ, ਦੋ, hai, han, da, di, de, nu, ne, te, vich, ton, nal, layi, hun, dasso, hovega, lagega, lagge, karan, karaun, sakde, koi, hor, je, taan, ji, paaji, rahi, eh, oh, isdi, meri, na, nahi, ਪਾ, ਪਾਉਣ, ਪਾਉਣੀ, ਪਾਉਣਾ, ਪਾਵਾਂ, ਰੱਖ, ਦੇਣ, ਆ, ਆਉਂਦੀ, ਆਉਂਦਾ, ਆਵੇ, ਹੁੰਦਾ, ਹੁੰਦੀ, ਹੋ, ਸਾਡੇ, ਤੁਹਾਡੇ, ਬਾਰੇ, ਵਿੱਚੋਂ, ਕਰਦਾ, ਵਰਗੀ]
+  small: [ਹੈ, ਹਨ, ਹਾਂ, ਸੀ, ਕੀ, ਇਹ, ਉਹ, ਇਸ, ਉਸ, ਮੈਨੂੰ, ਮੇਰੀ, ਮੇਰਾ, ਮੇਰੇ, ਸਾਡੀ, ਮੈਂ, ਅਸੀਂ, ਦਾ, ਦੀ, ਦੇ, ਨੂੰ, ਨੇ, ਤੇ, ਵਿੱਚ, ਵਿਚ, ਤੋਂ, ਨਾਲ, ਲਈ, ਹੁਣ, ਅੱਜ, ਦੱਸੋ, ਦੱਸ, ਹੋਵੇਗਾ, ਹੋਵੇਗੀ, ਲੱਗੇਗਾ, ਲੱਗਣਗੇ, ਲੱਗੂ, ਚਾਹੀਦਾ, ਚਾਹੀਦੀ, ਕਰਨਾ, ਕਰਨ, ਕਰਾਉਣ, ਕਰਵਾਉਣ, ਕਰਨੀ, ਸਕਦਾ, ਸਕਦੇ, ਸਕਦੀ, ਕੋਈ, ਕੁਝ, ਹੋਰ, ਅਤੇ, ਜਾਂ, ਜੇ, ਤਾਂ, ਵੀ, ਹੀ, ਇੱਕ, ਜੀ, ਭਾਜੀ, ਰਹੀ, ਰਿਹਾ, ਰਹੇ, ਗਈ, ਗਿਆ, ਨਾ, ਨਹੀਂ, ਬਹੁਤ, ਪਵੇਗਾ, ਦੋ, hai, han, da, di, de, nu, ne, te, vich, ton, nal, layi, hun, dasso, hovega, lagega, lagge, karan, karaun, sakde, koi, hor, je, taan, ji, paaji, rahi, eh, oh, isdi, meri, na, nahi, ਪਾ, ਪਾਉਣ, ਪਾਉਣੀ, ਪਾਉਣਾ, ਪਾਵਾਂ, ਰੱਖ, ਦੇਣ, ਆ, ਆਉਂਦੀ, ਆਉਂਦਾ, ਆਵੇ, ਹੁੰਦਾ, ਹੁੰਦੀ, ਹੋ, ਸਾਡੇ, ਤੁਹਾਡੇ, ਬਾਰੇ, ਵਿੱਚੋਂ, ਕਰਦਾ, ਵਰਗੀ, ਬਾਅਦ, ਦੇਣੀ, ਹੋਊ, ਦੇਖਣ]
   not: [ਨਾ, ਨਹੀਂ, ਬਿਨਾਂ, na, nahi]
   weekdays: [[ਸੋਮਵਾਰ], [ਮੰਗਲਵਾਰ], [ਬੁੱਧਵਾਰ, ਬੁਧਵਾਰ], [ਵੀਰਵਾਰ], [ਸ਼ੁੱਕਰਵਾਰ, ਸ਼ੁਕਰਵਾਰ], [ਸ਼ਨੀਵਾਰ, ਸ਼ਨਿਚਰਵਾਰ], [ਐਤਵਾਰ]]
   numbers: [[ਇੱਕ], [ਦੋ], [ਤਿੰਨ], [ਚਾਰ], [ਪੰਜ], [ਛੇ], [ਸੱਤ], [ਅੱਠ], [ਨੌਂ], [ਦਸ]]

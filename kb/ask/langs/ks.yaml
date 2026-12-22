@@ -76,7 +76,7 @@ buttons:
   stop_it: "{m} ہیکِو تۄہۍ بند کٔرِتھ؟"
 words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
   why: [کیازِ, کیاز, کِیازِ, وجہ, kyazi, kyaazi]
-  when: [کَر, کر ییِہ, کرِ, kar yiyi]
+  when: [کَر, کر ییِہ, کرِ, kar yiyi, کمہِ دۄہ]
   howlong: [کٲژاہ دۄہ, کتہِ دۄہ, کۄتاہ وقت, کوتاہ وقت, کٲژ دۄہ, کتیاہ دۄہ, کوتاہ کال, katya doh]
   howmuch: [کۄتاہ, کوتاہ, کٲژاہ, کٲژ, کتیاہ, kotah]
   where: [کَتہِ, کتیٚتھ, کتین, kati]
@@ -112,7 +112,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   startmachine: [چالو کر, شروع کر]
   stopeffect: [بییہِ کیا بند, بیٚیہِ کۄسہٕ, باقی مشین, دوٚیِم مشین]
   risk: [نۄقصان, نقصان]
-  do: [کیا کرٕ, کیا کرہٕ, کیا کرُن, کیا گژھہِ کرُن, kya kare, kya karun]
+  do: [کیا کرٕ, کیا کرہٕ, کیا کرُن, کیا گژھہِ کرُن, kya kare, kya karun, کیا گژھِ کَرُن, کیا کَرُن]
   overall: [سورُے ٹھیک, سٲری مشین, سٲرۍ مشین, سب ٹھیک]
   machine: [مشین, مشیٖن]
   factory: [کارخانہٕ]
