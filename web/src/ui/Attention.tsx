@@ -1,5 +1,6 @@
-// Left column: every machine, the ones that need attention first. Click a row to fly to it.
-import type { Alert, Machine, Message, Meta, State } from "../api";
+// Every machine, grouped by what it needs: alert, watch, stopped, then the quiet ones folded away. The laptop's
+// left column and the phone's list are the same groups in the same order. Click a row to fly to it.
+import type { Alert, Factory, Machine, Message, Meta, State } from "../api";
 import { fmtClock, inr } from "../theme";
 import { HealthRing } from "./bits";
 import { alertWord } from "./Diagnosis";
@@ -56,9 +57,37 @@ export function sortByAttention(ms: Machine[]) {
   );
 }
 
+type GroupKey = "alert" | "watch" | "offline" | "normal" | "learning" | "no_data";
+/** The words are the top bar's and the 3D legend's, so one state has one name everywhere. */
+const GROUPS: { key: GroupKey; title: string; quiet?: boolean }[] = [
+  { key: "alert", title: "Alert" },
+  { key: "watch", title: "Watch" },
+  { key: "offline", title: "Stopped or no signal" },
+  { key: "normal", title: "Normal", quiet: true },
+  { key: "learning", title: "Learning", quiet: true },
+  { key: "no_data", title: "No reading yet", quiet: true },
+];
+
+export function groupOf(m: Machine): GroupKey {
+  if (offline(m)) return "offline";
+  if (m.status === "alarm" || m.status === "early_match") return "alert";
+  if (m.status === "ok") return "normal";
+  return m.status;
+}
+
+/** What the owner has been told, in a few words; the whole sentence is the row's tooltip. */
+function told(alert: Alert | undefined, open: Message | undefined): { text: string; ask?: boolean } | null {
+  if (alert?.choice) return { text: `Owner replied ${alert.reply}` };
+  if (open) return { text: "Waiting for the owner", ask: true };
+  if (!alert) return null;
+  if (alert.status === "sent") return { text: "WhatsApp sent, no reply yet", ask: true };
+  if (alert.status === "queued") return { text: "WhatsApp waiting for network" };
+  return { text: "WhatsApp not sent" };
+}
+
 function Row({
   m,
-  meta,
+  factory,
   open,
   alert,
   on,
@@ -67,57 +96,141 @@ function Row({
   onHover,
 }: {
   m: Machine;
-  meta: Meta;
+  factory: Factory | undefined;
   open: Message | undefined;
   alert: Alert | undefined;
   on: boolean;
   hover: boolean;
   onPick: () => void;
-  onHover: (on: boolean) => void;
+  onHover?: (on: boolean) => void;
 }) {
-  const f = meta.factories.find((x) => x.id === m.factory);
-  const hot = m.status === "alarm" || m.status === "early_match";
+  const note = told(alert, open);
+  const days = daysShort(m);
   return (
     <li>
       <button
-        className={`arow ${hot ? "hot" : ""} ${on ? "on" : ""} ${hover ? "hover" : ""}`}
+        className={`arow ${on ? "on" : ""} ${hover ? "hover" : ""}`}
+        aria-current={on || undefined}
         onClick={onPick}
-        onPointerEnter={() => onHover(true)}
-        onPointerLeave={() => onHover(false)}
+        onPointerEnter={onHover && (() => onHover(true))}
+        onPointerLeave={onHover && (() => onHover(false))}
       >
-        <HealthRing m={m} size={30} />
+        <HealthRing m={m} size={28} />
         <span className="arow-main">
           <span className="arow-name">
-            <b>{m.name}</b> <span className="muted">{f?.name.split(" ")[0]}</span>
+            <b>{m.name}</b> <span className="muted">{factory?.name.split(" ")[0]}</span>
           </span>
           <span className="arow-why">{shortReason(m)}</span>
-          {alert ? (
-            <span className="arow-sms mono">
-              WhatsApp {alertWord(alert)}
-              {alert.choice ? ` · replied ${alert.reply}` : ""}
+          {note && (
+            <span
+              className={`arow-note ${note.ask ? "ask" : ""}`}
+              title={alert ? `WhatsApp ${alertWord(alert)}` : undefined}
+            >
+              {note.text}
             </span>
-          ) : (
-            open && <span className="arow-sms mono">owner message ready · no reply yet</span>
           )}
         </span>
-        <span className="arow-num mono">
-          <span className={hot ? "accent" : ""}>{daysShort(m)}</span>
-          {m.rupees_at_risk > 0 && <span className="accent">{inr(m.rupees_at_risk)}</span>}
-        </span>
+        {(days || m.rupees_at_risk > 0) && (
+          <span className="arow-num mono">
+            {days && <span>{days}</span>}
+            {m.rupees_at_risk > 0 && <span className="accent">{inr(m.rupees_at_risk)}</span>}
+          </span>
+        )}
       </button>
     </li>
   );
 }
 
-export function Attention({
+export function MachineGroups({
   state,
   meta,
   machines,
-  selected,
-  hover,
+  selected = null,
+  hover = null,
   onPick,
   onHover,
 }: {
+  state: State;
+  meta: Meta;
+  machines: Machine[];
+  selected?: string | null;
+  hover?: string | null;
+  onPick: (id: string) => void;
+  onHover?: (id: string | null) => void;
+}) {
+  const sorted = sortByAttention(machines);
+  const rows = (ms: Machine[]) => (
+    <ul className="alist">
+      {ms.map((m) => (
+        <Row
+          key={m.id}
+          m={m}
+          factory={meta.factories.find((f) => f.id === m.factory)}
+          open={state.messages.find((x) => x.machine === m.id && x.approved === null)}
+          alert={state.alerts.find((a) => a.machine === m.id && a.kind === "alert")}
+          on={m.id === selected}
+          hover={m.id === hover}
+          onPick={() => onPick(m.id)}
+          onHover={onHover && ((on) => onHover(on ? m.id : null))}
+        />
+      ))}
+    </ul>
+  );
+  const groups = GROUPS.map((g) => ({ ...g, ms: sorted.filter((m) => groupOf(m) === g.key) })).filter(
+    (g) => g.ms.length > 0,
+  );
+  return (
+    <>
+      {state.tick < 0 ? (
+        <p className="small muted pad">
+          No readings yet. Open <b>Demo mode</b> and start the 14-day story (or press <b>D</b>): it records 14
+          days, then plays live with a fault on {meta.fault_machine} at 0:40.
+        </p>
+      ) : (
+        groups.every((g) => g.quiet) && (
+          <p className="small muted pad">Nothing needs attention. No machine is near its alarm level.</p>
+        )
+      )}
+      {groups.map((g) => {
+        const head = (
+          <>
+            <i className={`kdot kdot-${g.key}`} aria-hidden />
+            {g.title} <span className="mono">{g.ms.length}</span>
+          </>
+        );
+        return g.quiet ? (
+          <details key={g.key} className="agroup">
+            <summary className="agroup-head">{head}</summary>
+            {rows(g.ms)}
+          </details>
+        ) : (
+          <section key={g.key} className="agroup" aria-label={g.title}>
+            <h3 className="agroup-head">{head}</h3>
+            {rows(g.ms)}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+/** One savings report per factory, by name. */
+export function SavingsLinks({ meta }: { meta: Meta }) {
+  return (
+    <div className="savings small">
+      <span className="muted">Savings reports (PDF)</span>
+      <span className="savings-row">
+        {meta.factories.map((f) => (
+          <a key={f.id} href={`/api/report/${f.id}.pdf`} target="_blank" rel="noreferrer" title={f.name}>
+            {f.name.split(" ")[0]}
+          </a>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+export function Attention(props: {
   state: State;
   meta: Meta;
   machines: Machine[];
@@ -126,61 +239,18 @@ export function Attention({
   onPick: (id: string) => void;
   onHover: (id: string | null) => void;
 }) {
-  const sorted = sortByAttention(machines);
-  const quiet = (m: Machine) =>
-    !offline(m) && (m.status === "ok" || m.status === "no_data" || m.status === "learning");
-  const need = sorted.filter((m) => !quiet(m));
-  const fine = sorted.filter(quiet);
-  const openFor = (id: string) => state.messages.find((x) => x.machine === id && x.approved === null);
-  const row = (m: Machine) => (
-    <Row
-      key={m.id}
-      m={m}
-      meta={meta}
-      open={openFor(m.id)}
-      alert={state.alerts.find((a) => a.machine === m.id && a.kind === "alert")}
-      on={m.id === selected}
-      hover={m.id === hover}
-      onPick={() => onPick(m.id)}
-      onHover={(on) => onHover(on ? m.id : null)}
-    />
-  );
+  const { state, meta } = props;
   return (
     <aside className="attention" aria-label="needs attention">
-      <h2 className="col-head">
-        Needs attention <span className="mono muted">{need.length}</span>
-      </h2>
-      {state.tick < 0 ? (
-        <p className="small muted pad">
-          No readings yet. Press <b>D</b> (Demo replay): it records 14 days, then plays live with a fault on{" "}
-          {meta.fault_machine} at 0:40.
-        </p>
-      ) : need.length === 0 ? (
-        <p className="small muted pad">Nothing needs attention. Every machine sounds like its normal self.</p>
-      ) : (
-        <ul className="alist">{need.map(row)}</ul>
-      )}
-      {fine.length > 0 && (
-        <details className="fine">
-          <summary className="col-sub">
-            Running normally <span className="mono muted">{fine.length}</span>
-          </summary>
-          <ul className="alist">{fine.map(row)}</ul>
-        </details>
-      )}
-      <div className="col-foot small muted">
-        Savings reports:{" "}
-        {meta.factories.map((f, i) => (
-          <span key={f.id}>
-            {i > 0 && " · "}
-            <a href={`/api/report/${f.id}.pdf`} target="_blank" rel="noreferrer" title={`${f.name} (PDF)`}>
-              {f.id}
-            </a>
-          </span>
-        ))}
+      <h2 className="col-head">Needs attention</h2>
+      <div className="attention-list">
+        <MachineGroups {...props} />
+      </div>
+      <div className="col-foot small">
         {!state.link.up && (
           <div className="accent">Shed offline: {state.link.pending} fingerprint(s) waiting</div>
         )}
+        <SavingsLinks meta={meta} />
       </div>
     </aside>
   );

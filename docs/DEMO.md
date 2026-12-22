@@ -27,7 +27,7 @@ replay script in `server/app.py` and the logged run `docs/runs/story_20261115T15
 - No 3D (old laptop, no WebGL): shrink the window below 768 px; the phone layout shows the same
   rings and messages without three.js.
 - Replay stuck or you want to restart: press **D** twice. It always rebuilds the same 14 days.
-- A judge asks "is that real?": open **Evaluation** (press **E**). Every score there, including the weak
+- A judge asks "is that real?": open **System → Scores** (press **E**). Every score there, including the weak
   gearbox and the noisy-shed failure, comes from `docs/runs/eval_20261115T085722Z.json`. The growing
   faults are synthetic mixes of real recordings, and the costs are assumptions; both are labelled on
   screen.

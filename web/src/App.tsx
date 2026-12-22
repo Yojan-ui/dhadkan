@@ -18,6 +18,7 @@ import { ApprovalBar } from "./ui/ApprovalBar";
 import { Attention, sortByAttention } from "./ui/Attention";
 import { DemoMode } from "./ui/DemoMode";
 import { PhonePanel } from "./ui/PhonePanel";
+import { Tabs } from "./ui/bits";
 import { Drawer, Evaluation, Log, Operator } from "./ui/Drawers";
 import { useExplain, useHistory } from "./ui/hooks";
 import { MachinePanel, type TM } from "./ui/MachinePanel";
@@ -30,7 +31,16 @@ import { BootSkeleton } from "./ui/Skeleton";
 const sceneChunk = window.matchMedia("(max-width: 767px)").matches ? null : import("./scene/Scene");
 const Scene = lazy(() => sceneChunk ?? import("./scene/Scene"));
 
-type DrawerName = "operator" | "eval" | "log" | "keys" | "demo" | "phone" | null;
+/** The System drawer's tabs: what the agent did, how good the models are, the manual controls, the key. */
+const SYSTEM = [
+  ["log", "Log"],
+  ["eval", "Scores"],
+  ["operator", "Operator"],
+  ["keys", "Help"],
+] as const;
+type SystemTab = (typeof SYSTEM)[number][0];
+type DrawerName = SystemTab | "demo" | "phone" | null;
+const isSystem = (d: DrawerName): d is SystemTab => SYSTEM.some(([k]) => k === d);
 
 export default function App() {
   const q = new URLSearchParams(location.search);
@@ -301,34 +311,31 @@ function Main() {
     />
   );
   const toggle = (d: DrawerName) => setDrawer(drawer === d ? null : d);
-  const right =
-    drawer === "operator" ? (
-      <Drawer title="Operator" onClose={() => setDrawer(null)} reduced={reduced}>
-        <Operator state={state} meta={meta} />
-      </Drawer>
-    ) : drawer === "eval" ? (
-      <Drawer title="Evaluation" onClose={() => setDrawer(null)} reduced={reduced}>
-        <Evaluation meta={meta} />
-      </Drawer>
-    ) : drawer === "log" ? (
-      <Drawer title="Decision log" onClose={() => setDrawer(null)} reduced={reduced}>
-        <Log state={state} />
-      </Drawer>
-    ) : drawer === "demo" ? (
-      <Drawer title="Demo mode" onClose={() => setDrawer(null)} reduced={reduced}>
-        <DemoMode state={state} />
-      </Drawer>
-    ) : drawer === "phone" ? (
-      <Drawer title="Record with phone" onClose={() => setDrawer(null)} reduced={reduced}>
-        <PhonePanel phone={phone} />
-      </Drawer>
-    ) : drawer === "keys" ? (
-      <Drawer title="How to read this" onClose={() => setDrawer(null)} reduced={reduced}>
-        <Help meta={meta} />
-      </Drawer>
-    ) : (
-      panel
-    );
+  const closeDrawer = () => setDrawer(null);
+  const right = isSystem(drawer) ? (
+    <Drawer
+      key="system"
+      title="System"
+      onClose={closeDrawer}
+      reduced={reduced}
+      tabs={<Tabs label="system" tabs={SYSTEM} value={drawer} onChange={setDrawer} />}
+    >
+      {drawer === "log" && <Log state={state} />}
+      {drawer === "eval" && <Evaluation meta={meta} />}
+      {drawer === "operator" && <Operator state={state} meta={meta} />}
+      {drawer === "keys" && <Help meta={meta} />}
+    </Drawer>
+  ) : drawer === "demo" ? (
+    <Drawer key="demo" title="Demo mode" onClose={closeDrawer} reduced={reduced}>
+      <DemoMode state={state} faultMachine={meta.fault_machine} />
+    </Drawer>
+  ) : drawer === "phone" ? (
+    <Drawer key="phone" title="Record with phone" onClose={closeDrawer} reduced={reduced}>
+      <PhonePanel phone={phone} />
+    </Drawer>
+  ) : (
+    panel
+  );
 
   if (phone)
     return (
@@ -393,14 +400,17 @@ function Main() {
             )}
           </main>
         )}
-        <ApprovalBar
-          messages={state.messages}
-          factories={meta.factories}
-          machines={state.machines}
-          route={state.route}
-          reduced={reduced}
-          compact
-        />
+        {/* a machine's panel carries its own yes/no, and an open panel needs the whole screen */}
+        {!right && (
+          <ApprovalBar
+            messages={state.messages}
+            factories={meta.factories}
+            machines={state.machines}
+            route={state.route}
+            reduced={reduced}
+            compact
+          />
+        )}
         {guideEl}
       </div>
     );
@@ -514,8 +524,8 @@ function TopBar({
           <div className="kpi">
             <span className="kpi-num mono">{ok}</span>
             <span className="kpi-label">
-              <i className="kdot kdot-ok" />
-              OK
+              <i className="kdot kdot-normal" />
+              normal
             </span>
           </div>
           <div className="kpi">
@@ -536,7 +546,7 @@ function TopBar({
             <div className="kpi" title="Still learning what its normal sounds like: no alarms until it has">
               <span className="kpi-num mono muted">{learning}</span>
               <span className="kpi-label">
-                <i className="kdot kdot-learn" />
+                <i className="kdot kdot-learning" />
                 learning
               </span>
             </div>
@@ -571,7 +581,7 @@ function TopBar({
           )}
         </div>
       )}
-      <div className="row gap controls">
+      <div className="controls">
         <button
           data-guide="phone"
           className={`btn yes ${drawer === "phone" ? "on" : ""}`}
@@ -582,55 +592,31 @@ function TopBar({
         </button>
         <button
           data-guide="demo"
-          className={`btn ${state.demo.on ? "yes" : "ghost"} ${drawer === "demo" ? "on" : ""}`}
+          className={`btn ghost ${drawer === "demo" ? "on" : ""}`}
           onClick={() => toggle("demo")}
-          title="Replay a real bearing failure and send a WhatsApp alert"
+          title="Replay a real bearing failure with a WhatsApp alert, or the 14-day story"
         >
           Demo mode
+          {(state.demo.on || replay.on) && (
+            <span className="running mono">{replay.on && replay.t !== null ? fmtT(replay.t) : "on"}</span>
+          )}
         </button>
-        <label className={`switch ${replay.on ? "on" : ""}`}>
-          <input
-            type="checkbox"
-            title="Restarts the cluster from empty and plays the scripted demo (D)"
-            checked={replay.on}
-            onChange={(e) => post("/api/replay", { on: e.target.checked })}
-          />
-          <span className="knob" aria-hidden />
-          <span>Demo</span>
-          {replay.on && replay.t !== null && <span className="mono small muted">{fmtT(replay.t)}</span>}
-        </label>
-        <span className="ctl-sep" aria-hidden />
-        <div className="seg" role="group" aria-label="panels">
-          <button
-            className={`btn ghost ${drawer === "operator" ? "on" : ""}`}
-            onClick={() => toggle("operator")}
-            title="O"
-          >
-            Operator
-          </button>
-          <button
-            className={`btn ghost ${drawer === "log" ? "on" : ""}`}
-            onClick={() => toggle("log")}
-            title="L"
-          >
-            Log
-          </button>
-          <button
-            className={`btn ghost ${drawer === "eval" ? "on" : ""}`}
-            onClick={() => toggle("eval")}
-            title="E"
-          >
-            Evaluation
-          </button>
-          <button
-            className="btn ghost"
-            data-guide="guide"
-            onClick={onGuide}
-            title="How to use this screen, step by step (the colour key and shortcuts: ?)"
-          >
-            Guide
-          </button>
-        </div>
+        <button
+          data-guide="system"
+          className={`btn ghost ${isSystem(drawer) ? "on" : ""}`}
+          onClick={() => toggle(isSystem(drawer) ? drawer : "log")}
+          title="Decision log (L), model scores (E), operator controls (O), help (?)"
+        >
+          System
+        </button>
+        <button
+          className="btn ghost"
+          data-guide="guide"
+          onClick={onGuide}
+          title="How to use this screen, step by step"
+        >
+          Guide
+        </button>
       </div>
     </header>
   );

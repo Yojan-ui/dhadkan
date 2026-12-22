@@ -150,6 +150,7 @@ class Live:
         self._snap: dict[str, Any] | None = None  # last state(), served while the lock is busy
         self.pending_label = None
         self.replay: dict[str, Any] = {"on": False, "started": None, "phase": "off", "progress": 0.0}
+        self._seed_run = 0  # goes up when a replay ends, so a recording still in its thread knows to stop
         self.prev_status = {}
         self.mel_hz = librosa.mel_frequencies(N_MELS + 2, fmin=0, fmax=SR / 2)[1:-1].tolist()
         with self.lock:
@@ -1014,14 +1015,20 @@ class Live:
     def _seed(self, days: float) -> None:
         """Record `days` of history quickly; A-F1's bearing sound starts growing (SYNTHETIC) on day 6."""
         n = int(days * 24 / self.c.cfg["tick_hours"])
+        run = self._seed_run
         for k in range(n):
             with self.lock:
+                if run != self._seed_run:  # stopped, or stopped and started again
+                    return
                 if k == SEED_ONSET_AT:
                     self.c.set_mode(FAULT_MACHINE, "onset", 0.0, SEED_ONSET_STEP)
                 self.c.step()
-            self.replay["progress"] = round((k + 1) / n, 3)
-            if k % 3 == 2:
-                self.version += 1
+                self.replay["progress"] = round((k + 1) / n, 3)
+                if k == 0 or k % 3 == 2:
+                    # the readings follow each other back to back, so state() rarely finds the lock free: without
+                    # this the screen kept the snapshot from before the replay and showed no sign of it recording
+                    self.version += 1
+                    self._snap = self._state()
         with self.lock:
             self._analyse()
             self.prev_status = {r["machine_id"]: r["status"] for r in self.ranking()}
@@ -1070,6 +1077,7 @@ class Live:
             raise
         finally:
             self.replay["on"] = False
+            self._seed_run += 1
             self.version += 1
 
 

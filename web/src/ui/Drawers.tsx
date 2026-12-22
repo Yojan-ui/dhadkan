@@ -9,11 +9,14 @@ import { alertWord } from "./Diagnosis";
 export function Drawer({
   title,
   onClose,
+  tabs,
   children,
   reduced,
 }: {
   title: string;
   onClose: () => void;
+  /** a row of tabs under the title */
+  tabs?: React.ReactNode;
   children: React.ReactNode;
   reduced: boolean;
 }) {
@@ -28,10 +31,11 @@ export function Drawer({
     >
       <header className="row between">
         <h2>{title}</h2>
-        <button className="btn ghost" onClick={onClose}>
-          Close
+        <button className="btn ghost" onClick={onClose} aria-label="close" title="Esc">
+          ✕
         </button>
       </header>
+      {tabs}
       <div className="drawer-body">{children}</div>
     </anim.section>
   );
