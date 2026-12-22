@@ -31,7 +31,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
-from edge import adapt, classify, rul, summary
+from edge import adapt, attribute, classify, rul, summary
 from edge.baseline import BaselineStore
 from edge.detectors import AE_COL, WIDTH
 from edge.summary import S
@@ -68,6 +68,7 @@ class Brain:
         self.clock = lambda: self.c.now().timestamp()
         self.base = BaselineStore(wd / "brain_edge.db")
         self._start_cache: dict[tuple[Any, ...], dict[str, Any] | None] = {}
+        self._normal_cache: dict[tuple[str, Any], np.ndarray] = {}
         self.store = Store(wd / "brain_maint.db", clock=self.clock)
         self.store.db.executescript(OP_SCHEMA)
         self.activity = Activity(self.store)
@@ -318,12 +319,13 @@ class Brain:
             row = self.base.vectors([last["id"]])[0]
             noisy = adapt.noisy_shed(10.0 * (row[S.mel_mean] - np.median(learned[:, S.mel_mean], axis=0)))
         shed = self._shed_wide(mid)
+        source = self._source(mid) if last and last["risk"] is not None and last["risk"] >= 1.0 else None
         reps = [{"what": r["work"], "date": datetime.fromtimestamp(r["done"]).date().isoformat(),
                  "result": r["outcome"]} for r in self.store.repairs(mid)]  # fmt: skip
         now = datetime.now() if self.feed.is_live(mid) else self.c.now()
         h = health.assess(mid, hist, now=now, preset=PRESET.get(self.c.machines[mid]["type"], "flour_mill"),
                           explanation=ex, rul=est, baseline_rows=v[0]["n_rows"] if v else None, noisy_shed=noisy,
-                          shed_wide=shed, repairs=reps).as_dict()  # fmt: skip
+                          shed_wide=shed, repairs=reps, source=source).as_dict()  # fmt: skip
         try:  # off / idle / loaded from loudness (edge/baseline.operating_state): the planner's machine_state tool
             state = self.base.operating_state(mid)
         except KeyError:
@@ -342,7 +344,13 @@ class Brain:
             h["evidence"] = [*h["evidence"], f"Start check: its learned normal sounds unlike the other {start['peers']} "
                              f"{self.c.machines[mid]['type']}s here ({start['ratio']}x the usual difference). It may "
                              "already have been worn while Dhadkan learned it: ask a mechanic to check it once."]  # fmt: skip
-        return h | {"explanation": ex, "operating_state": state, "classifier": verdict, "start_check": start}
+        return h | {
+            "explanation": ex,
+            "operating_state": state,
+            "classifier": verdict,
+            "start_check": start,
+            "source": source,
+        }
 
     def _loud_db(self, mid: str) -> tuple[float, float] | None:
         """(ts, dB) of this machine's last usable running reading: loudness versus its own learned normal."""
@@ -372,6 +380,38 @@ class Brain:
             if got is not None and abs(got[0] - me[0]) <= adapt.SHED_WIDE_WINDOW_S:
                 others.append(got[1])
         return adapt.shed_wide(me[1], others)
+
+    def _now_normal(self, mid: str) -> tuple[float, np.ndarray, np.ndarray] | None:
+        """(ts, mel_mean of the last usable running reading, learned normal bands) or None."""
+        v = self.base.versions(mid)
+        rows = [r for r in self.base.history(mid, last=3) if r["running"] and not r["excluded"]]
+        if not v or not rows:
+            return None
+        key = (mid, v[0]["version"])
+        if key not in self._normal_cache:
+            self._normal_cache[key] = attribute.normal_bands(self.base.vectors(v[0]["reading_ids"]))
+        return (
+            float(rows[-1]["ts"]),
+            self.base.vectors([rows[-1]["id"]])[0][S.mel_mean],
+            self._normal_cache[key],
+        )
+
+    def _source(self, mid: str) -> dict[str, Any] | None:
+        """Whose sound is this machine's change? Compares the change at every sensor in its shed (edge/attribute)."""
+        me = self._now_normal(mid)
+        if me is None:
+            return None
+        f = self.c.machines[mid]["factory"]
+        now, normal = {mid: me[1]}, {mid: me[2]}
+        for o, m in self.c.machines.items():
+            if o == mid or m["factory"] != f:
+                continue
+            got = self._now_normal(o)
+            if got is not None and abs(got[0] - me[0]) <= adapt.SHED_WIDE_WINDOW_S:
+                now[o], normal[o] = got[1], got[2]
+        if len(now) < 2:
+            return None
+        return attribute.verdict(mid, now, normal)
 
     def _start_check(self, mid: str) -> dict[str, Any] | None:
         """Is this machine's learned normal unlike every other machine of its type (edge/adapt.start_check)?"""

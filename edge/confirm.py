@@ -56,6 +56,10 @@ class Policy:
     k: int = 1  # strong readings ...
     n: int = 1  # ... among the last n scored readings
     states: bool = False  # learned operating states (False: one normal)
+    # A change only one detector sees (a machine that only got louder) is never confirmed by the cross-check. If it
+    # stays at or above `threshold` for `streak` scored readings in a row (each one was a fresh recording the owner
+    # was asked for), it is not a passing noise: alarm, and say only one view changed. 0 = off.
+    streak: int = 0
     # CUSUM mode (drift > 0): evidence S = max(0, S + min(risk, CAP) - drift) adds up over readings; readings the
     # cross-check does not back (fewer than `agree` detectors) can only lower it. Alarm when S >= h on a reading that
     # added evidence. A very abnormal reading alarms quickly, a slightly abnormal one only if it keeps coming back.
@@ -65,7 +69,8 @@ class Policy:
     def name(self) -> str:
         if self.drift > 0:
             return f"cusum/d{self.drift:g}/h{self.h:g}/A{self.agree}" + ("/states" if self.states else "")
-        return f"T{self.threshold:g}/A{self.agree}/{self.k}of{self.n}" + ("/states" if self.states else "")
+        return (f"T{self.threshold:g}/A{self.agree}/{self.k}of{self.n}" + ("/states" if self.states else "")
+                + (f"/S{self.streak}" if self.streak else ""))  # fmt: skip
 
     def step(self, s: float, risk: float, agree: int | None) -> tuple[float, float]:
         """One CUSUM step: (new evidence, this reading's contribution)."""
@@ -108,6 +113,12 @@ class Policy:
             return {"decision": "alarm", "strong": strong, "window": len(win),
                     "reason": f"{strong} of the last {len(win)} readings confirmed (risk >= {self.threshold:g}x, "
                               f">= {self.agree} detectors agree)"}  # fmt: skip
+        tail = [float(r) for r, _ in pairs[-self.streak :]] if self.streak else []
+        if self.streak and len(tail) == self.streak and min(tail) >= self.threshold:
+            return {"decision": "alarm", "strong": strong, "window": self.streak, "single_view": True,
+                    "reason": f"{self.streak} readings in a row at or above {self.threshold:g}x its alarm level, each a "
+                              f"fresh recording; only {last_a} detector(s) changed (for example only loudness): if "
+                              "its load or speed changed on purpose, tell Dhadkan"}  # fmt: skip
         if last_r >= 1.0:
             why = (f"only {last_a} detector(s) agree (needs {self.agree})" if not self.strong(last_r, last_a)
                    else f"{strong} of the last {len(win)} confirmed (needs {self.k})")  # fmt: skip
@@ -129,7 +140,7 @@ NAIVE = Policy(threshold=1.0, agree=0, k=1, n=1)  # every reading above its alar
 # 12 unseen machines. Because the held-out numbers informed it, they are not a clean test of CHOSEN: the unseen
 # machines (never used for any choice) and new recordings are. Both are reported in docs/FALSE_ALARMS.md.
 PROTOCOL_PICK = Policy(threshold=1.0, agree=0, k=4, n=6, states=True)
-CHOSEN = Policy(threshold=1.5, agree=2, k=2, n=3, states=True)
+CHOSEN = Policy(threshold=1.5, agree=2, k=2, n=3, states=True, streak=5)
 
 
 def agreement(cross: MachineModel, x: np.ndarray) -> np.ndarray:

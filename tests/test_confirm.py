@@ -6,7 +6,7 @@ import numpy as np
 
 from edge.baseline import BaselineStore
 from edge.confirm import CHOSEN, TODAY, OperatingStates, Policy
-from edge.quiet_eval import run_days
+from edge.quiet_eval import policies, run_days
 from server import health
 from tests.test_baseline import OK, fault_row, normal_rows
 
@@ -51,6 +51,30 @@ def test_vectorised_days_match_the_policy_one_reading_at_a_time():
             ]
             loop.append("alarm" in dec)
         assert run_days(p, risk, agree, plan)["alarm_day"] == np.mean(loop)
+
+
+def test_vectorised_days_match_the_streak_rule_and_the_eval_scores_what_ships():
+    rng = np.random.default_rng(4)
+    risk = rng.gamma(4.0, 0.6, 300)  # often above 1.5x, one detector only: just the streak rule can alarm
+    agree = np.ones(300, dtype=int)
+    plan = np.stack([rng.choice(300, 24, replace=False) for _ in range(60)])
+    loop = []
+    for d in plan:
+        dec = [
+            CHOSEN.decide(risk[d[: i + 1]].tolist(), agree[d[: i + 1]].tolist())["decision"]
+            for i in range(24)
+        ]
+        loop.append("alarm" in dec)
+    assert 0 < np.mean(loop) < 1
+    assert run_days(CHOSEN, risk, agree, plan)["alarm_day"] == np.mean(loop)
+    assert f"rms/{CHOSEN.name()}" in {f"{f}/{p.name()}" for f, p in policies()}
+
+
+def test_a_streak_alarm_has_a_real_severity_and_says_only_one_view_changed():
+    hist = [{"risk": 3.0, "running": 1, "excluded": None, "after_gap": 0, "agree": 1} for _ in range(5)]
+    h = health.assess("m", hist, now=NOW, baseline_rows=40)
+    assert h.urgency == "inspect" and h.severity == "marked"
+    assert h.confidence == "medium" and any("only one" in r for r in h.confidence_reasons)
 
 
 def test_health_uses_the_cross_check_when_readings_carry_it():
@@ -110,3 +134,15 @@ def test_baseline_store_records_agreement_and_states(tmp_path):
     out = st.observe("m1", fault_row(3.0, 7), OK, ts=200_000.0, source="simulated", reading_id="f1")
     assert out["risk"] >= 1.0 and out["agree"] >= 2
     assert st.history("m1")[-1]["agree"] == out["agree"]
+
+
+def test_loudness_only_change_alarms_after_a_streak_of_fresh_readings():
+    # one detector only (agree=1): never confirmed by the cross-check, so the first readings ask to re-record
+    risks, agrees = [0.2, 0.3, 2.0, 2.4], [0, 0, 1, 1]
+    assert CHOSEN.decide(risks, agrees)["decision"] == "rerecord"
+    risks, agrees = [*risks, 2.2, 3.0, 2.6], [*agrees, 1, 1, 1]  # 5 in a row at >= 1.5x
+    d = CHOSEN.decide(risks, agrees)
+    assert d["decision"] == "alarm" and d["single_view"]
+    assert "load or speed" in d["reason"]
+    # one reading below 1.5x in the streak resets it
+    assert CHOSEN.decide([2.0, 2.4, 1.2, 3.0, 2.6], [1] * 5)["decision"] == "rerecord"

@@ -8,7 +8,7 @@
   .\dev.ps1 lint         # ruff, black --check, eslint, prettier --check, tsc -b (zero warnings)
   .\dev.ps1 demo-ims     # Digital Twin + NASA IMS bearing failure + agent (what npm run demo runs)
 
-  Tasks: setup data data-more more-data bearings before-after classifiers false-alarms noise-test demo-data train results demo demo-ims serve dev
+  Tasks: setup data data-more more-data bearings before-after classifiers false-alarms noise-test which-machine demo-data train results demo demo-ims serve dev
          test lint fmt clean compare rul bench-before bench
          mill mill-pack eval-agent llm-check kb-build
          kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples voice-reply-eval
@@ -125,6 +125,7 @@ switch ($Task) {
         if ($Rest.Count -gt 0) { Invoke-Native $Py @("-m", "edge.noise_mix", "--noise", $Rest[0]) }
         else { Invoke-Native $Py @("-m", "edge.noise_mix") }
     }
+    "which-machine" { Assert-Venv; Invoke-Native $Py @("-m", "edge.attribute") }
     "classifiers" {
         Assert-Venv
         & $Py -m edge.pretrained fetch  # optional: the classifiers run without it and say so
