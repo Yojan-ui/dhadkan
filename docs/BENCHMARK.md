@@ -5,6 +5,10 @@ baseline on all four machine types we hold (fan, pump, slider, valve). On the ev
 4-type mean AUC is 94.7 against the baseline's 75.5. The 2020 winner scored 95.5 on the same four types.
 Our mean pAUC (87.8) is above the winner's (86.7). All of this is from one training seed.
 
+**These scores are for machines whose own normal recordings were in the training**, as the challenge allows. On a
+machine the model has never heard, it scores 81.8, and it is not in the live app
+([below](#a-machine-the-model-has-never-heard)).
+
 Records: `docs/runs/idclf_s0e20_20261208T204142Z.json` (training + every score variant),
 `docs/runs/dcase_ensemble_20261208T204844Z.json` (the choice on dev, then eval),
 `docs/runs/dcase_before_20261208T204956Z.json` (the existing detectors under the same scorer).
@@ -75,6 +79,38 @@ development fan anomalies are mostly louder. A per-type choice of members (k-NN 
 fan) raises development fan to 88.6, but on the 4-type mean it is no better on eval (94.6 vs 94.7), so the
 single chosen system stays the headline.
 
+## A machine the model has never heard
+
+A new customer's machine is not in anyone's training set. So on 22 Dec 2026 we trained one model per type on IDs
+00/02/04/06 only and tested it on IDs 01/03/05, which it had never heard (12 machines). Each new machine gives
+only a few normal clips, used as the k-NN's reference. Loudness (`rms`) learns from the same clips. The
+last two rows are models from another machine type, and the model that had the machine in its training.
+Mean over the 4 types, AUC / pAUC in %:
+
+| normal clips per new machine | 25 | 50 | 400 |
+|---|---|---|---|
+| **ID classifier, machine never heard, type known** | 80.4 / 68.3 | **81.8 / 69.1** | 85.4 / 71.7 |
+| `rms` loudness (in the live app) | 78.3 / 76.8 | 77.8 / 76.8 | 77.7 / 76.8 |
+| ID classifier trained on another type (mean of 3) | 67.7 / 57.2 | 69.1 / 58.0 | 72.6 / 60.3 |
+| ID classifier that had trained on this machine | 93.2 / 86.9 | 93.6 / 87.1 | 94.6 / 87.8 |
+
+At an alarm level set from the new machine's own reference clips, single clips, faulty caught / false alarms in %:
+
+| normal clips per new machine | 25 | 50 | 400 |
+|---|---|---|---|
+| ID classifier, machine never heard | 43.9 / 7.0 | 43.9 / 5.8 | 48.2 / 5.2 |
+| `rms` loudness | 52.4 / 4.2 | 55.0 / 4.1 | 56.6 / 4.4 |
+
+**So the live app keeps loudness plus the cross-check.** The classifier ranks clips slightly better overall (AUC), but
+where false alarms are rare (pAUC, and at the alarm level) loudness catches more with fewer false alarms. What
+hurts is not having trained on the machine, more than having few clips. Each method has the higher AUC on 6 of
+the 12 machines, so combining them may help. That is an idea from looking at these results, not a result: it needs
+tuning on the even IDs and a check on data not used here.
+
+Limits: one seed, 3 test machines per type, one lab dataset. The 25 and 50 clip rows average 20 random picks.
+Record: `docs/runs/idclf_lmo_20261222T090515Z.json` (the never-heard and loudness rows). The last two rows come from
+a second run whose record (143 KB) is not in the repo. Code: `edge/idclf_newmachine.py lmo` and `transfer`.
+
 ## What this does and does not show
 
 - It does show that Dhadkan's machine-sound model beats the official baseline on every machine type we hold,
@@ -83,7 +119,7 @@ single chosen system stays the headline.
   "state of the art": the winner is still ahead on mean AUC, and later DCASE editions (2021-2024) use harder
   domain-shift tasks this does not test.
 - This is a benchmark model. The live dashboard still scores readings with its own detectors
-  (`get_machine_health` is unchanged). Using this model at runtime is a separate step.
+  (`get_machine_health` is unchanged), because on a machine it has not trained on this model raises worse alarms.
 - Do not mix in `edge/classify.py`'s supervised ensemble (82.7%). It trains on anomalous development clips,
   which DCASE does not allow, and it pools machines into one AUC.
 
