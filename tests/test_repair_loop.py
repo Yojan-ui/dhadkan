@@ -103,7 +103,7 @@ def test_owner_1_runs_the_whole_repair_and_writes_the_khata(world):
     assert k["outcome"] == "fixed" and k["label"] == "DEMO" and k["technician"] == "T1" and k["record_sha256"]
     assert k["cost_low"] and k["order_ref"] == f"mock-order:{orders[0]['id']}"
     rec_doc = [r for r in client.get("/api/records?machine=A-G1").json() if r["sha256"] == k["record_sha256"]]
-    assert rec_doc and rec_doc[0]["record"]["demo_note"].startswith("SIMULATED")
+    assert rec_doc and rec_doc[0]["record"]["demo_note"].startswith("DEMO")
     assert "मरम्मत सफल" in to_owner(live)[-1] and "khata" in to_owner(live)[-1]
 
     owner(client, "khata")

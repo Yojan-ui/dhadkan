@@ -175,7 +175,7 @@ def record_pdf(rec: dict[str, Any]) -> bytes:
         Paragraph("Check it with the public key at /api/records/public-key. No audio is stored in this record.", ss["Italic"]),
     ]  # fmt: skip
     if d.get("demo_note"):
-        rows.append(Paragraph(f"Demo: {d['demo_note']}", ss["Italic"]))
+        rows.append(Paragraph(d["demo_note"], ss["Italic"]))
     doc.build(rows)
     return buf.getvalue()
 

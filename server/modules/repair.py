@@ -222,7 +222,7 @@ class RepairModule(Module):
         at = [h for h in hist if h["risk"] >= 1.0]
         before = [float(h["risk"]) for h in (at[-3:] if at else hist[-3:])]
         after, note = prove.demo_after_readings(live, mid)
-        return before, after, f"SIMULATED: {note}"
+        return before, after, f"DEMO: {note}"
 
     # ------------------------------------------------------------------ the khata (repair ledger)
     def write_khata(self, c: dict[str, Any], res: dict[str, Any], rec: dict[str, Any] | None) -> None:

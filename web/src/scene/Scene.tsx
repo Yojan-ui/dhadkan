@@ -503,7 +503,7 @@ export default function Scene({
               <div className={`mtag mtag-${st} ${focus ? "mtag-focus" : ""}`}>
                 <b>{m.name}</b>
                 {(focus || inShed) && <> · {twinWords(m)}</>}
-                {m.operating?.simulated && <span className="mtag-sim"> · simulated</span>}
+                {m.operating?.simulated && <span className="mtag-sim"> · demo</span>}
               </div>
             </Label>
           );
@@ -546,7 +546,7 @@ export default function Scene({
           className={`btn ${connections ? "on" : ""}`}
           aria-pressed={connections}
           onClick={() => setConnections((c) => !c)}
-          title="what feeds what: power, air, water, product (simulated layout)"
+          title="what feeds what: power, air, water, product (demo layout)"
         >
           Connections
         </button>
@@ -576,7 +576,7 @@ export default function Scene({
             <i className="accent-bg" />
             what one stop takes with it
           </span>
-          <span className="muted">simulated layout</span>
+          <span className="muted">demo layout</span>
         </div>
       )}
       {cascade && !inside && (
@@ -629,10 +629,10 @@ export default function Scene({
         </div>
         <div
           className="sim-chip small"
-          title="The plant layout, utilities and people are simulated; machine sounds are real public recordings (DCASE, MIMII, NASA IMS)"
+          title="The plant layout, utilities and people are a demo; machine sounds are real public recordings (DCASE, MIMII, NASA IMS)"
         >
           <i />
-          SIMULATED plant · real recordings
+          DEMO plant · real recordings
         </div>
       </div>
       {debug && <div ref={statsEl} className="stats mono" data-testid="stats" />}

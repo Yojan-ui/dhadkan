@@ -2,7 +2,7 @@
 
 **Before you start:** `make demo` (opens http://127.0.0.1:8600 and starts the replay). For a clean
 take, press **D** twice (off, on) about **10 seconds before your 90 s begin**, while you say who you
-are. The replay first records 14 simulated days (~8 s, a progress bar shows it), then plays live: one
+are. The replay first records 14 demo days (~8 s, a progress bar shows it), then plays live: one
 real 10 s recording per machine every 10 s.
 
 Times below are the **live replay clock** shown next to the switch (`0:40 · fault`). They come from the
@@ -12,7 +12,7 @@ replay script in `server/app.py` and the logged run `docs/runs/story_20261115T15
 |---|---|---|
 | **0:00** | Nothing. Let the estate breathe. | "Three small factories near Pune, twelve machines. Each one is a phone listening to it. Healthy machines stay quiet; a glowing ring means a machine is near *its own* alarm level. The list on the left is what needs attention, and the top bar is the whole cluster in four numbers." |
 | **0:05** | Click **Blower 1 · Shinde** at the top of the left list (the camera flies to it). | "This blower has been getting worse for days." |
-| **0:10** | Press **Space** (play 14 days). Watch the shake, the ring and the spectrogram rewind and replay. | "This is its last two weeks, replayed. The healthy and broken sounds are real recordings; how fast the fault grows is SIMULATED, and the screen says so. Dhadkan flagged it here" (point at **first warning**) "before the recorded fault took over" (point at **breaks down**). "Our measured lead time comes from real bearings run to failure: half a day to five days." |
+| **0:10** | Press **Space** (play 14 days). Watch the shake, the ring and the spectrogram rewind and replay. | "This is its last two weeks, replayed. The healthy and broken sounds are real recordings; how fast the fault grows is a computer mix, and the screen says so. Dhadkan flagged it here" (point at **first warning**) "before the recorded fault took over" (point at **breaks down**). "Our measured lead time comes from real bearings run to failure: half a day to five days." |
 | **0:25** | Press **N** (back to live). Point at **Time to maintenance threshold** and **What changed in the sound**; click **Before · 3 s**, then **Now · 3 s**. | "It gives the owner a range, not a promise, and lets them *hear* the difference: this low rumble carries about six times the power it did on day one. The owner's own word for it was *khat-khat*." |
 | **0:40** | (the replay switches A-F1 to the recorded fault) | "And now it has actually failed: this is the real recording of the broken machine." |
 | **0:45** | Press **Esc** (whole estate). | "The owner sends a voice note in Hindi. It's transcribed on this laptop, no cloud, and *khat-khat* becomes a bearing label." |

@@ -65,7 +65,7 @@ The mechanic is answered from the Demo mode drawer; the owner's replies go throu
 
 ## What is real and what is not
 
-| real | DEMO / MOCK / SIMULATED |
+| real | DEMO / MOCK |
 |---|---|
 | the NASA IMS bearing failure and its alarm; the classifier naming the fault | mechanics (data/demo/technicians.json) |
 | the owner's replies and the approvals they create (hash-chained audit) | the dealer and the order (data/sim/parts_mock.json): recorded, never sent |

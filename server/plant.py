@@ -13,7 +13,7 @@ The rupees come only from data/sim/costs.json through the same numbers server/co
 - `extra_inr`: the workers of the machines it stops, idle for the same downtime at the same wage. The
   line's output is already in `own_inr` (costs.json prices output per factory line), so it is not
   counted twice.
-Nothing here is a measurement, and the UI says "estimate · simulated layout".
+Nothing here is a measurement, and the UI says "estimate · demo layout".
 """
 
 import json
@@ -85,7 +85,7 @@ def cascade(mid: str) -> dict[str, Any] | None:
         "own_inr": own["breakdown_cost_inr"],
         "extra_inr": round(extra),
         "total_inr": own["breakdown_cost_inr"] + round(extra),
-        "label": "estimate · simulated layout · assumptions in costs.json",
+        "label": "estimate · demo layout · assumptions in costs.json",
     }
 
 
