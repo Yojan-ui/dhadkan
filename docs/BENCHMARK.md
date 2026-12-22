@@ -7,7 +7,7 @@ Our mean pAUC (88.2) is above the winner's (86.7). Both are the average of 3 tra
 and 95.9 AUC. (Until 22 Dec 2026 this page quoted the first run alone, as 94.7.)
 
 **These scores are for machines whose own normal recordings were in the training**, as the challenge allows. On a
-machine the model has never heard, it scores 81.8 (one run), and it is not in the live app
+machine the model has never heard, it scores 79.0 (mean of 3 runs), and it is not in the live app
 ([below](#a-machine-the-model-has-never-heard)).
 
 Records: `docs/runs/idclf_3seeds_20261222T144352Z.json` (the headline: 3 runs, every machine ID),
@@ -90,32 +90,46 @@ single chosen system stays the headline.
 A new customer's machine is not in anyone's training set. So on 22 Dec 2026 we trained one model per type on IDs
 00/02/04/06 only and tested it on IDs 01/03/05, which it had never heard (12 machines). Each new machine gives
 only a few normal clips, used as the k-NN's reference. Loudness (`rms`) learns from the same clips. The
-last two rows are models from another machine type, and the model that had the machine in its training.
-Mean over the 4 types, AUC / pAUC in %:
+last two rows are models from another machine type, and the model that had the machine in its training (first run
+only). The classifier row is the mean of 3 training runs, ± their standard deviation; loudness has no training, so it
+has no spread. Mean over the 4 types, AUC / pAUC in %:
 
 | normal clips per new machine | 25 | 50 | 400 |
 |---|---|---|---|
-| **ID classifier, machine never heard, type known** | 80.4 / 68.3 | **81.8 / 69.1** | 85.4 / 71.7 |
+| **ID classifier, machine never heard, type known** | 77.8 ± 4.0 / 67.4 ± 1.2 | **79.0 ± 4.2 / 68.4 ± 1.2** | 82.7 ± 4.2 / 70.9 ± 1.6 |
 | `rms` loudness (in the live app) | 78.3 / 76.8 | 77.8 / 76.8 | 77.7 / 76.8 |
-| ID classifier trained on another type (mean of 3) | 67.7 / 57.2 | 69.1 / 58.0 | 72.6 / 60.3 |
+| ID classifier trained on another type (mean of the 3 other types) | 67.7 / 57.2 | 69.1 / 58.0 | 72.6 / 60.3 |
 | ID classifier that had trained on this machine | 93.2 / 86.9 | 93.6 / 87.1 | 94.6 / 87.8 |
 
 At an alarm level set from the new machine's own reference clips, single clips, faulty caught / false alarms in %:
 
 | normal clips per new machine | 25 | 50 | 400 |
 |---|---|---|---|
-| ID classifier, machine never heard | 43.9 / 7.0 | 43.9 / 5.8 | 48.2 / 5.2 |
+| ID classifier, machine never heard (mean of 3 runs) | 40.8 / 6.7 | 41.1 / 5.6 | 45.7 / 4.8 |
 | `rms` loudness | 52.4 / 4.2 | 55.0 / 4.1 | 56.6 / 4.4 |
 
-**So the live app keeps loudness plus the cross-check.** The classifier ranks clips slightly better overall (AUC), but
-where false alarms are rare (pAUC, and at the alarm level) loudness catches more with fewer false alarms. What
-hurts is not having trained on the machine, more than having few clips. Each method has the higher AUC on 6 of
-the 12 machines, so combining them may help. That is an idea from looking at these results, not a result: it needs
-tuning on the even IDs and a check on data not used here.
+The runs, at 50 clips: 81.8 / 69.1, 81.1 / 69.1 and 74.1 / 67.0. (Until the other two finished, this page quoted the
+first run alone, 81.8, which turned out to be the best of the three.)
 
-Limits: one seed, 3 test machines per type, one lab dataset. The 25 and 50 clip rows average 20 random picks.
-Record: `docs/runs/idclf_lmo_20261222T090515Z.json` (the never-heard and loudness rows). The last two rows come from
-a second run whose record (143 KB) is not in the repo. Code: `edge/idclf_newmachine.py lmo` and `transfer`.
+By machine type, at 50 clips, AUC / pAUC in %:
+
+| | fan | pump | slider | valve |
+|---|---|---|---|---|
+| ID classifier, machine never heard (mean of 3 runs) | 74.6 / 66.3 | 74.4 / 59.4 | 80.0 / 66.7 | 86.9 / 81.3 |
+| `rms` loudness | 85.2 / 82.4 | 68.6 / 69.5 | 77.5 / 75.0 | 79.8 / 80.3 |
+
+**So the live app keeps loudness plus the cross-check.** Overall (AUC) the two are level at 25 and 50 clips: about 1
+point apart, while the runs differ by up to 8. At 400 clips the classifier is 5 points ahead. Where false alarms are rare (pAUC, and at the alarm level) loudness is ahead in every
+run: it catches more with fewer false alarms at 25 and 50 clips, and catches more at a similar false-alarm rate at
+400. What hurts is not having trained on the machine, more than having few clips. At 50 clips the classifier has the
+higher AUC on 5 or 6 of the 12 machines, depending on the run, so combining the two may help. That is an idea from
+looking at these results, not a result: it needs tuning on the even IDs and a check on data not used here.
+
+Limits: 3 test machines per type, one lab dataset. The 25 and 50 clip rows average 20 random picks, and the same picks
+are used in every run, so the ± is training luck only, not how much machines differ.
+Record: `docs/runs/idclf_lmo_3seeds_20261222T180520Z.json` (3 runs, every machine, with the SHA-256 of each run's own
+record) and `docs/runs/idclf_lmo_20261222T090515Z.json` (the first run in full). The last two rows of the first table
+come from a separate test whose record (143 KB) is not in the repo. Code: `edge/idclf_newmachine.py lmo` and `transfer`.
 
 ## What this does and does not show
 
