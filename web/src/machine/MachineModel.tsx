@@ -9,6 +9,7 @@ import { cloneElement, useEffect, useMemo, useRef, type ReactElement } from "rea
 import * as THREE from "three";
 import { store, type Machine, type Shape } from "../api";
 import { P } from "../iso/palette";
+import { Pace } from "../scene/Keep";
 import { ACCENT, beltLoop, MARK, PAINT, SHAPES, spinPart, type Paint, type Part } from "../scene/layout";
 import { GEO, surfaceOf } from "../scene/geo";
 import { MAX_DT, pose, VIS_SPEED, WRAP, type Motion } from "../scene/rig";
@@ -75,6 +76,7 @@ interface Props {
 export function MachineModel(props: Props) {
   return (
     <Canvas
+      frameloop="never" // Pace draws
       resize={{ debounce: { scroll: 50, resize: 150 } }} // resize once, not every frame (a resize clears the canvas)
       dpr={[1, 2]}
       shadows="percentage"
@@ -87,6 +89,7 @@ export function MachineModel(props: Props) {
       }}
       onPointerMissed={() => props.onHover(null)}
     >
+      <Pace />
       <color attach="background" args={[P.bg0]} />
       <fog attach="fog" args={[P.bg0, 9, 18]} />
       <hemisphereLight args={["#FFE4C8", "#2A2520", 0.55]} />
