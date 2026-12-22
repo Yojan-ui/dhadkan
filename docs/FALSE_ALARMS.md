@@ -82,6 +82,23 @@ would have been told. "Faulty days caught" = share of faulty days on which the o
 | Protocol pick (selection machines only) | 0.0 / 0.03 / **0.0** / 8.8 | 89.6 / 50.6 / **61.9** / 98.8 | 6.9 |
 | **Shipped** (states + 2 detectors + 1.5x + 2 of 3) | 0.0 / 0.11 / **0.0** / **0.0** | 84.2 / 62.1 / **67.5** / 79.2 | 6.2 |
 
+**Update, 22 Dec 2026: as the live app hears today.** The table above was measured on 7-8 Dec. The burst filter
+([NOISE.md](NOISE.md)) went into the live app on 21 Dec and changes what the rule hears. The unseen machines again, same
+rule, same days (`python -m edge.quiet_live`, record `docs/runs/quiet_live_20261222T141927Z.json`):
+
+| 12 unseen machines | false-alarm days | faulty days caught |
+|---|---|---|
+| burst filter off (repeats the table's shipped row) | 0.0 | 67.8 |
+| **burst filter on, as the live app runs** | **0.4** | **49.5** |
+| filter on, loudness changes under 1 dB ignored | 0.4 | 20.1 |
+| filter on, loudness changes under 2 dB ignored | 0.2 | 12.5 |
+
+The loss is on the fans: IDs 03 and 05 went from every faulty day caught to almost none. Their faulty clips are only
+0.2 to 0.9 dB away from normal. The filter cuts parts out of about 1 healthy clip in 8 and moves its loudness, usually by
+0.2 to 0.5 dB and at times by 2 dB or more, so the learned normal gets wider than the fault. The last two rows say how
+much of this result rests on changes nobody could hear. The other groups in the table have not been repeated with the
+filter on.
+
 What this says, plainly:
 
 - Alarming on single readings would bother the owner on most healthy days. Persistence already fixed most of that
@@ -135,7 +152,7 @@ more.
   PR #52). This change does not alter the bearing path.
 - DCASE faults are deliberate and mostly obvious. Slow wear starts quieter, so the faulty-day rates here are higher
   than they would be early in a real fault.
-- **On newer recordings the 0% does not hold.** On 15 sets from DCASE 2022 (22 Dec 2026) this rule alarmed on 24% of
+- **On newer recordings it alarms far more.** On 15 sets from DCASE 2022 (22 Dec 2026) this rule alarmed on 24% of
   healthy days in usual conditions and 39% in new ones, some of them for loudness changes under 1 dB
   ([COMPRESSOR.md](COMPRESSOR.md)).
 - The speed / load change set is small (30 healthy recordings over 3 machines).

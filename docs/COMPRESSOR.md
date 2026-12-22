@@ -81,7 +81,7 @@ It catches more only by alarming more, on healthy machines too.
 
 On these 15 sets the live rule itself alarmed on **24% of healthy days in usual conditions and 39% in new ones**,
 and caught 38% and 34% of faulty days. On the 12 unseen DCASE 2020 machines in
-[FALSE_ALARMS.md](FALSE_ALARMS.md) it was 0% of healthy days and 67.5% of faulty ones.
+[FALSE_ALARMS.md](FALSE_ALARMS.md) the same rule alarms on 0.4% of healthy days and 49.5% of faulty ones.
 
 One healthy fan alarmed every day because it was 0.7 dB quieter than while it was learned. Its learning recordings
 stayed within 0.3 dB, so the rule took 0.7 dB for a big change. No one can hear that, and moving a phone a little can
@@ -89,7 +89,7 @@ change more. One of the compressor's two false alarms came with the same kind of
 
 A look, not a tested change: on the same 15 sets, ignoring loudness changes under 2 dB cuts healthy days with an
 alarm to 5% (usual) and 19% (new), and faulty days caught to 22% and 26%. So many of the caught faults rest on changes
-that small too.
+that small too. The 12 unseen machines say the same: from 49.5% caught to 12.5%.
 
 These counts are the alarm rule in `edge/confirm.py`. Since 22 Dec the app asks the owner "Did its work change?" before
 an alarm that is mostly loudness, so some of these would reach the owner as a question first.
