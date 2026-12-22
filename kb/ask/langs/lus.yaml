@@ -1,0 +1,133 @@
+# Mizo for "Ask Dhadkan": the most asked answers. DRAFT by Claude, not yet read by a native speaker. See kb/README.md.
+say:
+  alert_now: "{m} chu alert-ah a awm: a ri chu alarm level let {x} a ni."
+  watch_now: "{m} hi kan en reng a: a ri chu a pangngai atangin a danglam tawh (alarm level let {x}). A chhia tih a la chiang lo."
+  ok_now: "{m} ri hi a pangngai: alarm level let {x}, alarm chu 1.0-ah a lo ri thin."
+  learning: "{m} hian a ri pangngai a la zir mek (ni {of} zinga ni {d}), chuvangin a chhia em tih tunah ka sawi thei lo."
+  no_data: "{m} reading ka la nei lo, chuvangin a dinhmun ka sawi thei lo. Record with phone hmet la, second 10 en rawh."
+  stopped: "{m} hi tunah a tawp. A hnuaia thu hi a reading hnuhnung ber atanga lak a ni."
+  muted: "{m} sensor hian tunah engmah a thawn lo. A hnuaia thu hi a reading hnuhnung ber atanga lak a ni."
+  rising: "Ni {n} chhung a ri a sang zel."
+  not_red: "{m} chu alert-ah a awm lo."
+  cause_named: "A chhiatna ni thei: {fault}. {what}"
+  cause_unnamed: "A chhiatna hming hriat a la ni lo, chuvangin mistiri hmuhtir rawh."
+  no_fault_topic: "{m}: Chhiatna hmuh a ni lo, chuvangin hei hi tunah ka sawi thei lo."
+  left_at_level: "Ni khat pawh ka tiam thei lo: chhiatna lo lan thinna level chu a ri hian a thleng tawh."
+  left_range: "Hetiang zel hian {m} chu ni {lo} atanga {hi} chhungin chhiatna level a thleng ang. Hei hi chhut dan a ni a, ni bithliah a ni lo."
+  left_none: "Ni zat sawi tur khawpin a chiang lo, chuvangin ka rin ringawt lo ang."
+  your_call: "Tihtawp leh tihtawp loh chu i thu a ni."
+  cost_fix: "{m} tuna siam hian {price} vel a ngai ang: {part}, leh dar {hours} hlawh."
+  cost_total: "Machine tawp avanga hlohna telin {total} vel a ni. Hengte hi man pangngai an ni a, quotation a ni lo."
+  cost_free: "Hei hi warranty huam chhungah a awm thei, chuvangin chu chu en hmasa rawh."
+  cost_wait: "{m} a chhiat hmasak chuan {broken} vel a ngai ang a, tuna siam chuan {total} vel. {ignored}"
+  ignored: "Thil thleng thei: {what}."
+  assumed: "Machine tawp avanga hlohna hi he demo factory atan ngaih dan a ni."
+  part: "{m} atan mamawh: {part}. A man pangngai {price}."
+  part_confirm: "I lei hmain part hlui-a number inziak kha en rawh."
+  duration: "Mistiri leh part a thlen hnuah {m} siam hian dar {hours} vel a duh."
+  who: "{m} atan mamawh: {tech}."
+  visit_plan: "{m}: {tech} chu {day} dar {time} velah lo kal tura ruahman a ni, mahse book a la ni lo: i aw (emaw WhatsApp-ah 1) a ngai."
+  visit_open: "{m}: {day}-a lo kal turin i phalna ka dil. Aw emaw 1 i thawn loh chuan engmah book a ni lo ang."
+  visit_late: "{m}: {day}-a lo kal turin phalna ka dil. Chhanna awm lovin chu ni chu a liam ta, chuvangin engmah book a ni lo. Aw hmet la, a nih loh leh 1 thawn rawh."
+  visit_booked: "Aw, {m} atan mistiri book a ni tawh."
+  visit_approved: "{m}: {day}-a lo kal turin phalna i pe tawh."
+  visit_none: "{m} atan mistiri book a ni lo, zawh pawh a la ni lo."
+  demo_people: "He version-a mistirite hi demo an ni."
+  book_card: "Chat atangin ka book ngai lo, mistiri lo kal hian pawisa a ngai si a. {m} card-ah aw hmet la, a nih loh leh WhatsApp-ah 1 thawn rawh."
+  book_none: "{m} atan i aw nghak engmah a awm lo. A ri hian alarm a thlen chuan ka zawt ang che."
+  do_stop: "{m} hi tunah mistiri hmuhtir la, chutih chhung chuan tihtawp ngaihtuah rawh."
+  do_soon: "{m} hi thuai takin mistiri hmuhtir rawh, hna atana remchan hunah."
+  do_watch: "{m}: Hmanhmawh thil a awm lo. Hmang zel la, ka ngaithla reng ang."
+  do_none: "{m}: Tunah engmah tih a ngai lo."
+  do_replace: "{m} hi rei tak chhiatna level chungah a awm tawh. Siam nge thlak, mistiri zawt rawh."
+  worst: "A hmasa berin {m}."
+  worst_none: "Tunah ngaihven ngai machine a awm lo."
+  fleet_alert: "Alert-a awm: {list}."
+  fleet_watch: "Kan en reng: {list}."
+  fleet_none: "Machine alert emaw en reng emaw a awm lo."
+  fleet_rest: "Machine {n} zingah: {ok} a pangngai, {learning} a la zir mek, {none} reading a la awm lo."
+  stop_no: "{m}: Ka titawp thei lo va, ka tikal thei hek lo, Dhadkan peng engmahin an ti thei lo. Tihtawp i duh chuan machine-ah hian titawp la, a nih loh leh a hmuna mi rintlak hrilh rawh."
+  the_machine: "machine"
+  no_machine: "Hetah hian {asked} hming pu machine a awm lo. Ka neihte: {list}."
+  which: "Eng machine chungchang nge i sawi? {list}"
+  hello: "Chibai. Machine chungchang, a siamna, emaw Dhadkan hnathawh dan min zawt rawh."
+  thanks: "Ka lawm e."
+  dont_know: "Ka hre lo. Reading emaw note-ah emaw he mi chungchang hi engmah ka hmu lo, chuvangin ka rin ringawt lo ang."
+  did_you_mean: "I zawhna ka hrethiam chiah lo, chuvangin ka rin ringawt lo ang. Heng zinga pakhat hi i zawt em?"
+  borrowed: "He chhanna hi tunah {lang}-in chauh ka nei:"
+  heard: "Ka hriat: “{heard}”."
+  no_ears: "He server hian voice note a ngaithla thei lo. I zawhna ziak la thawn rawh, ka chhang nghal ang che."
+  days: "Thawhtanni Thawhlehni Nilaini Ningani Zirtawpni Inrinni Pathianni"
+  day.days: "ni {n} hnuah"
+  day.tomorrow: "naktukah"
+buttons:
+  why: "Engvangin nge {m} alert-ah a awm?"
+  status: "{m} hi eng ang nge a nih?"
+  time_left: "{m} hi ni engzat nge a la kal ang?"
+  cost_fix: "{m} siamna man engzat nge?"
+  part: "{m} atan eng part nge ngai?"
+  duration: "{m} siam hian eng chen nge a duh?"
+  who: "Tuin nge {m} siam ang?"
+  visit: "{m} atan mistiri engtikah nge a lo kal ang?"
+  do_now: "{m} atan tunah eng nge ka tih ang?"
+  worst: "Eng machine nge siam hmasak tur?"
+  alerts: "Eng machine-te nge ngaihven ngai?"
+words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
+  why: [engvangin, engvang in, enga vangin, engati nge, engatinge, engah, chhan]
+  when: [engtikah, engtik ah, engtik, enghun ah, eng ni]
+  howlong: [ni engzat, ni eng zat, eng chen, engchen, hun eng chen, darkar engzat, eng tia rei, rei engzat]
+  howmuch: [engzat, eng zat, engja]
+  where: [khawiah, khawi ah, khawilai]
+  who: [tuin, tu in, tu nge, tute, tunge]
+  which: [eng machine, khawi machine, eng khawl, khawi ber]
+  howto: [engtin nge, engtin]
+  whatis: [eng nge ni, eng tihna]
+  cost: [man, sum, pawisa, cheng, senso]
+  repair: [siam, siamna, siamtha, siam that, chei]
+  replace: [thlak, thar]
+  wait: [siam loh, siam lo, siam lovin, nghak, dah mai, siam loh chuan]
+  run: [khalh, hman, tlan tir, hmang, kaltir]
+  left: [kal ang, la kal, daih, la daih]
+  until: [thlengin, thleng, zanah, zan, tlaiah, zing]
+  break: [chhia ang, chhe ang, keh, tlakchhia]
+  fault: [harsatna, chhiatna, chhia, chhe, eng nge awm, eng nge thleng, thleng, buaina]
+  ok: [tha, dam, pangngai, hrisel]
+  status: [eng ang nge, engang nge, eng ang, dinhmun]
+  alert: [hlauhawm, sen]
+  worst: [hmasa, hmasa ber, chhe ber, ngaihven, pawimawh, ber ber, hlauhawm ber]
+  sound: [ri, thawm, ri chu, rik, ri ring]
+  change: [danglam, inthlak]
+  rising: [pung, sang zel, chhe zel, sang, ni tin]
+  since: [engtik atangin, engtik ata]
+  sure: [chiang, rintlak, ring, dik em]
+  part: [part, bungrua]
+  time: [hun, darkar]
+  mechanic: [mistiri, mechanic, siamtu]
+  come: [lo kal, rawn kal, lokal, kal dawn]
+  book: [ko, rawn ko, tir, sawm]
+  history: [hnuhnung, vawi hnuhnung, tun hma]
+  stopmachine: [titawp, tihtawp, tawp tir, off rawh]
+  startmachine: [tinung, tihnun, on rawh]
+  stopeffect: [machine dang, khawl dang, eng machine dang, eng dang]
+  risk: [hloh, chan, hlauhthawn]
+  do: [eng nge ka tih, enge ka tih, eng nge tih, ka tih ang, tih tur, engtin nge ka tih, eng nge kan tih]
+  overall: [machine zawng zawng, khawl zawng, an tha vek, engkim, zawng zawng, khawl zawng zawng, zawng zawng a tha]
+  machine: [khawl]
+  factory: [hmunpui, chhuahna hmun]
+  phonenumber: [phone number, phone nambar]
+  handcheck: [keimahin, keima kutin, mahni in, mahniin, ka en dan]
+  you: [nang, i ni]
+  hello: [chibai]
+  thanks: [ka lawm e, lawmthu]
+  loose: [thawl]
+  hot: [sa]
+  gravel: [lung, lungte]
+grammar:  # small words that carry no meaning here, days, numbers, and the kinds of machine
+  small: [a, an, ka, i, nge, ni, nih, em, ang, la, hi, chu, ah, in, leh, atan, ta, tan, tur, awm, ka ta, min, mi, he, hemi, kha, saw, tunah, tuna, vawiin, ngai, duh, theih, thei, tih, rawh, hrilh, ka pu, pu, eng, enge, na, nan, te, hian, ve, chuan, loh, lo, rawh le, siamna atan, khan, mek, neih, neihin, dah, pe, lo kal, kan, kei, hei, pakhat, emaw, chungchang, atangin, en, turin, nimin, zawiin, ber, dawn, hun, tak, lutuk, deuh, angin, pa, u, khawngaihin, ti, fo, nen, chhungah, chungah, zawng, vawiinah, vek, factory-ah]
+  not: [lo, loh]
+  weekdays: [[thawhtanni], [thawhlehni], [nilaini], [ningani], [zirtawpni], [inrinni], [pathianni]]
+  numbers: [[pakhat], [pahnih], [pathum], [pali], [panga], [paruk], [pasarih], [pariat], [pakua], [sawm]]
+  tomorrow: [naktuk, nakah]
+  day: [ni]
+  week: [kar]
+  month: [thla]

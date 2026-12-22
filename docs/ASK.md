@@ -2,12 +2,14 @@
 
 ![Ask Dhadkan beside the factory: why Loom 4 is red, whether it can run till Friday, and "I don't know" to the gold rate](screenshots/ask/desktop.png)
 
-An owner types a question in English, Hindi, Marathi or Hinglish. The answer comes from that machine's own readings and
-from notes a person checked, with a "From:" line that opens to show the evidence. When Dhadkan is not sure what was
+An owner types or speaks a question in any of Dhadkan's 31 languages and gets the answer in that language, in writing and
+read aloud. The answer comes from that machine's own readings and from notes a person checked, with a "From:" line that opens to show the evidence. When Dhadkan is not sure what was
 asked, it says so and offers up to three "Did you mean ...?" buttons. It is part of the same agent, on the same data.
 
-Where: **Ask** in the top bar (key A), one line on each machine's panel, and WhatsApp (a known owner's question gets the
-same answer, about their own factory only). Route: `POST /api/agent/ask`. Code: [server/ask/](../server/ask/).
+Where: **Ask** in the top bar (key A), one line on each machine's panel, and WhatsApp. On WhatsApp a known owner just types
+the question or sends a voice note, in their own words, and gets the same answer about their own factory only. No number is
+needed; the 1, 2, 3 under an alert are only a short way to answer that alert. Route: `POST /api/agent/ask`. Code:
+[server/ask/](../server/ask/).
 
 It is read-only. It books nothing, orders nothing, stops nothing, and "yes" typed in the chat approves nothing: that is
 still the Haan button or the numbered WhatsApp reply. The older `/api/agent/chat`, which can act, is now for the
@@ -18,7 +20,7 @@ checks do that; the chat explains what they found.
 
 | step | what happens | file |
 |---|---|---|
-| 1. read | words of 4 languages become concepts ("kharcha", "खर्च", "cost" are one); machine, day and factory are picked out | `words.py`, `kb/ask/lexicon.yaml` |
+| 1. read | words of 31 languages become concepts ("kharcha", "செலவு", "cost" are one); machine, day and factory are picked out | `words.py`, `reader.py`, `kb/ask/lexicon.yaml`, `kb/ask/langs/` |
 | 2. embed | a small sentence transformer (all-MiniLM-L6-v2, Apache-2.0, 8-bit, plain numpy) turns the question into a vector | `encoder.py` |
 | 3. recognise | a classifier trained on 3,800 example questions says which of 102 known questions this is, and how sure it is | `classify.py` |
 | 4. answer | **live question**: code works the answer out from the readings. **General question**: a checked answer card, tied to the note it rests on | `live.py`, `kb/ask/cards.yaml` |
@@ -34,7 +36,58 @@ with citations, check for hallucination ([IBM Research](https://research.ibm.com
 
 Most answers are not written by a language model at all. That is the main reason it does not make things up.
 
-## How often it is right
+## 31 languages, typed or spoken
+
+<img src="screenshots/ask/phone-tamil.png" width="300" alt="On a phone: the cost of repairing Loom 4, asked and answered in Tamil, with a listen button and a microphone">
+
+| part | English, Hindi, Hinglish, Marathi | Gujarati, Tamil, Telugu, Kannada, Malayalam, Bengali, Punjabi, Odia, Urdu | Assamese, Nepali | the other 16 |
+|---|---|---|---|---|
+| reads questions | yes | yes | yes | yes |
+| answers about a machine | all | all | all | most; the rest in the nearest language |
+| general repair answers (71) | all | 56; the rest in English | in Bengali / Hindi | in the nearest language |
+
+- An answer that a language does not have yet comes in the nearest one that has it (Bhojpuri: Hindi, Tulu: Kannada, Khasi:
+  English), after one line that says so. Figures, prices and part numbers are the same in every language: they are filled
+  into the sentence by code, and a test compares them.
+- **The words of the 27 newer languages and their answers were written by Claude. No native speaker has read them.**
+- Which language a question is in is read from its letters and words. The language picker, or the owner's language on
+  WhatsApp, decides close calls (Hindi and Bhojpuri share most words).
+
+**Speaking the question.** On WhatsApp a voice note is written down by the engines in
+[VOICE_REPLIES.md](VOICE_REPLIES.md), what was heard is said back above the answer, and a spoken question never books
+anything. On the site the microphone uses the same engines where the server has them, else the browser's own speech service
+(in Chrome that sends the recording to Google; the button says who is listening). Where neither can hear a language there
+is no microphone.
+
+**Hearing the answer.** Every answer has a listen button, and a spoken question is answered aloud. The voice is the natural
+one of [VOICE_NOTES.md](VOICE_NOTES.md) where it is installed (29 languages), else the browser's voice for that language.
+Khasi and Mizo have no voice. On WhatsApp the answer comes as text and, where a voice is installed, as a voice note.
+
+**On the free website** there is no speech engine: the site uses the browser's microphone and voice, and a WhatsApp voice
+note gets "I cannot listen to voice notes here, please type". With `SARVAM_API_KEY` and `DHADKAN_STT_CLOUD=1` it can hear
+and speak there too; the recording then goes to Sarvam. On an owner's own computer everything runs locally.
+
+### How often it is right in the 27 newer languages
+
+Three sets of new questions, 3 to 9 per language, on different topics. Each was run **once**, then its misses were used to
+improve the word lists. "Right button" as below.
+
+| new questions | right | not sure, right button shown | not sure, no right button | wrong |
+|---|---|---|---|---|
+| set 1: 164 | 105 (64%) | 44 | 8 | 7 (4 of them asked "which Pump 1?", which is fair) |
+| set 2: 168 | 111 (66%) | 47 | 1 | 9 |
+| **set 3: 164, the latest** | **124 (76%)** | 32 | 4 | **4 (2.4%)** |
+
+After set 3 its misses were fixed too, so all three sets now score 100% and prove nothing more. Expect about three in four
+on wordings it has not seen, less in the languages with the shortest word lists (Khasi, Mizo, Dogri).
+
+**Spoken questions.** 18 questions were read out by a computer voice (Hindi, Nepali, Malayalam), once in quiet and once with
+a gearbox recording 5 dB below the voice, and written down by Whisper large-v3-turbo. Hindi: 12 of 12 answered right.
+Nepali: 4 of 12 right, 8 "not sure". Malayalam: Whisper wrote babble for most, 2 of 12 right, 10 "not sure". None of the 36
+got a wrong answer. On the Mac, Nepali and Malayalam are heard by IndicConformer, which was not part of this test. No real
+owner's voice has been tried.
+
+## How often it is right in English, Hindi, Hinglish and Marathi
 
 We wrote five sets of questions, one after the other. Each was run **once** on a version that had never seen it. Then its
 misses were used to improve the next version. "Right button" means it said "I am not sure" and the right question was
@@ -62,18 +115,20 @@ sets again with `.\dev.ps1 ask-eval` (or `make ask-eval`).
   expect less than 90% at first. No owner has used it yet.
 - "Wrong" here means it answered a different question. The figures in such a reply are still real ones.
 - No system has zero mistakes. This one is built to stay silent when unsure, and it is still wrong now and then.
-- The Marathi and Hindi answers were written by us and not read by a native speaker.
+- The answers in all languages but English were written by us and not read by a native speaker.
 - Step 5 with Granite has been tested with stand-in replies only, not yet with a live Granite. Without Granite (as on the
   free website) those questions get "I don't know".
 
 ## Cost on the free server
 
-About 45 MB more memory and 0.1 seconds per question on one core; the first question after a start takes 2 to 3 seconds
-while the model loads. Nothing is sent to any outside service.
+About 45 MB more memory and 0.1 seconds per question on one core. The first question after a start takes 0.7 seconds of
+computing; the server does that part by itself when it wakes. A typed question is sent to no outside service.
 
 ## Teaching it more
 
 1. Add a way to ask in `kb/ask/phrasings.yaml` (under the topic), or a new answer in `kb/ask/cards.yaml` with the note it
    rests on in `kb/ask/*.md` and its button text in `kb/ask/suggest.yaml`. No price is typed there: use `{price.x}`.
+   A word of one of the 27 newer languages goes into `kb/ask/langs/<language>.yaml`, a general answer in it into
+   `kb/ask/cards/<language>.yaml`; those need no step 2.
 2. Run `.\dev.ps1 ask-build` (or `make ask-build`), about 3 minutes.
 3. Run `.\dev.ps1 test`. The tests refuse a card whose figures are not in its note, and files that were not rebuilt.

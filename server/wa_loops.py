@@ -416,6 +416,30 @@ def command_of(text: str) -> str | None:
     return None
 
 
+def _visit_line(brain: Any, c: dict[str, Any], lang: str) -> str:
+    """Who comes to this case's machine, when, and how far they are."""
+    name, ctx = brain.c.machines[c["machine"]]["name"], c["context"]
+    jobs = [j for j in brain.desk.jobs(c["id"]) if j["status"] in OPEN] if hasattr(brain, "desk") else []
+    if not ctx.get("technician") and not jobs:
+        return say(R, "no_visit", lang, machine=name)
+    j = jobs[-1] if jobs else None
+    tname = brain.agent.t.technicians.get((j or {}).get("technician") or ctx["technician"])["name"]
+    day = (j or {}).get("day") or ctx.get("visit_day") or "-"
+    state = {"sent": "jawab ka intezaar", "accepted": "aane ko taiyar", "on_the_way": "raste mein"}.get(
+        (j or {}).get("status", ""), "book") if lang != "en" else (j or {}).get("status", "booked")  # fmt: skip
+    eta = f", ~{j['eta_min']} min" if j and j.get("eta_min") else ""
+    return f"{name}: {tname}, {day} ({state}{eta})"
+
+
+def job_lines(brain: Any, factory: str, lang: str) -> str | None:
+    """The visits a mechanic already has the job for, in this factory; None when there are none."""
+    cases = [
+        c for c in brain.store.cases(open_only=True) if brain.c.machines[c["machine"]]["factory"] == factory
+    ]
+    got = [c for c in cases if any(j["status"] in OPEN for j in brain.desk.jobs(c["id"]))]
+    return "\n".join(_visit_line(brain, c, lang) for c in got) or None
+
+
 def owner_command(
     brain: Any, factory: str, text: str, lang: str = "hi_latn", log: bool = True
 ) -> dict[str, Any] | None:
@@ -463,20 +487,7 @@ def owner_command(
                     f"{name}: " + ("abhi koi kharcha tay nahi" if lang != "en" else "no cost agreed yet")
                 )
         else:  # when is the mechanic coming
-            ctx = c["context"]
-            jobs = (
-                [j for j in brain.desk.jobs(c["id"]) if j["status"] in OPEN] if hasattr(brain, "desk") else []
-            )
-            if not ctx.get("technician") and not jobs:
-                lines.append(say(R, "no_visit", lang, machine=name))
-                continue
-            j = jobs[-1] if jobs else None
-            tname = brain.agent.t.technicians.get((j or {}).get("technician") or ctx["technician"])["name"]
-            day = (j or {}).get("day") or ctx.get("visit_day") or "-"
-            state = {"sent": "jawab ka intezaar", "accepted": "aane ko taiyar", "on_the_way": "raste mein"}.get(
-                (j or {}).get("status", ""), "book") if lang != "en" else (j or {}).get("status", "booked")  # fmt: skip
-            eta = f", ~{j['eta_min']} min" if j and j.get("eta_min") else ""
-            lines.append(f"{name}: {tname}, {day} ({state}{eta})")
+            lines.append(_visit_line(brain, c, lang))
     return {"command": kind, "reply": "\n".join(lines)}
 
 

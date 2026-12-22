@@ -9,7 +9,7 @@ sources:
 ## What Dhadkan does
 
 Dhadkan listens to each machine in a small factory, notices when it starts to sound or shake differently from its own
-normal, tells the owner on WhatsApp in their language, runs the repair once the owner replies 1, and checks afterwards
+normal, tells the owner on WhatsApp in their language, runs the repair once the owner says yes, and checks afterwards
 that the machine is back to normal. It is built for powerlooms, flour mills and pump sets.
 
 ## It never stops a machine
@@ -52,8 +52,9 @@ looseness. The factories on the screen have pumps, blowers, looms and a flour mi
 
 ## The numbered replies
 
-On an alert the owner replies 1 to send the mechanic, 2 for later, 3 for the full details, and 4 for help with a
-warranty or insurance claim. Nothing is booked and nothing is bought without that reply.
+The owner answers in their own words, typed or as a voice note: a question, a yes to the mechanic, or not now. The
+numbers are only shortcuts on an alert: 1 sends the mechanic, 2 means later, 3 gives the full details, and 4 helps with a
+warranty or insurance claim. A question never books anything, and nothing is booked or bought without the owner's yes.
 
 ## Money and approvals
 
@@ -79,8 +80,10 @@ go out when the network returns. WhatsApp itself needs internet.
 ## Languages and voice
 
 Owner messages go out in 31 languages: all 22 scheduled languages of India, English, Hinglish and seven regional ones.
-Of these, 26 are drafts that a native speaker has not checked yet. Alerts have a voice note in 29 languages, and an owner
-can answer with a voice note. This chat answers in English, Hindi, Hinglish and Marathi.
+Most of these are drafts that no native speaker has checked yet. Alerts have a voice note in 29 languages; Khasi and
+Mizo have none. An owner can type or speak a question in any of the 31 languages, on this screen and on WhatsApp, and the
+answer comes in that language. A few general answers are not translated into the smaller languages yet; those come in the
+nearest language that has them, and say so.
 
 ## Privacy of the recordings
 

@@ -36,7 +36,7 @@ ALERT_HI = ("जल्दी रिपेयर · लूम 1 – मोटर 
 
 
 def test_the_spoken_form_reads_money_and_ranges_as_people_say_them():
-    assert voice.spoken("~₹315-680, 1-2 घंटा", "hi") == "लगभग 315 से 680 रुपये , 1 से 2 घंटा"
+    assert voice.spoken("~₹315-680, 1-2 घंटा", "hi") == "लगभग 315 से 680 रुपये, 1 से 2 घंटा"
     assert voice.spoken("~₹1,315-2,680", "en") == "about 1315 to 2680 rupees"
 
 

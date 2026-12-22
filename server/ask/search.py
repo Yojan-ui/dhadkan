@@ -28,12 +28,11 @@ from functools import cache, lru_cache
 from typing import Any
 
 import numpy as np
-import yaml
 
 from server import kb
 from server.config import ROOT
 
-from . import encoder, words
+from . import encoder, langs, words
 from .words import LIGHT, Parsed, Unit
 
 DIR = ROOT / "kb" / "ask"
@@ -73,12 +72,12 @@ class Hit:
 
 @cache
 def cards() -> dict[str, dict[str, Any]]:
-    return {c["id"]: c for c in yaml.safe_load((DIR / "cards.yaml").read_text(encoding="utf-8"))}
+    return {c["id"]: c for c in langs.read_yaml(DIR / "cards.yaml")}
 
 
 @cache
 def topics() -> dict[str, dict[str, Any]]:
-    return yaml.safe_load((DIR / "live_questions.yaml").read_text(encoding="utf-8"))
+    return langs.read_yaml(DIR / "live_questions.yaml")
 
 
 @cache
@@ -182,12 +181,14 @@ def _encoded() -> tuple[np.ndarray, np.ndarray]:
 @cache
 def _english() -> dict[str, str]:
     """concept -> the English word for it: the first entry of its line in lexicon.yaml, unless GLOSS says better."""
-    raw = yaml.safe_load(words.LEXICON.read_text(encoding="utf-8"))
+    raw = langs.read_yaml(words.LEXICON)
     return {c: GLOSS.get(c) or str(next((e for e in es if str(e).isascii()), c)) for c, es in raw.items()}
 
 
 def gloss(q: Parsed, skip: Unit | None = None) -> str:
     """The question as the encoder reads it: English, with "the machine" for "Loom 4". `skip` leaves one unit out."""
+    if q.lang:
+        return in_concepts(q, skip)
     english = q.text.isascii() and not words.hinglish(q.text)
     if english:
         t = words.norm(q.text)
@@ -209,6 +210,29 @@ def gloss(q: Parsed, skip: Unit | None = None) -> str:
             out.append(_english()[min(u.concepts)])
         elif u.kind == "word":
             out.append(u.surface)
+    return " ".join(out)
+
+
+@cache
+def _order() -> dict[str, int]:
+    """Question words first, then the concepts as lexicon.yaml lists them."""
+    first = ["howmuch", "howlong", "when", "why", "who", "where", "which", "howto", "whatis"]
+    return {c: i for i, c in enumerate([*first, *(c for c in _english() if c not in first)])}
+
+
+def in_concepts(q: Parsed, skip: Unit | None = None) -> str:
+    """The question as its concepts only, always in the same order: "how much cost repair the machine". This is how the 27
+    languages with their own word lists are read, and what the second classifier (classify.py) is trained on.
+    """
+    us = [u for u in q.units if u is not skip]
+    cs = sorted(
+        {min(u.concepts, key=lambda c: _order()[c]) for u in us if u.concepts}, key=lambda c: _order()[c]
+    )
+    out = [_english()[c] for c in cs if c != "machine"]
+    if any(u.kind == "day" for u in us):
+        out.append("Friday")
+    if any(u.kind == "machine" or "machine" in u.concepts for u in us):
+        out.append("the machine")
     return " ".join(out)
 
 

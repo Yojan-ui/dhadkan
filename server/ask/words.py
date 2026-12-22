@@ -18,14 +18,16 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import cache
 
-import yaml
-
 from server.config import ROOT
 
-from . import vectors
+from . import langs, vectors
 
 LEXICON = ROOT / "kb" / "ask" / "lexicon.yaml"
-_TOKEN = re.compile(r"[a-z]+-[a-z]+-?\d*|[a-z]-[a-z]\d|\d+(?:[.,]\d+)*|[^\W\d_]+(?:[\u0900-\u0dff\u0600-\u06ff]*)", re.UNICODE)  # fmt: skip
+# a letter of any script, and the vowel signs and other marks that belong to it (never a danda, a comma or a digit)
+_MARK = "".join(f"{chr(a)}-{chr(b)}" for a, b in ((0x0610, 0x061A), (0x064B, 0x065F), (0x0670, 0x0670), (0x06D6, 0x06DC), (0x06DF, 0x06E8),
+                (0x06EA, 0x06ED), (0x0900, 0x0963), (0x0970, 0x09E3), (0x09F0, 0x09FF), (0x0A00, 0x0A65), (0x0A70, 0x0AE3), (0x0B00, 0x0B63), (0x0B71, 0x0BE5),
+                (0x0C00, 0x0C63), (0x0C80, 0x0CE3), (0x0D00, 0x0D63), (0x0D7A, 0x0D7F), (0x1C5A, 0x1C7D), (0xABC0, 0xABEA), (0xABEC, 0xABED)))  # fmt: skip
+TOKEN = re.compile(rf"[a-z]+-[a-z]+-?\d*|[a-z]-[a-z]\d|\d+(?:[.,]\d+)*|(?:[^\W\d_]|[{_MARK}])+", re.UNICODE)
 _LATIN = re.compile(r"^[a-z-]+$")
 
 STOP = frozenset("""a an the of in on at to for from by with and or but if then than so as is are was were be been being am
@@ -147,6 +149,8 @@ class Parsed:
     )  # (loom, 4, "loom 4"); number may be None
     mids: list[str] = field(default_factory=list)  # "a-g1" typed as an id
     day: tuple[str, int] | None = None  # ("weekday", 4) or ("days", 3)
+    lang: str = ""  # set by reader.py for the 27 languages read through their own word lists
+    factory: str | None = None  # "Gupta": the factory the question names
 
     @property
     def concepts(self) -> set[str]:
@@ -174,14 +178,14 @@ def norm(text: str) -> str:
     t = unicodedata.normalize("NFD", grounding.norm(text).lower())
     t = t.replace("\u093c", "").replace("\u0901", "\u0902").replace("\u200d", "").replace("\u200c", "")
     t = re.sub(r"[\u0300-\u036f]", "", t).replace("’", "'").replace("n't", "nt").replace("'s ", " ")
-    return unicodedata.normalize("NFC", t)
+    return langs.fold(unicodedata.normalize("NFC", langs.fold(t)))
 
 
 _OFF = re.compile(r"\b(switch|turn|shut|put)\s+((?:\w+\s+){1,4}?)(off|on|down)\b")
 
 
 def tokens(text: str) -> list[str]:
-    return [t.strip("-") for t in _TOKEN.findall(norm(text).replace("'", ""))]
+    return [t.strip("-") for t in TOKEN.findall(norm(text).replace("'", ""))]
 
 
 def sound(w: str) -> str:
@@ -210,7 +214,7 @@ def forms(w: str) -> list[str]:
 @cache
 def lexicon() -> tuple[dict[str, frozenset[str]], list[tuple[str, frozenset[str]]], dict[str, frozenset[str]], dict[tuple[str, ...], frozenset[str]]]:  # fmt: skip
     """(roman word -> concepts, [(script prefix, concepts)] longest first, sound key -> concepts, phrase -> concepts)"""
-    raw = yaml.safe_load(LEXICON.read_text(encoding="utf-8"))
+    raw = langs.read_yaml(LEXICON)
     roman: dict[str, set[str]] = {}
     script: dict[str, set[str]] = {}
     phrase: dict[tuple[str, ...], set[str]] = {}
@@ -219,8 +223,10 @@ def lexicon() -> tuple[dict[str, frozenset[str]], list[tuple[str, frozenset[str]
             ts = tokens(str(e))
             if len(ts) > 1:
                 phrase.setdefault(tuple(ts), set()).add(concept)
+            elif ts and _LATIN.match(ts[0]):
+                roman.setdefault(ts[0], set()).add(concept)
             elif ts:
-                (roman if _LATIN.match(ts[0]) else script).setdefault(ts[0], set()).add(concept)
+                script.setdefault(ts[0] if ts[0] < "\u0980" else langs.stem(ts[0]), set()).add(concept)
     keys: dict[str, set[str]] = {}
     for w, cs in roman.items():
         if len(w) >= 4 and not vectors.known(w):  # Hindi written in English letters
@@ -230,7 +236,7 @@ def lexicon() -> tuple[dict[str, frozenset[str]], list[tuple[str, frozenset[str]
     return fz(roman), pre, fz(keys), fz(phrase)
 
 
-def _near(a: str, b: str) -> bool:
+def near(a: str, b: str) -> bool:
     """One letter missing, extra, wrong or swapped."""
     if abs(len(a) - len(b)) > 1 or a[0] != b[0]:
         return False
@@ -259,7 +265,7 @@ def lookup(w: str) -> frozenset[str]:
         return keys[k]
     if len(w) >= 5:  # a typing mistake in a known word: "beraing", "warrenty"
         for r, cs in roman.items():
-            if len(r) >= 5 and _near(w, r):
+            if len(r) >= 5 and near(w, r):
                 return cs
     return frozenset()
 
@@ -275,22 +281,40 @@ def _num(t: str) -> int | None:
     return int(t) if t.isdigit() and len(t) < 4 else ONES.get(t)
 
 
+def _split(ws: Iterable[str]) -> frozenset[str]:
+    return frozenset(tokens(" ".join(ws)))
+
+
 @cache
-def _stops() -> frozenset[str]:
-    return frozenset(t for w in STOP for t in tokens(w))
+def stops() -> frozenset[str]:
+    return _split(STOP)
+
+
+@cache
+def day_words() -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
+    """(weekday -> 0 to 6, "tomorrow" -> days from now, "week" -> days)"""
+    a, b, c = ({t: d for w, d in table.items() for t in tokens(w)} for table in (_WD, _REL, _UNIT))
+    return a, b, c
+
+
+@cache
+def _little() -> tuple[frozenset[str], frozenset[str]]:
+    return _split(REFERS), _split(NEG)
+
+
+@cache
+def _longest() -> int:
+    return max(map(len, lexicon()[3]))
 
 
 def parse(text: str) -> Parsed:
     ts, p = tokens(_OFF.sub(r"\1 \3 \2", norm(text))), Parsed(
         text
     )  # "switch loom 4 off" -> "switch off loom 4"
-    refers = {t for w in REFERS for t in tokens(w)}
-    wd = {t: d for w, d in _WD.items() for t in tokens(w)}
-    rel = {t: d for w, d in _REL.items() for t in tokens(w)}
-    unit = {t: d for w, d in _UNIT.items() for t in tokens(w)}
+    (refers, negs), (wd, rel, unit) = _little(), day_words()
     _, _, _, phrases = lexicon()
-    longest = max(map(len, phrases))
-    neg = [i for i, t in enumerate(ts) if t in {x for n in NEG for x in tokens(n)}]
+    longest = _longest()
+    neg = [i for i, t in enumerate(ts) if t in negs]
     i = 0
     while i < len(ts):
         t = ts[i]
@@ -354,11 +378,11 @@ def parse(text: str) -> Parsed:
         cs = lookup(t)
         if kind:
             p.kinds.append((kind, None, t))
-        if cs and not (t in _stops() and t in ("do", "work")):
+        if cs and not (t in stops() and t in ("do", "work")):
             if "repair" in cs and any(0 < abs(i - k) <= 2 for k in neg):
                 cs = frozenset({"wait"})  # "ठीक नहीं कराया तो", "if I do not fix"
             p.units.append(Unit("concept", t, cs))
-        elif t in _stops() or t.replace(".", "").replace(",", "").isdigit() or (len(t) < 3 and t.isascii()):
+        elif t in stops() or t.replace(".", "").replace(",", "").isdigit() or (len(t) < 3 and t.isascii()):
             pass
         elif t.isascii() and any(vectors.known(f) for f in forms(t)):
             p.units.append(Unit("word", next(f for f in forms(t) if vectors.known(f))))

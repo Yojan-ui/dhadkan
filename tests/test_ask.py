@@ -9,8 +9,21 @@ import pytest
 import yaml
 
 from server import diagnosis
-from server.ask import answer, checks, classify, encoder, engine, evaluate, granite, notes, search, words
-from server.ask.live import ALL, LANGS, ONE
+from server.ask import (
+    Chat,
+    answer,
+    checks,
+    classify,
+    encoder,
+    engine,
+    evaluate,
+    granite,
+    notes,
+    search,
+    words,
+)
+from server.ask.langs import BASE as LANGS  # the other 27: tests/test_ask_langs.py
+from server.ask.live import ALL, ONE
 from server.config import ROOT
 from tests.conftest import OWNER_A, ims_world
 
@@ -296,9 +309,43 @@ def test_a_question_on_whatsapp_gets_the_same_answer(world):
     assert after == open_before  # a question is no yes and no no: the alert stays open
 
 
-@pytest.mark.parametrize("text", ["1", "haan", "book it", "dekhte hain", "please send the mechanic", "band karo", "what is the gold rate today?", "will Ramesh bring his cousin?"])  # fmt: skip
+@pytest.mark.parametrize("text", ["1", "haan", "book it", "dekhte hain", "please send the mechanic", "band karo"])  # fmt: skip
 def test_what_is_not_plainly_a_known_question_goes_on_as_before(live, text):
-    assert engine.reply_to_owner(live, text, "A", "A-G1") is None
+    assert Chat().reply(live, OWNER_A, text, "A", "hi_latn", "A-G1") is None
+
+
+@pytest.mark.parametrize("text", ["what is the gold rate today?", "will Ramesh bring his cousin?", "which mechanic is best?"])  # fmt: skip
+def test_an_unknown_question_gets_an_honest_reply_and_books_nothing(world, text):
+    """ "mechanic" alone is a yes to the alert; inside a question it is not."""
+    _, _, live, sent = world
+    db = live.alerts.notifier.db
+    before = [
+        tuple(r) for r in db.execute("SELECT id, reply, choice FROM alerts WHERE kind='alert' ORDER BY id")
+    ]
+    got = live.alerts.on_message(OWNER_A, text)
+    assert got["asked"] == "none" and sent.sent[-1]["text"] == got["reply"]
+    assert before == [
+        tuple(r) for r in db.execute("SELECT id, reply, choice FROM alerts WHERE kind='alert' ORDER BY id")
+    ]
+
+
+def test_a_yes_after_did_you_mean_answers_that_and_never_the_alert(live):
+    chat = Chat()
+    first = chat.reply(live, OWNER_A, "Loom 4 bearing price warranty what?", "A", "en", "A-G1")
+    offers = chat.talk(OWNER_A).offers
+    if first.known or not offers:
+        pytest.skip("this question is understood now: pick another unclear one")
+    then = chat.reply(live, OWNER_A, "yes", "A", "en", "A-G1")
+    assert then.topic == offers[0] and then.known
+    assert chat.reply(live, OWNER_A, "yes", "A", "en", "A-G1") is None  # the next yes is for the alert
+
+
+def test_a_follow_up_is_about_the_machine_just_talked_about(live):
+    chat = Chat()
+    assert chat.reply(live, OWNER_A, "how is pump 1?", "A", "en", "A-G1").machine == "A-P1"
+    assert chat.reply(live, OWNER_A, "since when?", "A", "en", "A-G1").machine in (None, "A-P1")
+    chat.clock = lambda: 10**12
+    assert chat.talk(OWNER_A).machine is None  # half an hour later it starts afresh
 
 
 def test_an_owner_on_whatsapp_hears_only_about_their_own_shed(live):

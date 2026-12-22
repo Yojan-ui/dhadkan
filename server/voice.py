@@ -56,7 +56,7 @@ CACHE = ROOT / "data" / "tts" / "cache"
 MODELS = ROOT / "data" / "tts" / "models"
 MAX_SECONDS = 30.0
 GAP_S = 0.35  # pause between sentences, as a person takes a breath
-VERSION = 3  # bump when the spoken form of the templates changes, so old cached notes are not reused
+VERSION = 4  # bump when the spoken form of the templates changes, so old cached notes are not reused
 VOICE_LANG = {"hi_latn": "hi"}  # the Roman-script owner hears the Hindi rendering of the same template
 # The older local voices (step 3), chosen per language by scripts/tts_eval.py on the Windows laptop
 # (docs/runs/tts_20261120T053436Z.json): Hindi Piper "priyamvada" (round-trip CER 0.19, RTF 0.08); Marathi /
@@ -241,8 +241,8 @@ def spoken(text: str, lang: str) -> str:
     t = re.sub(r"(\d)\s*-\s*(\d)", lambda m: f"{m.group(1)}{to}{m.group(2)}", t)
     for a, b in SPOKEN.get(lang, SPOKEN["en"]):
         t = t.replace(a, b)
-    t = re.sub(r"\(([^)]*)\)", r", \1.", t)
-    return re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\s*\(([^)]*)\)([,،.।۔]?)", lambda m: f", {m.group(1)}{m.group(2) or '.'}", t)
+    return re.sub(r"\s+(?=[ ,،.।۔])", "", t).strip()
 
 
 def sentences(text: str) -> list[str]:
@@ -322,12 +322,13 @@ def hindi_number(n: int) -> str:
     return str(n)
 
 
-def say_numbers(text: str, lang: str, word: Any, digit: str) -> str:
-    """Amounts and small counts as number words; a long number that is not money (a part number like 6205)
-    digit by digit, as a person reads it off the part."""
+def say_numbers(text: str, lang: str, word: Any, digit: str, point: str) -> str:
+    """Amounts and small counts as number words, 11.9 as "eleven point nine"; a long number that is not money (a part
+    number like 6205) digit by digit, as a person reads it off the part."""
     rupee = dict(SPOKEN.get(lang, SPOKEN["en"])).get("₹", "").strip()
     to = TO_WORD.get(lang, " - ").strip()
     digits = digit.split()
+    text = re.sub(r"(\d)\.(\d)(?!\d)", rf"\1 {point} \2", text)
 
     def num(m: re.Match[str]) -> str:
         return word(int(m.group(0)))
@@ -349,9 +350,9 @@ def speakable(text: str, lang: str, engine: str) -> str:
     MMS gets every other number digit by digit (it has no digits); Piper, Parler and the cloud voices read the
     remaining digits themselves."""
     if lang in HINDI_NUMBERS and not engine.startswith("piper"):
-        return say_numbers(text, lang, hindi_number, "ज़ीरो" + DIGITS["hi"][len("शून्य") :])
+        return say_numbers(text, lang, hindi_number, "ज़ीरो" + DIGITS["hi"][len("शून्य") :], "पॉइंट")
     if lang == "en":
-        return say_numbers(text, lang, english_number, " ".join(ONES[:10]))
+        return say_numbers(text, lang, english_number, " ".join(ONES[:10]), "point")
     if not engine.startswith("mms"):
         return text
     words = DIGITS.get(lang)

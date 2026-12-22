@@ -2,6 +2,7 @@
 
     python -m server.ask.evaluate            all sets: dev, seen and seen2 to seen4 (each held out once) and test (held out)
     python -m server.ask.evaluate test -v    the held-out ones, with every miss printed
+    python -m server.ask.evaluate langs_test the 27 languages with their own word lists (langs_dev: the ones they were tuned on)
     LIVE=1 python -m server.ask.evaluate     the same with Granite, when Ollama is running
 
 The world is the demo factory at the moment Loom 4 goes on alert. A question counts as
@@ -25,6 +26,12 @@ from server.config import ROOT
 
 DIR = ROOT / "kb" / "ask"
 SETS = ("dev", "seen", "seen2", "seen3", "seen4", "test")
+LANG_SETS = (
+    "langs_dev",
+    "langs_test",
+    "langs_new",
+    "langs_last",
+)  # language -> topic (a|b: either is right) -> questions
 READINGS = (
     60  # the demo bearing's life in this many readings: the same end state as the full run, in a few seconds
 )
@@ -61,6 +68,13 @@ def world(d: Path) -> Any:
 
 def questions(name: str) -> list[dict[str, Any]]:
     raw = yaml.safe_load((DIR / f"eval_{name}.yaml").read_text(encoding="utf-8"))
+    if name in LANG_SETS:
+        return [
+            {"q": q, "want": want.split("|"), "group": lang}
+            for lang, topics in raw.items()
+            for want, qs in topics.items()
+            for q in qs
+        ]
     return [{**q, "group": g} for g, qs in raw.items() for q in qs]
 
 
@@ -98,7 +112,7 @@ def summary(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
 
 
 def main() -> None:
-    names = [a for a in sys.argv[1:] if a in SETS] or list(SETS)
+    names = [a for a in sys.argv[1:] if a in SETS + LANG_SETS] or list(SETS + LANG_SETS)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         live = world(Path(d))
         for name in names:
@@ -109,6 +123,9 @@ def main() -> None:
             print(f"{'group':8}{'n':>5}{'right':>8}{'silent':>8}{'offered':>9}{'wrong':>8}")
             for g, s in summary(rows).items():
                 print(f"{g:8}{s['n']:5}{s['right']:8}{s['silent']:8}{s['offered']:9}{s['wrong']:8}")
+            if name in LANG_SETS:
+                same = sum(r["out"]["lang"] == r["group"] for r in rows)
+                print(f"answered in the language of the question, with no other hint: {same} of {len(rows)}")
             if "-v" in sys.argv:
                 for r in rows:
                     if r["grade"] != "right":

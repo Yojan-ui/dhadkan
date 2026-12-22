@@ -1,0 +1,133 @@
+# Khasi for "Ask Dhadkan": the most asked answers. DRAFT by Claude, not yet read by a native speaker. See kb/README.md.
+say:
+  alert_now: "Ka {m} ka don ha ka alert: ka sur jong ka ka long {x} shah ka alarm level."
+  watch_now: "Ngi dang peit ia ka {m}: ka sur ka la kylla na kaba barabor ({x} shah ka alarm level). Ym pat thikna ba don jingkyput."
+  ok_now: "Ka sur jong ka {m} ka biang: {x} shah ka alarm level, bad ka alarm ka wan ha 1.0."
+  learning: "Ka {m} ka dang hikai ia ka sur barabor jong ka (sngi {d} na ka {of}), kumta ngam lah pat ban ong lane don jingkyput."
+  no_data: "Ngam pat ioh reading na ka {m}, kumta ngam lah ban ong kumno ka long. Nion Record with phone bad peit 10 second."
+  stopped: "Ka {m} ka sangeh mynta. Kaei kaba harum ka long na ki reading ba khatduh."
+  muted: "Ka sensor jong ka {m} kam phah ei ei mynta. Kaei kaba harum ka long na ki reading ba khatduh."
+  rising: "Ka sur ka la kiew naduh {n} sngi."
+  not_red: "Ka {m} kam don ha ka alert."
+  cause_named: "Ka jingkyput kaba lah ban long: {fault}. {what}"
+  cause_unnamed: "Ka kyrteng jong ka jingkyput kam pat tip, kumta pyni ia u mistiri."
+  no_fault_topic: "{m}: Ym shem jingkyput, kumta ngam lah ban ong ia kane mynta."
+  left_at_level: "Ngam lah ban ai jingkular wat tang shisngi: ka sur ka la poi ha ka level ba paw ka jingkyput."
+  left_range: "Da kane ka jingkiew, ka {m} kan poi ha ka level jingkyput hapoh {lo} haduh {hi} sngi. Kane ka dei tang ka jingantad, kam dei ka tarik kaba thikna."
+  left_none: "Kam shai ban khein katno sngi, kumta ngan ym antad."
+  your_call: "Ban pynsangeh ne em, ka dei ka rai jong phi."
+  cost_fix: "Ban pynbeit ia ka {m} mynta ka donkam kumba {price}: {part}, bad ka bainong {hours} kynta."
+  cost_total: "Lada khein lang ia ka jingduh ba sangeh ka mashin, kumba {total}. Kine ki long ki dor ba ju long, kim dei ka quotation."
+  cost_free: "Kane ka lah ban hap hapoh ka warranty, kumta peit shuwa ia kata."
+  cost_wait: "Lada ka {m} ka pra shuwa, kan donkam kumba {broken}, hynrei ban pynbeit mynta kumba {total}. {ignored}"
+  ignored: "Kaei kaba lah ban jia: {what}."
+  assumed: "Ka jingduh ba sangeh ka mashin ka dei ka jingkhein ba la shim na ka bynta kane ka demo factory."
+  part: "Na ka bynta ka {m} donkam: {part}. Ka dor ba ju long {price}."
+  part_confirm: "Shuwa ban thied, peit ia u nombar ha ka part barim."
+  duration: "Hadien ba la poi u mistiri bad ka part, ban pynbeit ia ka {m} ka shim kumba {hours} kynta."
+  who: "Na ka bynta ka {m} donkam: {tech}."
+  visit_plan: "{m}: {tech} un wan {day} kumba {time}, hynrei kam pat book: donkam ka hooid jong phi (lane 1 ha WhatsApp)."
+  visit_open: "{m}: Nga la pan jingbit na phi ban wan {day}. Khlem ka hooid lane 1, ym don kaba book."
+  visit_late: "{m}: Nga la pan jingbit ban wan {day}. Kata ka sngi ka la leit khlem jubab, kumta ym don kaba book. Nion hooid lane phah 1."
+  visit_booked: "Hooid, la book ia u mistiri na ka bynta ka {m}."
+  visit_approved: "{m}: Phi la ai jingbit ban wan {day}."
+  visit_none: "Ym don mistiri ba la book na ka bynta ka {m}, bad ym pat kylli."
+  demo_people: "Ki mistiri ha kane ka version ki dei ki demo."
+  book_card: "Ngam ju book na ka chat, namar ka jingwan u mistiri ka donkam pisa. Nion hooid ha ka card jong ka {m}, lane phah 1 ha WhatsApp."
+  book_none: "Ym don kaba ap ia ka hooid jong phi na ka bynta ka {m}. Lada ka sur ka poi ha ka alarm, ngan kylli."
+  do_stop: "Pyni ia ka {m} ha u mistiri mynta, bad pyrkhat ban pynsangeh haduh katta."
+  do_soon: "Pyni ia ka {m} ha u mistiri kloi, ha ka por ba biang ia ka kam."
+  do_watch: "{m}: Ym don kaba kyrkieh. Pynïaid, ngan nang sngap."
+  do_none: "{m}: Ym donkam ban leh ei ei mynta."
+  do_replace: "Ka {m} ka la slem ha ka level jingkyput. Pynbeit ne kylla, kylli ia u mistiri."
+  worst: "Nyngkong eh ka {m}."
+  worst_none: "Ym don mashin kaba donkam jingpeit mynta."
+  fleet_alert: "Ha ka alert: {list}."
+  fleet_watch: "Ha ka jingpeit: {list}."
+  fleet_none: "Ym don mashin ha ka alert lane ha ka jingpeit."
+  fleet_rest: "Na ki {n} mashin: {ok} ki biang, {learning} ki dang hikai, {none} kim pat don reading."
+  stop_no: "{m}: Ngam lah ban pynsangeh lane pyniaid, wat kano kano ka bynta ka Dhadkan ruh kam lah. Lada phi kwah ban pynsangeh, pynsangeh ha ka mashin hi, lane ong ia u briew ba phi shaniah hangta."
+  the_machine: "ka mashin"
+  no_machine: "Hangne ym don mashin ba kyrteng {asked}. Nga don: {list}."
+  which: "Phi kren shaphang kano ka mashin? {list}"
+  hello: "Khublei. Kylli ia nga shaphang ka mashin, ka jingpynbeit, lane kumno ka Dhadkan ka trei."
+  thanks: "Khublei shibun."
+  dont_know: "Ngam tip. Ngam shem ei ei shaphang kane ha ki reading lane ki note, kumta ngan ym antad."
+  did_you_mean: "Ngam sngewthuh shai ia ka jingkylli jong phi, kumta ngan ym antad. Phi kylli ia kano na kine?"
+  borrowed: "Kane ka jubab nga don tang ha ka {lang} mynta:"
+  heard: "Nga la ioh sngew: “{heard}”."
+  no_ears: "Kane ka server kam lah ban sngap ia ka voice note. Thoh ia ka jingkylli jong phi bad phah, ngan jubab mardor."
+  days: "Nyngkong Ba-ar Balang Hynriew Thohdieng Saitjain U-Blei"
+  day.days: "hadien {n} sngi"
+  day.tomorrow: "lashai"
+buttons:
+  why: "Balei ka {m} ka don ha ka alert?"
+  status: "Kumno ka {m} ka long?"
+  time_left: "Katno sngi shuh ka {m} kan iaid?"
+  cost_fix: "Katno ka dor ban pynbeit ia ka {m}?"
+  part: "Kano ka part ka donkam na ka bynta ka {m}?"
+  duration: "Katno por ka shim ban pynbeit ia ka {m}?"
+  who: "Uei u ban pynbeit ia ka {m}?"
+  visit: "Lano u mistiri un wan na ka bynta ka {m}?"
+  do_now: "Kaei nga dei ban leh mynta na ka bynta ka {m}?"
+  worst: "Kano ka mashin ban pynbeit nyngkong?"
+  alerts: "Kiei ki mashin ki donkam jingpeit?"
+words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also matches a longer word that starts with it.
+  why: [balei, naei, namar aiu]
+  when: [lano, mynno]
+  howlong: [katno sngi, katno por, katno ka por, katno kynta, katno jrong, katno slem]
+  howmuch: [katno]
+  where: [shano, hangno]
+  who: [uei, mano, kaei ba, u ei, uba wan, uei uba]
+  which: [kano, uno, kino]
+  howto: [kumno ban, kumno nga, kumno ngan, kumno ngi]
+  whatis: [kaei ka, mut aiu]
+  cost: [dor, pisa, tyngka, lut, jinglut, bai pisa, bai]
+  repair: [pynbeit, pynkhiah, shna, maram mat, thep beit]
+  replace: [bujli, pynkylla, thymmai, kylliang]
+  wait: [lada ngam pynbeit, khlem pynbeit, ym pynbeit, lada ym pynbeit, ngam pynbeit, ap, iehnoh]
+  run: [pynïaid, pyniaid, pyntreikam]
+  left: [ïaid, iaid, neh, sah, treikam, trei]
+  until: [haduh, tad haduh, miet, janmiet, step]
+  break: [pra, kdiah, sangeh, julor, jot]
+  fault: [jingbakla, don aiu, jia aiu, jingeh, jingsniew, bakla, jynjar, don ka jingeh, ka don aiu]
+  ok: [biang, khiah, bha, beit]
+  status: [kumno ka long, ka long kumno, kumno, jinglong]
+  alert: [jingma, saw]
+  worst: [nyngkong, nyngkong eh, kyrkieh, sniew tam, peitngor, ma tam, kham ma, kaba ma, tam eh]
+  sound: [jingriew, sur, sawa]
+  change: [kylla, jingkylla, pher]
+  rising: [kiew, kham sniew, nangkiew, man ka sngi]
+  since: [naduh lano, naduh mynno]
+  sure: [thikna, shisha, ngeit]
+  part: [part, bynta ka mashin, tiar]
+  time: [por, kynta]
+  mechanic: [mistiri, mekanik, mistri, mistry]
+  come: [wan, poi]
+  book: [khot, phah]
+  history: [khadduh, mynshwa lano, kaba khadduh]
+  stopmachine: [pynsangeh, khang]
+  startmachine: [pynnoh, sdang ia]
+  stopeffect: [kiwei ki mashin, kano pat ka mashin, kaei pat ka sangeh, kiwei pat]
+  risk: [duh, jingduh]
+  do: [leh aiu, ban leh aiu, dei ban leh, ngan leh, nga dei ban leh, kumno ngan leh, kumno ngin leh, aiu ngan leh]
+  overall: [baroh ki mashin, ki mashin baroh, baroh ka biang, baroh biang, baroh, baroh ki kor, ki kor baroh]
+  machine: [mashin, mashen, kor]
+  factory: [karkhana]
+  phonenumber: [phone number, nombar phon, nombor phon]
+  handcheck: [nga hi kumno, ma nga hi, peit hi, hi ma nga]
+  you: [phi, pha]
+  hello: [khublei shibun hi, kumno phi, khublei]
+  thanks: [khublei shibun]
+  loose: [lwait, stad]
+  hot: [khluit, shit]
+  gravel: [maw, mawria]
+grammar:  # small words that carry no meaning here, days, numbers, and the kinds of machine
+  small: [ka, ki, u, ia, ïa, ban, ba, da, ha, na, sha, bad, ruh, hi, shuh, pat, don, donkam, nga, ngi, jong, ka jong, kane, kata, une, uta, kine, mynta, mynsngi, kan, kin, un, ngan, aiu, kaei, kiei, shim, long, lah, dei, to, ong, batai, sngewbha, shi, eh, khnang, bynta, tang, kam, ym, khlem, sir, kum, ne, lane, buh, ai, wan, phi, kato, shaphang, peit, mynhynnin, kaba, uba, kiba, bha, shibun, kham, kumba, naduh, bah, kong, leh, hapoh, halor, tam, ma, katto, sngi, em, jam]
+  not: [ym, khlem, kam, ngam]
+  weekdays: [[nyngkong sngi, sngi nyngkong], [ba ar, sngi ba ar], [balang, sngi balang], [ba saw, sngi ba saw], [thohdieng, sngi thohdieng], [saitjain, sngi saitjain], [u blei, sngi u blei]]
+  numbers: [[wei, shi], [ar], [lai], [saw], [san], [hynriew], [hynñiew, hynniew], [phra], [khyndai], [shiphew]]
+  tomorrow: [lashai]
+  day: [sngi]
+  week: [taiew]
+  month: [bnai]

@@ -17,6 +17,7 @@ Languages that have no Indian-trained model here are listed in docs/VOICE_REPLIE
 
 from __future__ import annotations
 
+import re
 import threading
 from pathlib import Path
 from typing import Any
@@ -133,6 +134,12 @@ def _sarvam(path: Path, lang: str | None) -> tuple[str, str]:
     return str(j.get("transcript") or "").strip(), {"od": "or"}.get(back, back)
 
 
+def babble(text: str) -> bool:
+    """The same few letters again and again: what Whisper writes when it does not know the language it hears (seen with
+    Malayalam). Nobody said that, so it counts as not heard."""
+    return bool(re.search(r"(.{1,6}?)\1{7,}", re.sub(r"\s+", " ", text)))
+
+
 def transcribe(path: str | Path, lang: str | None = None, skip: tuple[str, ...] = ()) -> dict[str, Any]:
     """-> {text, heard (language code), engine, tried: [{engine, error?}]}. Empty text when nothing heard it.
 
@@ -154,7 +161,9 @@ def transcribe(path: str | Path, lang: str | None = None, skip: tuple[str, ...] 
             tried.append({"engine": eng, "error": f"{type(e).__name__}: {str(e)[:120]}"})
             continue
         tried.append({"engine": eng, "chars": len(text)})
-        if text.strip():
+        if babble(text):
+            tried[-1]["error"] = "babble"
+        elif text.strip():
             return {"text": text.strip(), "heard": heard or (s or ""), "engine": eng, "tried": tried}
     return {"text": "", "heard": s or "", "engine": None, "tried": tried}
 
@@ -167,6 +176,17 @@ def second_opinion(path: str | Path, lang: str | None) -> dict[str, Any] | None:
         return transcribe(path, lang, skip=("indic-conformer", "whisper"))
     other = "en" if spoken(lang) == "hi" else "hi"
     return transcribe(path, other)
+
+
+def can_hear(lang: str | None) -> bool:
+    """Is any speech-to-text for this language on this machine (or opted in)? Loads nothing."""
+    st = status()
+    ready = {
+        "indic-conformer": st["indic_conformer"]["installed"] and not st["indic_conformer"]["load_error"],
+        "whisper": st["whisper"]["installed"],
+        "sarvam": st["sarvam"]["enabled"],
+    }
+    return any(ready[e] for e in engines(lang))
 
 
 def status() -> dict[str, Any]:

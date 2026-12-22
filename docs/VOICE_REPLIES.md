@@ -20,7 +20,7 @@ alert (text + voice note) ──► owner's voice note ──► speech-to-text 
 | no / not now / "abhi mat bulao"              | no mechanic, says so. On a Stop-now or Replace alert it asks once more     |
 | "band karo" (stop the machine)               | explains that only the owner can stop a machine; logs it; nothing else     |
 | details / warranty                           | sends the details card / the claim steps, as the typed 3 / 4 do            |
-| a question ("mistri kab aayega?")            | the owner agent answers, in text and voice (as before)                     |
+| a question ("mistri kab aayega?")            | Ask Dhadkan answers it, in text and voice ([ASK.md](ASK.md)); books nothing |
 | a sound ("khat-khat ho raha hai")            | a weak label on the machine, as before                                     |
 | anything unclear ("kal", "theek hai, baad mein") | asks again: "Say yes, call, or no. Or send 1 or 2." Never guesses      |
 

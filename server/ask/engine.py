@@ -19,12 +19,13 @@ Read-only: it books nothing, sends nothing and writes nothing. A paid step still
 """
 
 import re
+from difflib import SequenceMatcher
 from typing import Any
 
-from server import provider, regional
+from server import provider
 
-from . import checks, classify, granite, notes, search, words
-from .live import ALL, FLAGGED, LANGS, ONE, Out, World, button, say, stop_it, suggest
+from . import checks, classify, granite, langs, notes, reader, search, words
+from .live import ALL, FLAGGED, LANGS, ONE, Out, World, button, readable, say, stop_it, suggest
 from .search import PARTS
 from .words import Parsed, Unit
 
@@ -50,23 +51,35 @@ _MARATHI = re.compile(
 )
 
 
-def language(text: str, hint: str | None = None) -> str:
-    """The language to answer in: what the question is written in; the hint only when the script does not say."""
-    from server.owner_agent import detect_lang
+def languages(text: str, hint: str | None = None) -> list[str]:
+    """The languages a question may be in, best first. The hint (the owner's language, or the screen's) decides between
+    languages that share a script, and speaks for a text that does not say: "Loom 4"."""
+    if got := langs.native(text, hint):
+        plain = "mr" if _MARATHI.search(text) else "hi"
+        return list(dict.fromkeys(plain if x in ("hi", "mr") else x for x in got))
+    lang = langs.romanised(text, hint) or ("hi_latn" if words.hinglish(text) else None)
+    if not lang and hint in LANGS and len(re.findall(r"[a-z]+", text.lower())) <= 2:
+        return [hint]
+    own = (
+        [hint] if hint in langs.ALL and hint not in langs.BASE else []
+    )  # an owner's own words in English letters
+    return list(dict.fromkeys([lang or "en", *own]))
 
-    lang = detect_lang(text)
-    if lang == "hi" and _MARATHI.search(text):
-        return "mr"
-    if lang == "en":
-        n = len(re.findall(r"[a-z]+", text.lower()))
-        if words.hinglish(text):
-            return "hi_latn"
-        if hint in LANGS and n <= 2:
-            return hint  # "Loom 4", "bearing": keep the screen's language
-        return "en"
-    if lang in LANGS:
-        return lang
-    return next((x for x in regional.chain(lang) if x in LANGS), "en") if lang in regional.codes() else "en"
+
+def language(text: str, hint: str | None = None) -> str:
+    """The language to answer in: the one the question is written in."""
+    return languages(text, hint)[0]
+
+
+def is_question(text: str, lang: str) -> bool:
+    """Does it hold a word that asks (why, how much, till when) in this language?"""
+    return bool(reader.read(text, lang).concepts & words.QUESTION)
+
+
+def names_machine(text: str, lang: str) -> bool:
+    """Only a machine's name ("Loom 1"): its number is no reply to an alert."""
+    q = reader.read(text, lang)
+    return bool(q.kinds or q.mids) and all(u.kind == "machine" or u.concepts & {"loom", "pump", "fan", "mill"} for u in q.units)  # fmt: skip
 
 
 def _same_thing(q: Parsed, h: search.Hit, named: bool) -> bool:
@@ -108,11 +121,28 @@ def _pick(
     hits = {h.id: h for h in search.match(q)}
     ranked = sorted(((p[h.id], h) for h in hits.values()), key=lambda x: -x[0])
     odds, best = ranked[0]
-    if {"stopmachine", "startmachine"} & q.concepts and best.id in ("stop_it", "do_now"):
+    if q.lang and best.id in ("why", "status", "cause"):  # "what is wrong with it" is why it is red
+        if best.id == "cause" and not _same_thing(q, best, True):
+            best = hits["why"]
+        odds = max(odds, p["why"] + p["status"] + (p["cause"] if best.id == "why" else 0))
+    if (
+        q.lang and best.id == "place" and "who" in q.concepts
+    ):  # "who comes for Loom 4", with a "come" we do not know
+        return hits["who"], ranked
+    if q.lang and named and best.id in ("cost_wait", "risk_money"):  # "how much do I lose": either answers it
+        odds = max(odds, p["cost_wait"] + p["risk_money"])
+    if q.lang and named and "ok" in q.concepts and q.concepts <= _FINE:
         return (
-            hits["do_now" if _ASKS.search(q.text) else "stop_it"],
+            hits["status"],
             ranked,
-        )  # "should I stop it?" asks, "stop it" orders
+        )  # "is Pump 1 running well?", also with a word for "running" we do not know
+    if best.id == "run_until" and not named and not q.concepts & _RUNS:
+        return None, ranked  # "will it rain tomorrow?": a day alone is not about a machine
+    if q.lang and {"stopmachine", "startmachine"} & q.concepts and "dhadkan" in q.concepts:
+        return hits["can_it_stop"], ranked  # "can Dhadkan stop the machine?"
+    if {"stopmachine", "startmachine"} & q.concepts and best.id in ("stop_it", "do_now"):
+        asks = _ASKS.search(q.text) or (q.lang and ("do" in q.concepts or re.search(r"[?？؟]", q.text)))
+        return hits["do_now" if asks else "stop_it"], ranked  # "should I stop it?" asks, "stop it" orders
     if (
         odds < SURE
         and named
@@ -132,11 +162,25 @@ def _pick(
         if not near:
             return None, ranked
         best = max(near, key=lambda h: h.mix + p[h.id] + 0.2 * (open_ and h.needs == "machine"))
-    elif classify.odd(q) and (odds < VERY or not named):
+    elif (strange := classify.odd(q)) and (
+        odds < (0.8 if q.lang else VERY) or not (named or (q.lang and _enough(q, strange)))
+    ):
         return None, ranked
     if not _same_thing(q, best, named or q.refers) or (odds < VERY and search.pulls_away(q, best)[0] > PULL):
         return None, ranked
     return best, ranked
+
+
+_FINE = words.QUESTION | {"ok", "machine", "pump", "loom", "fan", "mill", "run", "left", "work", "status"}
+_RUNS = frozenset({"run", "left", "until", "break", "ok", "wait", "safe", "stopmachine", "machine"})
+
+
+def _enough(q: Parsed, strange: list[str]) -> bool:
+    """One word that this language's list lacks, beside a part and what is asked about it ("how much grease to <put> in
+    a bearing"): the rest says enough."""
+    return (
+        len(strange) == 1 and bool(q.concepts & PARTS) and len(q.concepts - words.QUESTION - {"machine"}) >= 2
+    )
 
 
 def _lexical(h: search.Hit) -> bool:
@@ -149,7 +193,7 @@ def offers(
     """Up to three known questions that are close to this one, for "Did you mean ...?": [{id, text}]."""
     out = []
     for odds, h in ranked[:3]:
-        if odds < OFFER or (h.needs == "machine" and not mid):
+        if odds < OFFER or (h.needs == "machine" and not mid) or not readable(h.id, lang):
             continue
         out.append(button(w, h.id, mid if h.needs == "machine" else None, lang))
     return out
@@ -161,6 +205,12 @@ def _which(w: World, mids: list[str], lang: str) -> Out:
     lst = w.names(many[:6], lang, full=True) + (" …" if len(many) > 6 else "")
     names = [w.name(x, "en", full=True) for x in many]
     return Out([say("which", lang, list=lst)], [("Machines on this screen", ", ".join(names))])
+
+
+def _missing(w: World, asked: str, lang: str) -> Out:
+    """The machine asked about is not here; these are."""
+    mids = list(w.machines)
+    return Out([say("no_machine", lang, asked=asked, list=w.names(mids, lang, True))], [("Machines on this screen", w.names(mids, "en", True))])  # fmt: skip
 
 
 def _choose(w: World, q: Parsed, ctx: str | None) -> tuple[str | None, list[str], str | None]:
@@ -268,9 +318,23 @@ def _tidy(text: str) -> str:
     return re.sub(r"([.!?] )([a-z])", lambda m: m.group(1) + m.group(2).upper(), text[:1].upper() + text[1:])
 
 
-def _read(w: World, text: str) -> Parsed:
+def _read(w: World, text: str, lang: str) -> Parsed:
     """The question, with factory and owner names ("Gupta", "Chakan") read as saying which machine, not as content."""
-    q = words.parse(text)
+    q = reader.read(text, lang)
+    if q.lang:  # "குப்தா", "ਗੁਪਤਾ": the factory's name in letters it is not written in here
+        names = {
+            langs.skeleton(n): (fid, n.lower())
+            for fid, f in w.factories.items()
+            for n in f["name"].split()[:1]
+        }
+        for i, u in enumerate(q.units):
+            if u.kind == "unknown" and len(k := langs.skeleton(u.surface)) >= 3:
+                said = langs.latin(
+                    u.surface
+                )  # "ಚಿನ್ನದ" (of gold) has the consonants of Shinde and does not sound like it
+                hit = [f for key, (f, n) in names.items() if len(key) >= 3 and k.startswith(key) and SequenceMatcher(None, said[: len(n) + 1], n).ratio() > 0.65]  # fmt: skip
+                if hit:
+                    q.factory, q.units[i] = hit[0], Unit("machine", u.surface)
     who = {t for f in w.factories.values() for k in ("name", "name_local", "area", "area_local") for t in words.tokens(str(f.get(k) or ""))}  # fmt: skip
     q.units = [
         Unit("machine", u.surface) if u.kind in ("word", "unknown") and u.surface in who else u
@@ -280,15 +344,16 @@ def _read(w: World, text: str) -> Parsed:
 
 
 def _one(
-    w: World, text: str, lang: str, ctx: dict[str, Any], client: Any, pick: str | None = None
+    w: World, text: str, asked: str, ctx: dict[str, Any], client: Any, pick: str | None, lang: str
 ) -> dict[str, Any]:
-    q = _read(w, text)
+    """One question, read in the language it was asked in and answered in `lang`."""
+    q = _read(w, text, asked)
     mid, cands, missing = _choose(w, q, ctx.get("machine"))
     named = bool(q.kinds and any(n is not None for _, n, _ in q.kinds)) or bool(q.mids) or (bool(cands) and mid is not None)  # fmt: skip
     trace: dict[str, Any] = {}
     topic, engine, out = "none", "none", None
     ask: list[dict[str, str]] = []
-    read_as = None
+    read_as = wants = None
     bare = [u for u in q.units if u.kind != "machine"]
     if not pick and (small := _small_talk(q, lang)):
         (topic, out), engine = small, "live"
@@ -302,14 +367,19 @@ def _one(
         pass  # "why?", "how much?" with nothing before it
     elif (
         not pick
-        and not missing
-        and (cands or named)
+        and (cands or named or missing)
         and len(words.tokens(text)) <= 5
         and all(u.kind == "machine" or u.concepts & {"loom", "pump", "fan", "mill"} for u in q.units)
     ):  # just "Loom 4"
         last = ctx.get("topic")
         topic = last if last in ONE else "status"
-        out, engine = (ONE[topic](w, mid, lang, q) if mid else _which(w, cands, lang)), "live"
+        engine = "live"
+        if missing:
+            topic, out = "no_machine", _missing(w, missing, lang)
+        elif mid:
+            out = ONE[topic](w, mid, lang, q)
+        else:
+            topic, out, wants = "which", _which(w, cands, lang), topic
     else:
         h, ranked = (search.exactly(pick), []) if pick else _pick(q, named, "machine" in ctx)
         trace["odds"] = {x.id: round(o, 2) for o, x in ranked[:3]}
@@ -325,8 +395,7 @@ def _one(
                 "like": h.text,
             }
         if missing and (h is None or h.kind == "live"):
-            topic, engine = "no_machine", "live"
-            out = Out([say("no_machine", lang, asked=missing, list=w.names(list(w.machines), lang, True))], [("Machines on this screen", w.names(list(w.machines), "en", True))])  # fmt: skip
+            topic, engine, out = "no_machine", "live", _missing(w, missing, lang)
         elif h and h.kind == "live":
             topic, engine = h.id, "live"
             if h.id == "stop_it":
@@ -336,7 +405,7 @@ def _one(
             elif mid:
                 out = _premise(w, mid, lang, q, ONE[h.id](w, mid, lang, q))
             else:
-                topic, out = "which", _which(w, cands, lang)
+                topic, out, wants = "which", _which(w, cands, lang), h.id
         elif h:
             t, cites = notes.card_text(h.id, lang)
             topic, engine, out = h.id, "card", Out([t], cards=cites)
@@ -365,43 +434,69 @@ def _one(
         trace["blocked"] = bad
         reply, sources, topic, engine, out = say("dont_know", lang), [], "none", "none", Out([])
     return {"reply": reply, "topic": topic, "engine": engine, "sources": sources, "machine": out.machine, "tab": out.tab,
-            "approve": out.approve, "offers": ask, "read_as": read_as if topic != "none" else None, "trace": trace}  # fmt: skip
+            "approve": out.approve, "offers": ask, "wants": wants, "read_as": read_as if topic != "none" else None, "trace": trace}  # fmt: skip
 
 
-def _parts(text: str) -> list[str]:
+def _parts(text: str, lang: str) -> list[str]:
     """ "Why is it red and what will it cost?" is two questions, when each half is one on its own."""
     bits = [b.strip(" ,.") for b in _SPLIT.split(text) if b and b.strip(" ,.?")]
     if not 2 <= len(bits) <= 3:
         return [text]
     tops = []
     for b in bits:
-        h, ranked = _pick(words.parse(b), True)
+        h, ranked = _pick(reader.read(b, lang), True)
         if h is None or (ranked[0][0] < SURE and h.score < 0.75):
             return [text]
         tops.append(h.id)
     return bits if len(set(tops)) == len(tops) else [text]
 
 
+def _answers(
+    w: World, text: str, lg: str, ctx: dict[str, Any], client: Any, pick: str | None, own: str
+) -> tuple[list[dict[str, Any]], dict[str, Any], str]:
+    """(the answers to one message read as `lg`, the context after it, the language they are written in): one language
+    for the whole reply, `own` or the nearest to it that has all of it."""
+    parts = [text] if pick else _parts(text, lg)
+    for said in langs.nearest(own):
+        try:
+            rows, now = [], dict(ctx)
+            for part in parts:
+                r = _one(w, part, lg, now, client, pick, said)
+                if r["machine"]:
+                    now["machine"] = r["machine"]
+                rows.append(r)
+            return rows, now, said
+        except langs.Missing:
+            continue
+    raise AssertionError("English has every answer")
+
+
 def answer(live: Any, text: str, lang: str | None = None, context: dict[str, Any] | None = None, role: str = "viewer",
-           client: Any = None, pick: str | None = None, factory: str | None = None) -> dict[str, Any]:  # fmt: skip
+           client: Any = None, pick: str | None = None, factory: str | None = None, say_in: str | None = None,
+           world: World | None = None) -> dict[str, Any]:  # fmt: skip
     """The answer for the screen and for WhatsApp. `context`: {"machine", "topic"} of the last answer or the open panel.
     `pick`: the id of a pressed button (live.button), so the question need not be recognised again.
     `factory`: only this factory's machines exist for the one who asks. `client`: False for "without Granite".
+    `say_in`: answer in this language, not in the question's (a voice reads Hindi in its own letters).
+    `world`: the moment to answer about, so two wordings of one answer hold the same figures.
     """
     text = re.sub(r"\s+", " ", text or "").strip()[:MAX_CHARS]
-    lg = language(text, lang)
-    w, ctx = World(live, role, factory), dict(context or {})
+    w, ctx = world or World(live, role, factory), dict(context or {})
     if ctx.get("machine") not in w.machines:
         ctx.pop("machine", None)
     pick = pick if pick in search.topics() or pick in search.cards() else None
-    if pick and lang in LANGS:
-        lg = lang
-    rows = []
-    for part in [text] if pick else _parts(text):
-        r = _one(w, part, lg, ctx, client, pick)
-        if r["machine"]:
-            ctx["machine"] = r["machine"]
-        rows.append(r)
+    guesses = [lang] if pick and lang in LANGS else languages(text, lang)
+    lg = guesses[0]
+    rows, now, said = _answers(w, text, lg, ctx, client, pick, say_in or lg)
+    for other in guesses[
+        1:3
+    ]:  # not understood as Hindi: the same letters also write Bhojpuri, Dogri, Haryanvi ...
+        if any(r["topic"] != "none" for r in rows):
+            break
+        again = _answers(w, text, other, ctx, client, pick, say_in or other)
+        if any(r["topic"] != "none" for r in again[0]):
+            lg, (rows, now, said) = other, again
+    ctx, lg = now, say_in or lg
     good = [r for r in rows if r["topic"] != "none"] or rows[:1]
     first = good[0]
     src: list[dict[str, Any]] = []
@@ -409,9 +504,11 @@ def answer(live: Any, text: str, lang: str | None = None, context: dict[str, Any
         src += [s for s in r["sources"] if s not in src]
     mid = next((r["machine"] for r in good if r["machine"]), None)
     known = first["topic"] != "none"
+    lead = [] if said == lg else [say("borrowed", lg, lang=langs.NAMES[said])]
     return {
-        "reply": " ".join(r["reply"] for r in good),
+        "reply": " ".join([*lead, *(r["reply"] for r in good)]),
         "lang": lg,
+        "said_in": said,
         "known": known,
         "topic": first["topic"],
         "engine": first["engine"],
@@ -420,24 +517,14 @@ def answer(live: Any, text: str, lang: str | None = None, context: dict[str, Any
         "approve": any(r["approve"] for r in good),
         "read_as": first["read_as"] if len(good) == 1 else None,
         "sources": src,
+        "offers": first["offers"],  # "did you mean ...?"
+        "wants": first["wants"],  # the question that waits for a machine's name
         "suggestions": first["offers"] or suggest(w, mid or ctx.get("machine"), lg, skip=first["topic"]),
         "trace": [{"topic": r["topic"], **r["trace"]} for r in rows],
     }
 
 
-# what WhatsApp already answers itself: a yes, a stop, a booking, a greeting
-_NOT_HERE = {"none", "hello", "narrow", "no_yes_here", "stop_it", "book", "which", "no_machine"}
-
-
-def reply_to_owner(live: Any, text: str, factory: str, machine: str | None = None) -> dict[str, Any] | None:
-    """A question an owner typed on WhatsApp, answered about their own factory. None when it is not plainly a question
-    or the answer is not certain: then the message goes on to the case it may belong to."""
-    q = words.parse(text)
-    if len(words.tokens(text)) < 3 or not (re.search(r"[?？؟]", text) or q.concepts & words.QUESTION):
-        return None
-    lang = live.c.factories[factory].get("language")
-    ctx = {"machine": machine} if machine else None
-    out = answer(
-        live, text, lang, ctx, client=False, factory=factory
-    )  # Granite is too slow to hold a message for
-    return None if out["topic"] in _NOT_HERE or out["read_as"] else out
+def first_questions(live: Any, lang: str, machine: str | None = None) -> list[dict[str, str]]:
+    """Three questions that have an answer now, in this language, to press before anything was asked."""
+    w = World(live)
+    return suggest(w, machine if machine in w.machines else None, lang)

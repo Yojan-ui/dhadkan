@@ -29,10 +29,10 @@ NASA bearings the estimate could be wrong by a week or more.
 
 ## False alarms
 
-On 12 machines that no model had trained on, 0% of healthy days were flagged. The price of that care is that it caught
-67.5% of the faulty days and waits about 6 readings before it speaks. On 15 newer sets of recordings (DCASE 2022) the
-0% did not hold: the same rule flagged 24% of healthy days, and 39% when speed, load or background had changed. None of
-this was measured in a real shed.
+On 12 machines that no model had trained on, 0.4% of healthy days were flagged. The price of that care is that it caught
+49.5% of the faulty days, most of them on loudness changes under 1 dB, and waits about 6 readings before it speaks. On 15
+newer sets of recordings (DCASE 2022) that did not hold: the same rule flagged 24% of healthy days, and 39% when speed,
+load or background had changed. None of this was measured in a real shed.
 
 ## Air compressors
 
@@ -49,9 +49,9 @@ machine that makes it. Quiet faults are often missed: only 22% were caught in th
 
 ## The benchmark score
 
-On the DCASE 2020 sound benchmark, our benchmark model averages 94.7 AUC. The official baseline is 75.5 and the 2020
-winner is 95.5. That holds only for machines it had trained on; on 12 it had never heard it scores 81.8. This model is
-not in the live app, which uses a simpler loudness check.
+On the DCASE 2020 sound benchmark, our benchmark model averages 94.8 AUC over 3 training runs. The official baseline is
+75.5 and the 2020 winner is 95.5. That holds only for machines it had trained on; on 12 it had never heard it averages
+79.0 over 3 runs. This model is not in the live app, which uses a simpler loudness check.
 
 ## How the agent was tested
 

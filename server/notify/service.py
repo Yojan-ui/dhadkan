@@ -97,14 +97,41 @@ WORD = re.compile(
 )  # (the dandas । ॥, Arabic ، ۔ and Ol Chiki / Meitei full stops end a word)
 
 
+def _of_a_name(said: list[str], i: int) -> bool:
+    """Is this number part of something else ("Loom 1", "after 2 days") and no reply? A reply's number stands alone, at
+    the start, or after another reply word ("haan 1", "reply 1")."""
+    return i > 0 and said[i - 1] not in ANSWERING and not said[i - 1].isdecimal() and not any(said[i - 1] in v for v in CHOICES.values())  # fmt: skip
+
+
+ANSWERING = {
+    "reply",
+    "option",
+    "number",
+    "no",
+    "answer",
+    "jawab",
+    "jawaab",
+    "press",
+    "send",
+    "जवाब",
+    "उत्तर",
+    "नंबर",
+    "જવાબ",
+}
+
+
 def parse_choice(text: str) -> str | None:
     """'1' / '2' / '3' / '4' (in any script's digits, or the words for them) -> book / later / details / claim;
     anything else -> None. A reply with a module question's code ("1 K7Q2") is never one of these."""
     if codes.find(text):
         return None
-    words = [str(int(w)) if w.isdecimal() else w for w in WORD.findall(text.lower())]
+    said = WORD.findall(text.lower())
+    words = [str(int(w)) if w.isdecimal() else w for w in said]
     hits = {c for c, vocab in CHOICES.items() for w in words if w in vocab}
-    return hits.pop() if len(hits) == 1 else None
+    if len(hits) != 1:
+        return None
+    alone = any(w in CHOICES[c] for c in hits for i, w in enumerate(words) if not (w.isdecimal() and _of_a_name(said, i)))  # fmt: skip
+    return hits.pop() if alone else None
 
 
 def is_demo_number(phone: str) -> bool:

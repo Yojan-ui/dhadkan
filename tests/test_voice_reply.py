@@ -102,6 +102,16 @@ def test_a_failing_engine_falls_through(monkeypatch, tmp_path):
     assert got["tried"][0]["engine"] == "indic-conformer" and "error" in got["tried"][0]
 
 
+def test_babble_counts_as_not_heard(monkeypatch, tmp_path):
+    """Whisper writes one syllable again and again for speech it does not know, seen with spoken Malayalam."""
+    monkeypatch.setenv("DHADKAN_STT_INDIC", "0")
+    for heard in ("ന്ന്ന്ന്ന്ന്ന്ന്ന്ന്ന്ന്ന്ന്ന്ന്", "ൃ ൃ ൃ ൃ ൃ ൃ ൃ ൃ ൃ ൃ", "ұұұұұұұұұұұұ"):
+        monkeypatch.setattr(stt, "_whisper", lambda path, lang, t=heard: (t, "ml"))
+        got = stt.transcribe(tmp_path / "x.ogg", "ml")
+        assert got["text"] == "" and got["tried"][0]["error"] == "babble", heard
+    assert not stt.babble("हाँ हाँ हाँ, जल्दी जल्दी मिस्त्री भेजो") and not stt.babble("no no no no, wait")
+
+
 # ---------------------------------------------------------------------- the whole loop on the demo alert
 def _voice(client, rec, monkeypatch, text, lang="hi"):
     monkeypatch.setattr(rec, "download", lambda audio: b"OggS-fake", raising=False)
