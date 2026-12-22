@@ -12,6 +12,8 @@ the next one.
     phone). Every session is scored by a model that never heard it, and the alarm level sits above the sessions'
     own 95th percentiles, so a new healthy day has to differ more than any earlier one did.
 
+The live app does NOT use this: it did not pass edge/tone_eval.py on 15 other sets of recordings (docs/COMPRESSOR.md).
+
 risk 1.0 = at that level. With fewer than MIN_SESSIONS sessions it cannot know how much the tone moves between days,
 and `fit` returns None: no tone alarm is better than a false one.
 """

@@ -1,6 +1,6 @@
 # A real air compressor in its own factory (22 Dec 2026)
 
-The hardest real test so far, and the live app does badly on it. This page says how badly, why, and what to change.
+The hardest real test so far, and the live app does badly on it. This page says how badly, why, and what we tried.
 
 ## The recordings
 
@@ -56,17 +56,55 @@ So the fault can be heard in the tone. But the tone also changes from one health
 level learned on some recordings does not hold on a new one. Switching the app to a tone check today would catch more
 and cry wolf more.
 
-## What to change
+## What we tried next: a tone check (it did not pass)
 
-1. Score tone as well as loudness for compressors.
-2. Learn the normal over several separate sessions, not one long one, so a new day does not look like a fault.
-3. Choose both on other machines, then run this test again once. Tuning on this compressor would make the number
-   worthless.
+`edge/tone.py` listens to tone only and learns how much a machine's healthy tone moves from day to day. To choose its
+settings without touching the compressor, we used 15 other sets of real recordings: the bearings, fans, gearboxes,
+sliders and valves of [DCASE 2022 Task 2](https://zenodo.org/records/6355122) (Hitachi, CC BY 4.0), three sets each. They
+are recorded under changing speed, load, microphone position and background, so a healthy machine can be heard on a
+"new day". The rules were committed before any score was computed: choose on 10 sets, confirm on 5.
+
+A version was only allowed if at most 1% of ordinary healthy days alarmed, today's own alarms included. **None of the 90
+versions passed.** They could not: today's rule alone already alarmed on 26% (next section). So we also looked at the
+tone check alone. Every version that stayed quiet on healthy days (at most 1% usual, 5% new) caught at most 6% of faulty
+days there. Nothing was added to the app, and the compressor was not played again. The version that caught the most
+faults:
+
+| 10 selection sets, share of machine-days with an alarm | healthy, usual conditions | healthy, new conditions | faulty, usual | faulty, new |
+|---|---|---|---|---|
+| live app today | 25.9% | 28.8% | 16.6% | 20.4% |
+| with the best-catching tone check | 37.6% | 50.6% | 49.9% | 51.0% |
+
+It catches more only by alarming more, on healthy machines too.
+
+## The bigger finding: tiny loudness changes set off today's alarm
+
+On these 15 sets the live rule itself alarmed on **24% of healthy days in usual conditions and 39% in new ones**,
+and caught 38% and 34% of faulty days. On the 12 unseen DCASE 2020 machines in
+[FALSE_ALARMS.md](FALSE_ALARMS.md) it was 0% of healthy days and 67.5% of faulty ones.
+
+One healthy fan alarmed every day because it was 0.7 dB quieter than while it was learned. Its learning recordings
+stayed within 0.3 dB, so the rule took 0.7 dB for a big change. No one can hear that, and moving a phone a little can
+change more. One of the compressor's two false alarms came with the same kind of shift (about 1 dB quieter).
+
+A look, not a tested change: on the same 15 sets, ignoring loudness changes under 2 dB cuts healthy days with an
+alarm to 5% (usual) and 19% (new), and faulty days caught to 22% and 26%. So many of the caught faults rest on changes
+that small too.
+
+These counts are the alarm rule in `edge/confirm.py`. Since 22 Dec the app asks the owner "Did its work change?" before
+an alarm that is mostly loudness, so some of these would reach the owner as a question first.
+
+## What this means
+
+Sound from a phone, compared with one machine's own past, is a reason to look again. It is not yet proof of a fault.
+The next steps that could change that are recordings from real sheds over several days, and vibration measured on the
+machine: on bearings, vibration warned 0.5 to 4.9 days before all 4 NASA IMS failures.
 
 ## Limits
 
-One machine. Readings are back to back, not an hour apart. Healthy and unhealthy sound come from different files, so a
-different microphone position could look like a fault, or hide one; the tone numbers above may be partly that.
+The compressor is one machine. Readings are back to back, not an hour apart. Healthy and unhealthy sound come from
+different files, so a different microphone position could look like a fault, or hide one; the tone numbers above may
+be partly that. The 15 sets are shuffled 10-second clips, some with louder background, not days in a real shed.
 
 ## Run it
 
@@ -75,3 +113,6 @@ make compressor        # or .\dev.ps1 compressor   (downloads 1.1 GB the first t
 ```
 
 Code: `edge/compressor.py`. Record: `docs/runs/compressor_20261222T130533Z.json`.
+
+The tone check: `python -m edge.tone_eval --zips <folder with the DCASE 2022 dev_*.zip files>`. Code: `edge/tone.py`,
+`edge/tone_eval.py`; the live app does not use them. Record: `docs/runs/tone_20261222T134205Z.json`.

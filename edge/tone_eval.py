@@ -23,6 +23,8 @@ Protocol, committed before any score was computed:
   * SHIP only if on the HELD-OUT machines the pick catches at least 10 points more faulty days than today and healthy
     days with an alarm go up by at most 1 point, usual and new. Then the older check on 31 machines
     (edge/quiet_eval.py) must not get worse. Then the compressor is played once.
+Result (22 Dec 2026): nothing was allowed, so the app has no tone alarm and the last two steps were not run
+(docs/COMPRESSOR.md).
 Limits: test clips are independent 10 s recordings shuffled into days, and the faults are deliberate ones.
 """
 

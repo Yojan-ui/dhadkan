@@ -135,6 +135,9 @@ more.
   PR #52). This change does not alter the bearing path.
 - DCASE faults are deliberate and mostly obvious. Slow wear starts quieter, so the faulty-day rates here are higher
   than they would be early in a real fault.
+- **On newer recordings the 0% does not hold.** On 15 sets from DCASE 2022 (22 Dec 2026) this rule alarmed on 24% of
+  healthy days in usual conditions and 39% in new ones, some of them for loudness changes under 1 dB
+  ([COMPRESSOR.md](COMPRESSOR.md)).
 - The speed / load change set is small (30 healthy recordings over 3 machines).
 - Operating states need at least 10 readings each in the learning period. A state the machine never showed while
   learning cannot be learned: that is the re-record, then recalibration, path.
