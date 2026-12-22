@@ -280,11 +280,12 @@ export default function Scene({
     if (tour === null && !inside) return;
     const k = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      e.preventDefault(); // one Esc closes one layer: ui/Shortcuts.tsx leaves this one alone
       if (tour !== null) endTour();
       else setInside(false);
     };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
+    window.addEventListener("keydown", k, true);
+    return () => window.removeEventListener("keydown", k, true);
   }, [tour, inside, endTour]);
   useEffect(() => {
     if (view.kind !== "machine") setInside(false);

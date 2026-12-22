@@ -108,6 +108,12 @@ def test_card_money_comes_from_the_knowledge_base_and_profile():
     rate = prof["technician_rate_inr_per_hour"]
     assert c["fix"]["total_inr"] == [part["price_inr"][0] + part["labour_hours"][0] * rate,
                                      part["price_inr"][1] + part["labour_hours"][1] * rate]  # fmt: skip
+    # the parts of "fix now" are the alert's price and the stopped work; a breakdown costs what the home screen says
+    money = c["money"]
+    assert money["repair_inr"] == c["fix"]["total_inr"]
+    assert money["fix_now_inr"] == [x + money["planned_stop_inr"] for x in money["repair_inr"]]
+    down = d.costs.breakdown("A", MACHINE["type"], MACHINE["known_fault"], 1.5)
+    assert money["breakdown_inr"] == down["breakdown_cost_inr"]
     assert c["if_ignored"]["repair_inr"] == 2 * kb["faults"]["motor_winding"]["fix"]["price_inr_per_hp"]
     assert c["money"]["p_fault_within_wait"] == pytest.approx(
         2 / 6, abs=0.01

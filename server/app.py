@@ -37,7 +37,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from edge import data, embed, features
+from edge import adapt, embed, features
 from edge.config import HOP, MODELS, N_MELS, SR
 from edge.config import latest_eval as merged_eval
 from edge.outbox import Outbox
@@ -52,6 +52,7 @@ from .sim import Cluster
 
 SLICES = 20  # 10 s reading -> 20 slices of 0.5 s (the 2 Hz stream)
 FRAME_S = 0.5
+SEND_TIMEOUT_S = 2.0
 FAULT_MACHINE, SIMILAR_MACHINE = "A-F1", "B-F1"
 IMS_MACHINE = "A-G1"  # Loom 1: Demo mode plays the NASA IMS bearing failure as its motor bearing
 REPLAY_FAULT_AT, REPLAY_LABEL_AT, REPLAY_PUBLISH_AT, REPLAY_MAX = 4, 5, 7, 20  # live readings
@@ -129,6 +130,9 @@ class Live:
         kw = {k: v for k, v in (("node_db", node_db), ("registry_db", registry_db)) if v}
         self.c = Cluster(**kw)
         self.lock = threading.RLock()
+        # one reading at a time, and no reset or change of demo halfway through one. Taken before `lock`, never
+        # after it. Pages do not wait for it, so they open while a reading is being scored (see _reading).
+        self.reading_lock = threading.RLock()
         # fingerprints leave the factory through the phone's outbox; `link_up` simulates signal
         self.link_up = True
         self.outbox = Outbox(Path(node_db or NODE_DB).with_name("outbox.db"), self._send)
@@ -136,7 +140,8 @@ class Live:
         from .factory.flow import Flow
 
         self.flow = Flow(self)  # who gets which WhatsApp per stage (server/factory/contacts.yaml)
-        self.demo: dict[str, Any] = {"on": False, "phase": "off"}
+        self.demo: dict[str, Any] = {"on": False, "phase": "off",
+                                     "name": (self.c.cfg.get("demo_machine_name") or {}).get("name")}  # fmt: skip
         self.last_agent: dict[str, Any] | None = None  # the owner agent's last run (timeline, checklist)
         self._ims_saved: dict[str, Any] | None = None
         self._ims_names: dict[str, dict[str, Any]] = {}
@@ -163,8 +168,23 @@ class Live:
                 self.prev_status = {r["machine_id"]: r["status"] for r in self.ranking()}
 
     # -- analysis of the latest reading -------------------------------------
-    def _analyse(self, scored: dict[str, tuple[np.ndarray, dict[str, Any]]] | None = None) -> None:
-        """Per-slice view of the latest reading. `scored` reuses sim.step's results."""
+    def _reading(self) -> dict[str, dict[str, Any]]:
+        """One reading of every machine: planned and saved under the lock, scored without it (that is the slow
+        part). Returns the per-slice views of what was scored."""
+        with self.reading_lock:
+            with self.lock:
+                plan = self.c.plan()
+            played = self.c.play(plan)
+            views = {
+                mid: slices(audio, r, self.c.model(self.c.machines[mid]["type"]))
+                for mid, (_, audio, r) in played.items()
+            }
+            with self.lock:
+                self.c.save(plan, played)
+            return views
+
+    def _analyse(self, views: dict[str, dict[str, Any]] | None = None) -> None:
+        """Per-slice view of the latest reading. `views`: the ones _reading() made."""
         tick = self.c.tick_no()
         feed = getattr(getattr(self, "brain", None), "feed", None)
         for mid, m in self.c.machines.items():
@@ -173,13 +193,12 @@ class Live:
             if self.c.operating(mid) != ("running", "ok") or not self.c.history(mid, 1):
                 self.cache.pop(mid, None)  # nothing live: never stream an old reading as if it were now
                 continue
-            if scored and mid in scored:
-                audio, r = scored[mid]
-            else:
+            view = (views or {}).get(mid)
+            if view is None:
                 row = self.c.history(mid, 1)[0]
                 audio, _ = self.c.audio(mid, tick, row["mode"], row["mix"])
-                r = self._score(mid, tick, audio)
-            self.cache[mid] = {"tick": tick, **slices(audio, r, self.c.model(m["type"]))}
+                view = slices(audio, self._score(mid, tick, audio), self.c.model(m["type"]))
+            self.cache[mid] = {"tick": tick, **view}
         self.tick, self.cursor = tick, 0
 
     def _score(self, mid: str, tick: int, audio: np.ndarray) -> dict[str, Any]:
@@ -233,6 +252,7 @@ class Live:
         ]
         start = datetime.fromisoformat(f"{p['date']}T{tech.get('day_start', '09:00')}")
         tl = route.timeline(stops, tech["xy_km"], cfg["road_kmph"], start)
+        now = self.c.now()
         return {
             **p,
             "planned_at": row["ts"],
@@ -244,6 +264,7 @@ class Live:
                     "xy_km": st["xy_km"],
                     "arrive": s["arrive"].isoformat(timespec="minutes"),
                     "leave": s["leave"].isoformat(timespec="minutes"),
+                    "passed": s["leave"] <= now,
                 }
                 for s, st in zip(tl, stops, strict=False)
             ],
@@ -407,9 +428,13 @@ class Live:
         with self.lock:
             hist = self.c.history(mid)
         m, th = self.c.machines[mid], self.c.cfg["tick_hours"]
+        learn_days = self.c.cfg.get("learning_days", adapt.LEARNING_DAYS)
         rows = []
         for i, h in enumerate(hist):
             risk3, _, status = agent.status_of(hist[max(0, i - 2) : i + 1])
+            days_in = (h["tick"] - hist[0]["tick"] + 1) * th / 24
+            if not m["source"].startswith("ims/") and adapt.learning_progress(days_in, learn_days):
+                status = "learning"  # as the screen showed it then: no alarms before it knows its normal
             rows.append(
                 {
                     "tick": h["tick"],
@@ -422,9 +447,10 @@ class Live:
                     "match": h["match_cos"] is not None and h["match_cos"] > h["match_level"],
                 }
             )
-        warn = next((r for r in rows if r["status"] in ("alarm", "early_match")), None)
-        broke = next((r for r in rows if r["mode"] == "fault" or r["mix"] >= 1.0), None)
         keep = int(days * 24 / th)
+        shown = rows[-keep:]  # the marks belong to the readings on the chart
+        warn = next((r for r in shown if r["status"] in ("alarm", "early_match")), None)
+        broke = next((r for r in shown if r["mode"] == "fault" or r["mix"] >= 1.0), None)
         for i in range(max(0, len(rows) - keep), len(rows)):
             rows[i]["forecast"] = forecast.public(forecast.from_history(hist[: i + 1], th, m["source"]))
         return {
@@ -537,7 +563,7 @@ class Live:
                 est = rank[mid]["days_to_fault_level"]
                 days = {
                     "estimate": (
-                        f"likely {est['low']}-{est['high']} days"
+                        ("likely today" if est["high"] <= 0.5 else f"likely {est['low']}-{est['high']} days")
                         if est.get("high") is not None
                         else f"at least {est['low']} days"
                     ),
@@ -663,17 +689,22 @@ class Live:
     def frame(self) -> dict[str, Any]:
         i = self.cursor
         out = {}
-        for mid, a in self.cache.items():
+        for mid, a in list(self.cache.items()):  # a copy: a reading may rewrite the cache meanwhile
             out[mid] = {"risk": a["risk"][i], "energy": a["energy"][i], "spec": a["spec"][i]}
         return {"type": "frame", "tick": self.tick, "slice": i, "machines": out}
 
     # -- actions --------------------------------------------------------------
     def step(self, n: int = 1) -> None:
-        with self.lock:
-            scored = None
+        with self.reading_lock:
+            views = None
             for _ in range(n):
-                scored = self.c.step()
-            self._analyse(scored)
+                views = self._reading()
+            self._after(views)
+
+    def _after(self, views: dict[str, dict[str, Any]] | None) -> None:
+        """What follows a reading: the stream's view, due messages, early matches and alarms, the snapshot."""
+        with self.lock:
+            self._analyse(views)
             self.alerts.release_due()  # quiet hours / power cuts end and the daily digest, on the factory clock
             rank = self.ranking()
             for r in rank:
@@ -861,7 +892,7 @@ class Live:
         return {"approved": ok}
 
     def reset(self) -> None:
-        with self.lock:
+        with self.reading_lock, self.lock:
             self.c.reset()
             self._end_ims()
             self.cache, self.pending_label, self.prev_status, self.tick = {}, None, {}, -1
@@ -925,7 +956,8 @@ class Live:
         await asyncio.to_thread(self.reset)
         mid = IMS_MACHINE
         await asyncio.to_thread(self._close_demo_repairs, mid)
-        with self.lock:
+        with self.reading_lock, self.lock:
+            self.c.pools()  # share out the recordings before this machine's source changes: it needs its own after
             m = self.c.machines[mid]
             self._ims_saved = {
                 "cfg": {k: self.c.cfg[k] for k in ("start", "tick_hours")},
@@ -1017,18 +1049,18 @@ class Live:
         n = int(days * 24 / self.c.cfg["tick_hours"])
         run = self._seed_run
         for k in range(n):
-            with self.lock:
+            with self.reading_lock:
                 if run != self._seed_run:  # stopped, or stopped and started again
                     return
                 if k == SEED_ONSET_AT:
-                    self.c.set_mode(FAULT_MACHINE, "onset", 0.0, SEED_ONSET_STEP)
-                self.c.step()
+                    with self.lock:
+                        self.c.set_mode(FAULT_MACHINE, "onset", 0.0, SEED_ONSET_STEP)
+                self._reading()
                 self.replay["progress"] = round((k + 1) / n, 3)
-                if k == 0 or k % 3 == 2:
-                    # the readings follow each other back to back, so state() rarely finds the lock free: without
-                    # this the screen kept the snapshot from before the replay and showed no sign of it recording
-                    self.version += 1
-                    self._snap = self._state()
+                if k == 0 or k % 3 == 2:  # the screen shows the recording move
+                    with self.lock:
+                        self.version += 1
+                        self._snap = self._state()
         with self.lock:
             self._analyse()
             self.prev_status = {r["machine_id"]: r["status"] for r in self.ranking()}
@@ -1099,42 +1131,58 @@ def public_view(st: dict[str, Any]) -> dict[str, Any]:
 class Hub:
     def __init__(self, live: Live) -> None:
         self.live, self.clients = live, set()
+        self._sent_version, self._sent_tick = -1, None
+        self._last_alert_tick = time.monotonic()
+        self._closing: set[asyncio.Task[None]] = set()
 
     async def send_all(self, msg: dict[str, Any]) -> None:
-        dead = []
+        """To every viewer at once. One that takes nothing for SEND_TIMEOUT_S (a phone with its screen off) is
+        let go, so the others never wait for it; its page connects again when it wakes."""
         text = json.dumps(msg, ensure_ascii=False)
-        for ws in list(self.clients):
+
+        async def one(ws: Any) -> None:
             try:
-                await ws.send_text(text)
-            except Exception:
-                dead.append(ws)
-        for ws in dead:
-            self.clients.discard(ws)
+                await asyncio.wait_for(ws.send_text(text), SEND_TIMEOUT_S)
+            except Exception:  # gone, or too slow to keep up
+                self.clients.discard(ws)
+                t = asyncio.create_task(self._close(ws))
+                self._closing.add(t)
+                t.add_done_callback(self._closing.discard)
+
+        await asyncio.gather(*(one(ws) for ws in list(self.clients)))
+
+    async def _close(self, ws: Any) -> None:
+        with suppress(Exception):  # else the page keeps a dead line open and never asks for a new one
+            await ws.close(1013)
 
     async def loop(self) -> None:
         """2 Hz: frame every tick; state whenever something changed."""
-        sent_version, sent_tick = -1, None
-        last_alert_tick = time.monotonic()
         while True:
-            lv = self.live
-            if time.monotonic() - last_alert_tick > 60:  # escalations and queued alerts, once a minute
-                last_alert_tick = time.monotonic()
-                await asyncio.to_thread(lv.alerts.tick)
-                ph = getattr(getattr(lv, "brain", None), "phone", None)
-                if ph is not None:  # the daily "check these machines with your phone" reminder
-                    await asyncio.to_thread(ph.tick)
-            if lv.tick != sent_tick:
-                lv.cursor, sent_tick = 0, lv.tick
-            if self.clients:
-                if lv.version != sent_version:
-                    st = await asyncio.to_thread(lv.state)  # the last snapshot while a reading is scored
-                    if st["version"] != sent_version:
-                        sent_version = st["version"]
-                        await self.send_all({"type": "state", "state": public_view(st)})
-                if lv.cache:
-                    await self.send_all(lv.frame())
-            lv.cursor = (lv.cursor + 1) % SLICES
+            try:
+                await self._beat()
+            except Exception as e:  # one bad beat must not stop the picture for everyone
+                print(f"stream: {type(e).__name__}: {e}", flush=True)
             await asyncio.sleep(FRAME_S)
+
+    async def _beat(self) -> None:
+        lv = self.live
+        if time.monotonic() - self._last_alert_tick > 60:  # escalations and queued alerts, once a minute
+            self._last_alert_tick = time.monotonic()
+            await asyncio.to_thread(lv.alerts.tick)
+            ph = getattr(getattr(lv, "brain", None), "phone", None)
+            if ph is not None:  # the daily "check these machines with your phone" reminder
+                await asyncio.to_thread(ph.tick)
+        if lv.tick != self._sent_tick:
+            lv.cursor, self._sent_tick = 0, lv.tick
+        if self.clients:
+            if lv.version != self._sent_version:
+                st = await asyncio.to_thread(lv.state)  # the last snapshot while a reading is scored
+                if st["version"] != self._sent_version:
+                    self._sent_version = st["version"]
+                    await self.send_all({"type": "state", "state": public_view(st)})
+            if lv.cache:
+                await self.send_all(lv.frame())
+        lv.cursor = (lv.cursor + 1) % SLICES
 
 
 class StepIn(BaseModel):
@@ -1225,8 +1273,8 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
     app.include_router(a2a_router.router(live))
 
     def busy() -> None:
-        if live.replay["on"]:
-            raise HTTPException(409, "demo replay is running; switch it off first")
+        if live.replay["on"] or live.demo.get("on"):
+            raise HTTPException(409, "a demo is running; stop it first")
 
     @app.get("/api/meta")
     def meta() -> dict[str, Any]:
@@ -1236,34 +1284,34 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
     def state() -> dict[str, Any]:
         return public_view(live.state())
 
-    @app.post("/api/step")
+    @app.post("/api/step", dependencies=[Depends(auth.owner)])
     async def step(body: StepIn) -> dict[str, Any]:
         busy()
         await asyncio.to_thread(live.step, max(1, min(body.n, 9)))
         return {"tick": live.tick}
 
-    @app.post("/api/mode")
+    @app.post("/api/mode", dependencies=[Depends(auth.owner)])
     def mode(body: ModeIn) -> dict[str, Any]:
         busy()
         live.set_mode(body.machine, body.mode)
         return {"ok": True}
 
-    @app.post("/api/label")
+    @app.post("/api/label", dependencies=[Depends(auth.owner)])
     async def label(body: LabelIn) -> dict[str, Any]:
         busy()
         return await asyncio.to_thread(live.label, body.text)
 
-    @app.post("/api/publish")
+    @app.post("/api/publish", dependencies=[Depends(auth.owner)])
     def publish() -> dict[str, Any]:
         busy()
         return live.publish()
 
-    @app.post("/api/machine/{mid}/operating")
+    @app.post("/api/machine/{mid}/operating", dependencies=[Depends(auth.owner)])
     def operating(mid: str, body: OperatingIn) -> dict[str, Any]:
         """SIMULATED: stop/start a machine or drop/restore its sensor (demo controls, labelled on screen)."""
         return live.set_operating(mid, body.run, body.sensor)
 
-    @app.post("/api/link")
+    @app.post("/api/link", dependencies=[Depends(auth.owner)])
     def link(body: LinkIn) -> dict[str, Any]:
         """Simulate the shed losing / regaining signal (the outbox holds fingerprints meanwhile)."""
         return live.set_link(body.up)
@@ -1292,11 +1340,12 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
 
     @app.post("/api/replay", dependencies=[Depends(auth.owner)])
     async def replay(body: ReplayIn) -> dict[str, Any]:
-        t = tasks.get("replay")
-        if t and not t.done():
-            t.cancel()
-            with suppress(asyncio.CancelledError):
-                await t
+        for name in ("replay", "demo") if body.on else ("replay",):  # one demo at a time
+            t = tasks.get(name)
+            if t and not t.done():
+                t.cancel()
+                with suppress(asyncio.CancelledError):
+                    await t
         if body.on:
             tasks["replay"] = asyncio.create_task(live.run_replay())
         return {"on": body.on}
@@ -1308,17 +1357,14 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             raise HTTPException(404)
         m = live.c.machines[mid]
         if kind == "normal":
-            ref = next(
-                c
-                for c in data.clips_for(m["type"])
-                if c.unit == m["source"] and c.split == "val" and c.label == 0
-            )
+            own = (live._ims_saved or {}).get("sources", {})  # Demo mode plays a bearing on this machine
+            ref = live.c.normal_clip(own.get(mid, m["source"]))
+            if ref is None:
+                raise HTTPException(404, "no normal recording of this machine on this computer")
             return Response(
-                _wav(features.load(ref.path)),
+                _wav(features.load(ref)),
                 media_type="audio/wav",
-                headers={
-                    "X-Clip": f"{ref.path.parent.name}/{ref.path.name}"
-                },  # DCASE reuses names across splits
+                headers={"X-Clip": f"{ref.parent.name}/{ref.name}"},  # DCASE reuses names across splits
             )
         with live.lock:
             hist = live.c.history(mid, 1)

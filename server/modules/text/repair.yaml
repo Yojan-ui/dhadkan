@@ -1,6 +1,19 @@
 # The repair loop (server/modules/repair.py): what the owner (and, for "nudge", the mechanic) is told after the
 # owner's "1". en, hi, hi_latn, mr, gu follow the existing alert wording; ta, te, kn, ml, bn, pa, or are DRAFTS,
 # not yet reviewed by a native speaker.
+title:
+  en: "Repairs and khata"
+  hi: "मरम्मत और खाता"
+  hi_latn: "Marammat aur khata"
+  mr: "दुरुस्ती आणि खाते"
+  gu: "રિપેર અને ખાતું"
+  ta: "பழுதுபார்ப்பும் கணக்கும்"
+  te: "మరమ్మతు, ఖాతా"
+  kn: "ದುರಸ್ತಿ ಮತ್ತು ಖಾತೆ"
+  ml: "റിപ്പയറും കണക്കും"
+  bn: "মেরামত ও খাতা"
+  pa: "ਮੁਰੰਮਤ ਅਤੇ ਖਾਤਾ"
+  or: "ମରାମତି ଓ ଖାତା"
 booked:
   en: "Booked {tech} for {machine}, {when}. I will tell you when they are on the way."
   hi: "{machine} के लिए {tech} को बुक किया, {when}। रास्ते में होंगे तो बताऊँगा।"

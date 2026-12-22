@@ -13,7 +13,7 @@ export interface Keys {
   step?: (n: number) => void;
   play?: () => void;
   live?: () => void;
-  replay: () => void;
+  demo: () => void;
 }
 
 export const KEYS: [string, string][] = [
@@ -26,7 +26,7 @@ export const KEYS: [string, string][] = [
   ["Shift + ← →", "time machine: one day back / forward"],
   ["Space", "play / pause the 14 days"],
   ["N", "back to now (live)"],
-  ["D", "14-day story on / off (restarts from empty)"],
+  ["D", "open Demo mode"],
   ["O  E  L", "System: operator, scores, decision log"],
 ];
 
@@ -57,11 +57,13 @@ export function useShortcuts(k: Keys) {
         ArrowRight: c.step && (() => c.step?.(e.shiftKey ? 3 : 1)),
         " ": c.play,
         n: c.live,
-        d: c.replay,
+        d: c.demo,
         o: () => c.drawer("operator"),
         e: () => c.drawer("eval"),
         l: () => c.drawer("log"),
       };
+      if (e.defaultPrevented) return; // the 3D view closed its own layer with this key
+      if (e.key === " " && t && t.closest("button, a, [role=tab]")) return; // Space presses the focused button
       const fn = map[e.key.length === 1 ? e.key.toLowerCase() : e.key] ?? map[e.key];
       if (!fn) return;
       e.preventDefault();

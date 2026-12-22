@@ -101,8 +101,9 @@ def summarise(step: str, r: Any) -> str:
     if not isinstance(r, dict):
         return step.replace("_", " ")
     if step == "recall":
+        n = r.get("baseline_v1_learned_from")  # none yet: still learning, or Demo mode's recorded bearing
         return r.get("note") or (f"{r.get('earlier_cases', 0)} earlier cases, {r.get('repairs', 0)} repairs; "
-                                 f"baseline from {r.get('baseline_v1_learned_from')} readings")  # fmt: skip
+                                 + (f"baseline from {n} readings" if n else "no baseline learned yet"))  # fmt: skip
     if step == "plan_inspection":
         return (f"priority {r['priority']} of {r['of']}; from {r['earliest_day']}; window {r['window']}; "
                 f"about {r['expected_downtime_h']} h down")  # fmt: skip

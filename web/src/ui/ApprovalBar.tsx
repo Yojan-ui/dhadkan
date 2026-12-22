@@ -80,7 +80,10 @@ export function ApprovalBar({
             {leg && (
               <span className="mono">
                 {" "}
-                · {mc?.name} on route, ETA {fmtClock(leg.arrive)}
+                · {mc?.name}{" "}
+                {leg.passed
+                  ? `visit missed, was ${fmtClock(leg.arrive)}`
+                  : `on route, ETA ${fmtClock(leg.arrive)}`}
               </span>
             )}
           </div>
@@ -156,7 +159,7 @@ export function ApprovalCard({
     return (
       <p className="small mono muted ac-done">
         {f?.owner} replied &ldquo;{last.reply}&rdquo; ·{" "}
-        {last.approved ? `visit booked${leg ? `, ${fmtClock(leg.arrive)}` : ""}` : "no visit"}
+        {last.approved ? `visit booked${leg && !leg.passed ? `, ${fmtClock(leg.arrive)}` : ""}` : "no visit"}
       </p>
     );
   if (!msg) return null;
@@ -173,7 +176,8 @@ export function ApprovalCard({
     <section className="ac" role="region" aria-label="owner approval">
       <div className="small muted mono">
         Visit request to {f?.owner} · {LANG[msg.language] ?? msg.language}
-        {leg && <> · ETA {fmtClock(leg.arrive)}</>}
+        {leg &&
+          (leg.passed ? ` · visit missed, was ${fmtClock(leg.arrive)}` : ` · ETA ${fmtClock(leg.arrive)}`)}
       </div>
       <p className="ac-msg" lang={msg.language}>
         {msg.body}

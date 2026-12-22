@@ -36,8 +36,9 @@ def test_at_the_alarm_four_steps_are_done_and_the_agent_waits_for_the_owner(tmp_
         assert "never stops a machine" in s["now"]
         # the plan line carries the card's rupees, not the agent's
         card = live.alerts.card("A-G1", "en")
-        lo, hi = card["money"]["fix_now_inr"]
-        assert agent_story.inr(lo) in by["plan"]["line"] and agent_story.inr(hi) in by["plan"]["line"]
+        lo, hi = card["fix"]["total_inr"]
+        assert f"{agent_story.inr(lo)}-{agent_story.inr(hi)}" in by["plan"]["line"]  # the alert's price
+        assert agent_story.inr(card["money"]["planned_stop_inr"]) in by["plan"]["line"]
         assert agent_story.inr(card["money"]["breakdown_inr"]) in by["plan"]["line"]
         # the observe line is the machine's own ranking, on the factory clock
         assert by["observe"]["at"] and by["observe"]["at"].startswith("20")

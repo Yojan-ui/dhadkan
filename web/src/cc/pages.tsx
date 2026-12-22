@@ -1,6 +1,8 @@
 // The command centre's other sections. Each reads /api/cc/* (or the existing /api/*) and nothing else.
 import { useEffect, useState } from "react";
-import { get, post } from "../api";
+import { askRole, get, post } from "../api";
+import { dayRange } from "../theme";
+import { OwnerOnly } from "../ui/bits";
 import { HEALTH_WORD, healthClass, ts, type AgentRun, type CCState, type Detail } from "./data";
 import { MachineDetail } from "./MachineDetail";
 import { Approve, Pipeline, TelemetryTable } from "./panels";
@@ -155,7 +157,7 @@ export function PredictPage({ s, onPick }: { s: CCState; onPick: (id: string) =>
                 {!est
                   ? "no estimate"
                   : est.status === "estimate"
-                    ? `threshold in ${est.low}-${est.high} d (10-90%)`
+                    ? `threshold: ${dayRange(est.low, est.high)} (10-90%)`
                     : est.status === "insufficient_data"
                       ? `not enough data: ${est.reason ?? ""}`
                       : est.status.replace(/_/g, " ")}
@@ -538,13 +540,19 @@ export function SettingsPage({ s }: { s: CCState }) {
             className="cc-btn pri"
             onClick={() =>
               post<{ role: string }>("/api/cc/login", { token })
-                .then((r) => setMsg(`signed in as ${r.role}`))
+                .then((r) => {
+                  setMsg(`signed in as ${r.role}`);
+                  askRole();
+                })
                 .catch((e: unknown) => setMsg(String(e)))
             }
           >
             Sign in
           </button>
-          <button className="cc-btn" onClick={() => post("/api/cc/logout").then(() => setMsg("signed out"))}>
+          <button
+            className="cc-btn"
+            onClick={() => post("/api/cc/logout").then(() => (setMsg("signed out"), askRole()))}
+          >
             Sign out
           </button>
         </div>
@@ -560,44 +568,48 @@ export function SettingsPage({ s }: { s: CCState }) {
           Local: readings, learned normals, health, agents, cases, approvals. Cloud: the audit copy and the
           owner&rsquo;s WhatsApp replies. Messages wait in the queue while the link is down and go out once.
         </div>
-        <button className="cc-btn" onClick={() => void post("/api/link", { up: !s.kpis.link_up })}>
-          {s.kpis.link_up ? "Cut the link (demo)" : "Restore the link"}
-        </button>
+        <OwnerOnly>
+          <button className="cc-btn" onClick={() => void post("/api/link", { up: !s.kpis.link_up })}>
+            {s.kpis.link_up ? "Cut the link (demo)" : "Restore the link"}
+          </button>
+        </OwnerOnly>
       </Panel>
       <Panel title="Demo scenario">
         <div className="small muted">
           Switch a machine&rsquo;s replayed recordings to its recorded fault clips: the agents then work the
           case end to end. Owner approval, the technician&rsquo;s report and the recovery are steps you take.
         </div>
-        <div className="row gap">
-          <select value={mid} onChange={(e) => setMid(e.target.value)} aria-label="machine">
-            {s.machines.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.id} · {m.name}
-              </option>
-            ))}
-          </select>
-          <button
-            className="cc-btn pri"
-            onClick={() =>
-              post("/api/cc/scenario", { machine: mid, mode: "fault" }).then(() =>
-                setMsg(`${mid}: recorded fault clips (demo)`),
-              )
-            }
-          >
-            Start fault
-          </button>
-          <button
-            className="cc-btn"
-            onClick={() =>
-              post("/api/cc/scenario", { machine: mid, mode: "normal" }).then(() =>
-                setMsg(`${mid}: normal clips`),
-              )
-            }
-          >
-            Back to normal
-          </button>
-        </div>
+        <OwnerOnly>
+          <div className="row gap">
+            <select value={mid} onChange={(e) => setMid(e.target.value)} aria-label="machine">
+              {s.machines.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.id} · {m.name}
+                </option>
+              ))}
+            </select>
+            <button
+              className="cc-btn pri"
+              onClick={() =>
+                post("/api/cc/scenario", { machine: mid, mode: "fault" }).then(() =>
+                  setMsg(`${mid}: recorded fault clips (demo)`),
+                )
+              }
+            >
+              Start fault
+            </button>
+            <button
+              className="cc-btn"
+              onClick={() =>
+                post("/api/cc/scenario", { machine: mid, mode: "normal" }).then(() =>
+                  setMsg(`${mid}: normal clips`),
+                )
+              }
+            >
+              Back to normal
+            </button>
+          </div>
+        </OwnerOnly>
       </Panel>
       <Panel title="Assumptions">
         <ul className="tiny muted">

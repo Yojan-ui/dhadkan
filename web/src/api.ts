@@ -170,6 +170,7 @@ export interface DemoState {
   at?: number;
   alerted?: boolean;
   classified?: { class: string; p: Record<string, number> };
+  name?: string | null; // what the screen calls the demo's machine ("Loom 4")
 }
 type L3 = { en: string; hi: string; mr: string };
 export interface DiagnosisCard {
@@ -193,7 +194,8 @@ export interface DiagnosisCard {
   misuse?: { en: string; source: string | null }[];
   warranty?: { period: string | null; note?: string; source?: string; voided_by: { en: string }[] };
   money?: {
-    fix_now_inr: [number, number];
+    repair_inr: [number, number]; // part + labour, as in the WhatsApp alert
+    planned_stop_inr: number; // output lost while the planned repair runs
     wait_days: number;
     p_fault_within_wait: number;
     breakdown_inr: number;
@@ -208,6 +210,7 @@ export interface Leg {
   xy_km: [number, number];
   arrive: string;
   leave: string;
+  passed?: boolean; // its time has gone by on the clock shown
 }
 export interface Route {
   date: string;
@@ -395,12 +398,14 @@ class Store {
 
   connect() {
     if (this.ws) return;
-    fetch("/api/meta")
-      .then((r) => r.json())
-      .then((m) => {
-        this.meta = m;
-        this.emit();
-      });
+    const loadMeta = () =>
+      get<Meta>("/api/meta")
+        .then((m) => {
+          this.meta = m;
+          this.emit();
+        })
+        .catch(() => setTimeout(loadMeta, 2000)); // the server is waking or restarting: ask again
+    void loadMeta();
     const open = () => {
       const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
       this.ws = ws;
@@ -523,15 +528,44 @@ export async function get<T>(path: string): Promise<T> {
 export async function authed(path: string, init: RequestInit): Promise<Response> {
   const r = await fetch(path, init);
   if (r.status !== 401 || path === "/api/cc/login") return r;
+  return (await signIn()) ? fetch(path, init) : r;
+}
+
+/** Ask for the owner's code. True once the server took it. */
+export async function signIn(): Promise<boolean> {
   const q = new URLSearchParams(location.search).get("lang") as Lang | null;
   const token = window.prompt(inLang(ASK_CODE, q && LANGS.includes(q) ? q : "en"));
-  if (!token) return r;
+  if (!token) return false;
   const login = await fetch("/api/cc/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ token }),
   });
-  return login.ok ? fetch(path, init) : r;
+  if (login.ok) askRole();
+  return login.ok;
+}
+
+// Who is looking (server/auth.py): on the public site everyone is a "viewer" until they type the owner's code.
+let role: string | null = null;
+let roleAsked = false;
+const roleSubs = new Set<() => void>();
+export function askRole() {
+  roleAsked = true;
+  get<{ role: string }>("/api/cc/me")
+    .then((me) => {
+      role = me.role;
+      roleSubs.forEach((f) => f());
+    })
+    .catch(() => undefined); // not known: the buttons stay, and the server decides
+}
+const onRole = (f: () => void) => {
+  if (!roleAsked) askRole();
+  roleSubs.add(f);
+  return () => void roleSubs.delete(f);
+};
+/** True for a visitor who may only look. False while it is not known. */
+export function useVisitor(): boolean {
+  return useSyncExternalStore(onRole, () => role) === "viewer";
 }
 
 export async function post<T = unknown>(path: string, body: unknown = {}): Promise<T> {

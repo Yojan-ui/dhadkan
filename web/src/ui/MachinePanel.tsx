@@ -18,7 +18,7 @@ import {
 import { ApprovalCard } from "./ApprovalBar";
 import { daysShort, shortReason } from "./Attention";
 import { DiagnosisBlock } from "./Diagnosis";
-import { HealthRing, ScoreTrace, Spectro2D, Tabs } from "./bits";
+import { HealthRing, OwnerOnly, ScoreTrace, Spectro2D, Tabs } from "./bits";
 import { ExplainCard } from "./Explain";
 import { ForecastBlock } from "./Forecast";
 import { PapersBlock } from "./Papers";
@@ -348,28 +348,32 @@ function SimulateBlock({ m }: { m: Machine }) {
   if (!op) return null;
   const set = (body: { run?: string; sensor?: string }) => {
     setBusy(true);
-    post(`/api/machine/${m.id}/operating`, body).finally(() => setBusy(false));
+    post(`/api/machine/${m.id}/operating`, body)
+      .catch(() => undefined)
+      .finally(() => setBusy(false));
   };
   return (
     <section className="op-block small">
       <b>Demo controls</b>
       <span className="muted">Changes the demo state on screen only. Nothing here controls a machine.</span>
-      <div className="btn-row">
-        <button
-          className="btn ghost"
-          disabled={busy}
-          onClick={() => set({ run: op.run === "stopped" ? "running" : "stopped" })}
-        >
-          {op.run === "stopped" ? "Show it running" : "Show it stopped"}
-        </button>
-        <button
-          className="btn ghost"
-          disabled={busy}
-          onClick={() => set({ sensor: op.sensor === "lost" ? "ok" : "lost" })}
-        >
-          {op.sensor === "lost" ? "Restore sensor" : "Drop sensor"}
-        </button>
-      </div>
+      <OwnerOnly>
+        <div className="btn-row">
+          <button
+            className="btn ghost"
+            disabled={busy}
+            onClick={() => set({ run: op.run === "stopped" ? "running" : "stopped" })}
+          >
+            {op.run === "stopped" ? "Show it running" : "Show it stopped"}
+          </button>
+          <button
+            className="btn ghost"
+            disabled={busy}
+            onClick={() => set({ sensor: op.sensor === "lost" ? "ok" : "lost" })}
+          >
+            {op.sensor === "lost" ? "Restore sensor" : "Drop sensor"}
+          </button>
+        </div>
+      </OwnerOnly>
     </section>
   );
 }

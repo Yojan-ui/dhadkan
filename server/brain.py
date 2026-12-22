@@ -123,6 +123,7 @@ class Brain:
         self.agent.on_verified = self._signed_record
         live.brain = self
         from .modules.consent import ConsentModule
+        from .modules.load import LoadModule
         from .modules.papers import PapersModule
         from .modules.registry import CORE_KINDS, Registry
 
@@ -131,12 +132,13 @@ class Brain:
         from .modules.repair import RepairModule
 
         self.modules.load([lambda: ConsentModule(self.modules), lambda: PapersModule(self.modules),
-                           lambda: RepairModule(self.modules)])  # fmt: skip
+                           lambda: RepairModule(self.modules), lambda: LoadModule(self.modules)])  # fmt: skip
         if backfill:
             self.backfill()
         for mid in self.c.machines:  # health from what is already stored, before the next reading arrives
             self.health[mid] = self.assess(mid)
         self.c.on_step.append(self.on_tick)
+        self.c.on_sound.append(self._hear)
 
     # ------------------------------------------------------------------ planner plumbing
     def _planner_worker(self) -> None:
@@ -279,12 +281,20 @@ class Brain:
                                  reasoning=f"{n} readings replayed into per-machine baselines", tools=["baseline.observe"])  # fmt: skip
         return n
 
-    def _observe(self, mid: str, tick: int, audio: np.ndarray, ae_score: float | None,
-                 run_agents: bool = True) -> dict[str, Any]:  # fmt: skip
-        row = np.full(WIDTH, np.nan)
+    def _measure(self, mid: str, audio: np.ndarray) -> tuple[dict[str, Any], np.ndarray]:
         gate = summary.gate_for(self.c.machines.get(mid, {}).get("type"))
-        q = summary.quality(audio, gate=gate)
-        row[: summary.DIM] = summary.summarise(audio, gate=gate)
+        return summary.quality(audio, gate=gate), summary.summarise(audio, gate=gate)
+
+    def _hear(self, mid: str, audio: np.ndarray, r: dict[str, Any]) -> None:
+        """While the sound is scored (server/sim.py, on_sound): measure it for on_tick, so that the server's
+        lock is not held for it."""
+        if mid not in self.c.ims:
+            r["measured"] = self._measure(mid, audio)
+
+    def _observe(self, mid: str, tick: int, audio: np.ndarray, ae_score: float | None, run_agents: bool = True,
+                 measured: tuple[dict[str, Any], np.ndarray] | None = None) -> dict[str, Any]:  # fmt: skip
+        row = np.full(WIDTH, np.nan)
+        q, row[: summary.DIM] = measured or self._measure(mid, audio)
         row[AE_COL] = np.nan if ae_score is None else ae_score
         ts = self.c.now(tick).timestamp()
         obs = self.base.observe(mid, row, q, ts=ts, source="simulated", reading_id=f"{mid}@{tick}")
@@ -304,8 +314,9 @@ class Brain:
         if cases:  # after a repair, judge the machine on what it sounds like now
             at = max(c["context"]["repair"]["at"] for c in cases)
             hist = [h for h in hist if h["ts"] >= at] or hist[-1:]
-        model = self.base.model(mid)
         last = hist[-1] if hist else None
+        v = self._normal(mid, last)
+        model = self.base.model(mid, self.base.nearest(mid, last["id"])) if last else None
         ex = None
         if model is not None and last and last["risk"] is not None:
             ex = model.explain(self.base.vectors([last["id"]])[0])
@@ -313,9 +324,8 @@ class Brain:
         est = rul.estimate(t, [h["risk"] if h["risk"] is not None else np.nan for h in hist], RISK_THRESHOLD,
                            window_days=3.0, gap_days=1.0) if hist else None  # fmt: skip
         noisy = False
-        v = self.base.versions(mid)
         if ex and v and last:
-            learned = self.base.vectors(v[0]["reading_ids"])
+            learned = self.base.vectors(v["reading_ids"])
             row = self.base.vectors([last["id"]])[0]
             noisy = adapt.noisy_shed(10.0 * (row[S.mel_mean] - np.median(learned[:, S.mel_mean], axis=0)))
         shed = self._shed_wide(mid)
@@ -324,7 +334,7 @@ class Brain:
                  "result": r["outcome"]} for r in self.store.repairs(mid)]  # fmt: skip
         now = datetime.now() if self.feed.is_live(mid) else self.c.now()
         h = health.assess(mid, hist, now=now, preset=PRESET.get(self.c.machines[mid]["type"], "flour_mill"),
-                          explanation=ex, rul=est, baseline_rows=v[0]["n_rows"] if v else None, noisy_shed=noisy,
+                          explanation=ex, rul=est, baseline_rows=v["n_rows"] if v else None, noisy_shed=noisy,
                           shed_wide=shed, repairs=reps, source=source).as_dict()  # fmt: skip
         try:  # off / idle / loaded from loudness (edge/baseline.operating_state): the planner's machine_state tool
             state = self.base.operating_state(mid)
@@ -336,7 +346,7 @@ class Brain:
         ):  # second opinion: the supervised classifier (edge/classify.py)
             try:
                 verdict = classify.judge(self.c.machines[mid]["type"], self.base.vectors([last["id"]])[0],
-                                         self.base.vectors(v[0]["reading_ids"]), last["risk"])  # fmt: skip
+                                         self.base.vectors(v["reading_ids"]), last["risk"])  # fmt: skip
             except Exception:  # a missing or incompatible model never breaks the assessment
                 verdict = None
         start = self._start_check(mid)
@@ -344,24 +354,63 @@ class Brain:
             h["evidence"] = [*h["evidence"], f"Start check: its learned normal sounds unlike the other {start['peers']} "
                              f"{self.c.machines[mid]['type']}s here ({start['ratio']}x the usual difference). It may "
                              "already have been worn while Dhadkan learned it: ask a mechanic to check it once."]  # fmt: skip
-        return h | {
+        h |= {
             "explanation": ex,
             "operating_state": state,
             "classifier": verdict,
             "start_check": start,
             "source": source,
         }
+        return self._ask_first(mid, h, hist)
+
+    def _ask_first(self, mid: str, h: dict[str, Any], hist: list[dict[str, Any]]) -> dict[str, Any]:
+        """Mostly its loudness changed: the owner is asked about its work before an alarm (server/modules/load.py)."""
+        load = self.modules.modules.get("load")
+        if load is None:
+            return h
+        try:
+            return load.review(mid, h, hist)
+        except Exception as e:  # the question failed: the alarm goes ahead as it is
+            self.store.log(
+                "system", "module_failed", None, module="load", at="review", error=type(e).__name__
+            )
+            return h
+
+    def recheck(self, mid: str, ref: str) -> dict[str, Any]:
+        """Assess a machine again between two readings: the owner told Dhadkan something about it."""
+        with self.lock:
+            prev = self.health.get(mid, {}).get("urgency")
+            h = self.health[mid] = self.assess(mid)
+            if prev != h["urgency"]:
+                self.agent.observe(mid, h, reading_ref=ref)
+                self._emit_health(ref, mid, prev, h)
+                if not self.planner.llm_on:
+                    self.bus.drain()
+            self.version += 1
+            self.live.version += 1
+        if self.planner.llm_on:
+            self.bus.wake.set()
+        return h
+
+    def _normal(self, mid: str, reading: dict[str, Any] | None) -> dict[str, Any] | None:
+        """The learned normal a reading is judged by: the machine's first, or, once the owner said its work changed,
+        the one the reading is most like (edge/baseline.py, CHANGED WORK)."""
+        vs = self.base.versions(mid)
+        if not vs or reading is None or len(self.base.loads(mid)) < 2:
+            return vs[0] if vs else None
+        near = self.base.nearest(mid, reading["id"])
+        return next(x for x in vs if x["version"] == near)
 
     def _loud_db(self, mid: str) -> tuple[float, float] | None:
-        """(ts, dB) of this machine's last usable running reading: loudness versus its own learned normal."""
+        """(ts, dB) of this machine's last usable running reading: loudness versus its own learned normal. The
+        readings that are not learned from (too loud, or a case is open) count: they are the ones in question.
+        """
+        rows = [r for r in self.base.history(mid, last=3) if r["running"]]
         try:
-            model = self.base.model(mid)
+            model = self.base.model(mid, self.base.nearest(mid, rows[-1]["id"])) if rows else None
         except KeyError:
             return None
         if model is None:
-            return None
-        rows = [r for r in self.base.history(mid, last=3) if r["running"] and not r["excluded"]]
-        if not rows:
             return None
         vec = self.base.vectors([rows[-1]["id"]])[0]
         return float(rows[-1]["ts"]), float(20.0 * (vec[S.log_rms][0] - model.loud[0][0]))
@@ -383,13 +432,13 @@ class Brain:
 
     def _now_normal(self, mid: str) -> tuple[float, np.ndarray, np.ndarray] | None:
         """(ts, mel_mean of the last usable running reading, learned normal bands) or None."""
-        v = self.base.versions(mid)
-        rows = [r for r in self.base.history(mid, last=3) if r["running"] and not r["excluded"]]
-        if not v or not rows:
+        rows = [r for r in self.base.history(mid, last=3) if r["running"]]
+        v = self._normal(mid, rows[-1]) if rows else None
+        if v is None:
             return None
-        key = (mid, v[0]["version"])
+        key = (mid, v["version"])
         if key not in self._normal_cache:
-            self._normal_cache[key] = attribute.normal_bands(self.base.vectors(v[0]["reading_ids"]))
+            self._normal_cache[key] = attribute.normal_bands(self.base.vectors(v["reading_ids"]))
         return (
             float(rows[-1]["ts"]),
             self.base.vectors([rows[-1]["id"]])[0][S.mel_mean],
@@ -442,7 +491,7 @@ class Brain:
             for mid, (audio, r) in out.items():
                 if mid in self.c.ims or self.feed.is_live(mid):
                     continue  # IMS: the classic screen handles it; live: the recorder feeds it (live_feed)
-                self._observe(mid, tick, audio, r.get("score"))
+                self._observe(mid, tick, audio, r.get("score"), measured=r.get("measured"))
                 seen.append(mid)
             changed = []
             for mid in self.c.machines:
@@ -492,7 +541,7 @@ class Brain:
         if self.planner.llm_on:
             self.bus.wake.set()
 
-    def _emit_health(self, tick: int, mid: str, prev: str | None, h: dict[str, Any]) -> None:
+    def _emit_health(self, tick: int | str, mid: str, prev: str | None, h: dict[str, Any]) -> None:
         f = self.c.machines[mid]["factory"]
         case = self.store.open_case(mid)
         base = {"machine": mid, "factory": f, "case_id": case and case["id"], "source": "brain"}
@@ -657,13 +706,42 @@ class Brain:
             self.live.version += 1
 
     # ------------------------------------------------------------------ what the command centre shows
+    def _shown_health(self) -> dict[str, dict[str, Any]]:
+        """Health for the screens. Demo mode's bearing (NASA IMS) has its own score and never went through the
+        sound baselines here, so it is shown as the home screen ranks it (Live.ranking), not as "no signal".
+        """
+        out = dict(self.health)
+        if not self.c.ims:
+            return out
+        for r in self.live.ranking():
+            mid = r["machine_id"]
+            if mid not in self.c.ims:
+                continue
+            status, urgency, severity = {
+                "alarm": ("repair_soon", "maintenance", "marked"),
+                "watch": ("watch", "monitor", "mild"),
+            }.get(r["status"], ("normal", "none", "none"))
+            out[mid] = {
+                **(out.get(mid) or {}),
+                "status": status, "urgency": urgency, "severity": severity, "risk": r["risk"],
+                "trend": "rising" if r["days_rising"] else "steady", "confidence": "medium",
+                "confidence_reasons": ["Demo mode: a recorded bearing test (NASA IMS), not this machine's sound"],
+                "evidence": [f"score {r['risk']:.2f}x its alarm level, rising {r['days_rising']} days"],
+                "note": "Demo mode: judged on the recorded bearing's own vibration score",
+            }  # fmt: skip
+        return out
+
     def machine_rows(self) -> list[dict[str, Any]]:
         rpm = self.c.cfg.get("nominal_rpm", {})
         out = []
+        shown = self._shown_health()
         for mid, m in self.c.machines.items():
-            h = self.health.get(mid) or {}
-            hist = self.base.history(mid, last=1)
-            last = hist[-1] if hist else None
+            h = shown.get(mid) or {}
+            if mid in self.c.ims and (row := next(iter(self.c.history(mid, 1)), None)):
+                last = {"risk": h.get("risk"), "source": "simulated",
+                        "ts": datetime.fromisoformat(row["ts"]).timestamp()}  # fmt: skip
+            else:
+                last = next(iter(self.base.history(mid, last=1)), None)
             run, sensor = self.c.operating(mid)
             out.append({
                 "id": mid, "name": m["name"], "factory": m["factory"], "type": m["type"], "shape": m["shape"],
@@ -680,7 +758,7 @@ class Brain:
 
     def recommendations(self) -> list[dict[str, Any]]:
         out = []
-        for mid, h in self.health.items():
+        for mid, h in self._shown_health().items():
             if h.get("urgency") in (None, "none"):
                 continue
             case = self.store.open_case(mid)
@@ -688,7 +766,7 @@ class Brain:
             plan = (case or {}).get("context", {}).get("plan")
             out.append({"machine": mid, "name": self.c.machines[mid]["name"], "condition": h["status"],
                         "severity": h.get("severity"), "evidence": h.get("evidence", [])[:4],
-                        "action": ACTION[h["urgency"]], "urgency": h["urgency"], "confidence": h.get("confidence"),
+                        "action": ACTION[h.get("waiting_for") or h["urgency"]], "urgency": h["urgency"], "confidence": h.get("confidence"),
                         "confidence_reasons": h.get("confidence_reasons", []),
                         "approval_required": [a["kind"] for a in pend] or (["booking"] if case and "book_job" in case["plan"] else []),
                         "plan": plan, "case": case and case["id"], "by": "intelligence + planning agents",
@@ -750,6 +828,9 @@ class Brain:
                         "production counter, so availability, utilisation and OEE are not measured."}  # fmt: skip
 
     def trends(self, mid: str, last: int = 90) -> list[dict[str, Any]]:
+        if mid in self.c.ims:
+            return [{"ts": h["ts"], "risk": h["risk"], "excluded": None, "clean": h["risk"] < 1.0}
+                    for h in self.c.history(mid, last)]  # fmt: skip
         return [{"ts": datetime.fromtimestamp(h["ts"]).isoformat(timespec="minutes"), "risk": h["risk"],
                  "excluded": h["excluded"], "clean": h["clean"]} for h in self.base.history(mid, last=last)]  # fmt: skip
 
@@ -795,7 +876,7 @@ class Brain:
     def machine_detail(self, mid: str) -> dict[str, Any]:
         with self.lock:
             cases = self.store.cases(mid)
-            return {"machine": next(r for r in self.machine_rows() if r["id"] == mid), "health": self.health.get(mid),
+            return {"machine": next(r for r in self.machine_rows() if r["id"] == mid), "health": self._shown_health().get(mid),
                     "trend": self.trends(mid), "baselines": [{k: v[k] for k in ("version", "reason", "status", "n_rows", "approval_ref")}
                                                              for v in self.base.versions(mid)],
                     "cases": [{k: c[k] for k in ("id", "urgency", "state", "outcome", "opened", "closed")} for c in cases],
@@ -861,6 +942,7 @@ def planner_trace(store: Store, planner: Planner, case_id: str | None = None, ma
 
 
 ACTION = {
+    "load": "Waiting for the owner's answer: did its work change?",
     "monitor": "Keep running; watch the next readings (in today's digest).",
     "measure_again": "Record it again for 60 s before anyone is sent.",
     "inspect": "Book an inspection visit.",

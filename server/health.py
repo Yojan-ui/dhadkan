@@ -58,6 +58,8 @@ class Health:
     recent_risk: list[float] = field(default_factory=list)
     time_to_threshold: dict[str, Any] | None = None
     note: str = NOT_A_DIAGNOSIS
+    # the alarm rests on loudness: the owner is asked about the machine's work first (server/modules/load.py)
+    mostly_loudness: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return dict(self.__dict__)
@@ -185,8 +187,12 @@ def assess(
     confidence = "high" if not reasons else "medium" if len(reasons) == 1 else "low"
     if noisy_shed or shed_wide or heard or unusable >= 3:
         confidence = "low"
-    if confidence == "low" and urgency in ("monitor", "inspect"):
-        urgency = "measure_again"  # check the reading before sending anyone
+    verdict = (source or {}).get("verdict")
+    elsewhere = verdict in ("from", "shed") or (shed_wide and verdict != "own")
+    if (confidence == "low" and urgency in ("monitor", "inspect")) or (elsewhere and urgency != "none"):
+        urgency = (
+            "measure_again"  # check the reading before sending anyone; however loud, it is not this machine
+        )
 
     evidence = [f"{above} of the last {len(recent)} readings at or above its alarm level (median {med:.2f} x)",
                 *([f"Cross-check: {decision['reason']}"] if decision is not None and decision["decision"] != "ok" else []),
@@ -195,7 +201,8 @@ def assess(
         evidence.append("Last reading: running idle or slower (quieter than its learned normal), so it was not "
                         "scored against the loaded normal (operating-state gate)")  # fmt: skip
     if rul and rul.get("status") == "estimate":
-        evidence.append(f"Rising trend: maintenance threshold in {rul['low']:.1f}-{rul['high']:.1f} days "
+        when = "today" if rul["high"] <= 0.5 else f"in {rul['low']:.1f}-{rul['high']:.1f} days"
+        evidence.append(f"Rising trend: maintenance threshold {when} "
                         f"(10-90% range; {rul['meaning']})")  # fmt: skip
     if repairs:
         lastrep = repairs[-1]
@@ -214,4 +221,6 @@ def assess(
         confidence=confidence, confidence_reasons=reasons, evidence=evidence,
         next_inspection=(now + timedelta(days=days)).date().isoformat(),
         recent_risk=[round(r, 3) for r in recent], time_to_threshold=rul,
+        mostly_loudness=persistent and decision is not None
+        and policy.mostly_loudness([float(h["risk"]) for h in scored], agrees),
     )  # fmt: skip

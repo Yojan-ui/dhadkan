@@ -1,7 +1,7 @@
 // Every machine, grouped by what it needs: alert, watch, stopped, then the quiet ones folded away. The laptop's
 // left column and the phone's list are the same groups in the same order. Click a row to fly to it.
 import type { Alert, Factory, Machine, Message, Meta, State } from "../api";
-import { fmtClock, inr } from "../theme";
+import { dayRange, fmtClock, inr } from "../theme";
 import { HealthRing, Trend } from "./bits";
 import { alertWord } from "./Diagnosis";
 
@@ -41,7 +41,7 @@ export function shortReason(m: Machine) {
 export function daysShort(m: Machine) {
   const f = m.forecast;
   if (!f) return "";
-  if (f.status === "estimate") return f.high == null ? `>${f.low} d` : `${f.low}–${f.high} d`;
+  if (f.status === "estimate") return dayRange(f.low, f.high);
   if (f.status === "at_fault_level") return "now";
   return "";
 }

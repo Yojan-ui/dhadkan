@@ -137,7 +137,7 @@ def story(live: Any, lang: str | None = None) -> dict[str, Any]:
         lo, hi = fix.get("total_inr") or (None, None)
         plan = f"{fix['part']['en']}, {fix['technician']['en']}, {'-'.join(str(h) for h in fix.get('labour_hours', []))} h"
         if lo is not None:
-            plan += f" · fix now {inr(money.get('fix_now_inr', [lo])[0])}-{inr(money.get('fix_now_inr', [lo, hi])[-1])}"
+            plan += f" · repair {inr(lo)}-{inr(hi)} + stopped work {inr(money.get('planned_stop_inr') or 0)}"
         if money.get("breakdown_inr"):
             plan += f" vs {inr(money['breakdown_inr'])} if it breaks"
         if cover.get("verdict") == "claimable" and cover.get("saves_inr"):

@@ -34,7 +34,13 @@ never scored against the loaded normal: if the learning period itself held at le
 scored against a normal fitted on those idle readings only; otherwise it is stored as "idle_unscored" and raises
 no alarm. Idle readings are never learned from. A slower fan therefore does not alarm; a fault at the learned
 speed still does. Limits: the state comes from loudness alone (no current or speed sensor), so a fault that
-makes a machine quieter by 6 dB or more is not scored, and a FASTER, louder setting is not gated.
+makes a machine quieter by 6 dB or more is not scored, and a FASTER, louder setting is not gated: the owner is asked
+about it instead (server/modules/load.py).
+
+CHANGED WORK. When the owner says a machine's work changed, its sound at the new work is learned as a version of its
+own (reason OWNER_LOAD) next to the one before it: a reading is scored against whichever it is most like, so neither
+work raises an alarm and a fault still stands out at both. One normal fitted on both together would be so wide that
+faults between the two loads were missed (tried on the DCASE pump and fan recordings).
 """
 
 import json
@@ -86,6 +92,7 @@ CREATE TABLE IF NOT EXISTS baselines (
 """
 
 SOURCES = ("live", "upload", "simulated")
+OWNER_LOAD = "owner_changed_load"  # a version that holds next to its parent, not instead of it (CHANGED WORK)
 
 
 @dataclass
@@ -184,6 +191,40 @@ class BaselineStore:
         rows = self.db.execute("SELECT * FROM baselines WHERE machine=? ORDER BY version", (machine,))
         return [{**dict(r), "reading_ids": json.loads(r["reading_ids"])} for r in rows]
 
+    def loads(self, machine: str, version: int | None = None) -> list[int]:
+        """The versions that hold side by side: `version` (the active one by default) and, where the owner said the
+        work changed, the one before it."""
+        v = self.machine(machine)["active_version"] if version is None else version
+        out: list[int] = []
+        while v is not None:
+            b = self.db.execute("SELECT parent, reason FROM baselines WHERE machine=? AND version=?",
+                                (machine, int(v))).fetchone()  # fmt: skip
+            if b is None:
+                break
+            out.append(int(v))
+            v = b["parent"] if b["reason"] == OWNER_LOAD else None
+        return out
+
+    def nearest(self, machine: str, reading: int) -> int | None:
+        """The version (of `loads`) that a stored reading is most like."""
+        vs = self.loads(machine)
+        if len(vs) < 2:
+            return vs[0] if vs else None
+        row = self._rows([reading])
+        return min(vs, key=lambda v: float(self.model(machine, v).risk(row)[0]))  # type: ignore[union-attr]
+
+    def _learned(self, machine: str, version: int) -> np.ndarray:
+        """The readings a version was learned from."""
+        got = self.db.execute(
+            "SELECT reading_ids FROM baselines WHERE machine=? AND version=?", (machine, version)
+        ).fetchone()
+        return self._rows(json.loads(got[0]))
+
+    def _quietest(self, machine: str, version: int) -> tuple[int, np.ndarray, float]:
+        """(version, its readings, their median log10 RMS) of the quietest load: idle and off are quieter still."""
+        got = [(v, self._learned(machine, v)) for v in self.loads(machine, version)]
+        return min(((v, x, float(np.median(x[:, S.log_rms]))) for v, x in got), key=lambda t: t[2])
+
     def _rows(self, ids: list[int]) -> np.ndarray:
         if not ids:
             return np.empty((0, WIDTH))
@@ -238,7 +279,8 @@ class BaselineStore:
             "UPDATE machines SET active_version=?, state='monitoring' WHERE machine=?", (v, machine)
         )
 
-    def propose(self, machine: str, reading_ids: list[int], reason: str, note: str | None = None) -> int:
+    def propose(self, machine: str, reading_ids: list[int], reason: str, note: str | None = None,
+                now: float | None = None) -> int:  # fmt: skip
         """A candidate version that waits for the owner (recalibration after inspection or repair)."""
         usable = [
             r["id"]
@@ -250,7 +292,7 @@ class BaselineStore:
         ]
         if len(usable) < MIN_ROWS:
             raise ValueError(f"need at least {MIN_ROWS} usable running readings, got {len(usable)}")
-        return self._new_version(machine, usable, reason, "proposed", note=note)
+        return self._new_version(machine, usable, reason, "proposed", note=note, now=now)
 
     def approve(self, machine: str, version: int, approved_by: str, approval_ref: str) -> None:
         """Only an owner approval activates a proposed version. The reference points at the logged approval."""
@@ -297,10 +339,7 @@ class BaselineStore:
                 "source": "code: edge/baseline log10 RMS vs the learned normal"}  # fmt: skip
         if m["active_version"] is None:
             return base | {"summary": "still learning this machine's normal: operating state unknown"}
-        ref = self.db.execute("SELECT reading_ids FROM baselines WHERE machine=? AND version=?",
-                              (machine, int(m["active_version"]))).fetchone()  # fmt: skip
-        learned = self._rows(json.loads(ref[0]))
-        med = float(np.median(learned[:, S.log_rms]))
+        _, _, med = self._quietest(machine, int(m["active_version"]))
         rows = [r for r in self.history(machine, n * 3) if json.loads(r["quality"]).get("ok")][-n:]
         if not rows:
             return base | {"summary": "no usable reading yet: operating state unknown"}
@@ -391,18 +430,16 @@ class BaselineStore:
         model = self.model(machine)
         assert model is not None
         v = int(m["active_version"])
-        learned = self._rows(json.loads(self.db.execute(
-            "SELECT reading_ids FROM baselines WHERE machine=? AND version=?", (machine, v)).fetchone()[0]))  # fmt: skip
-        if row[S.log_rms][0] < float(np.median(learned[:, S.log_rms])) - self.a["off_log_rms_drop"]:
+        gate, learned, med = self._quietest(machine, v)
+        if row[S.log_rms][0] < med - self.a["off_log_rms_drop"]:
             rid = self._store(
                 machine, reading_id, ts, source, row, quality, False, None, v, False, "not_running", False
             )
             return {**Observation("not_running", None, v, False, "not_running", False).as_dict(), "id": rid}
 
         after_gap = self._after_gap(machine, ts)
-        med = float(np.median(learned[:, S.log_rms]))
         if self.a["state_gate"] and med - float(row[S.log_rms][0]) >= self.a["idle_log_rms_drop"]:
-            idle = self._idle_model(machine, v, learned, med)
+            idle = self._idle_model(machine, gate, learned, med)
             if idle is None:
                 rid = self._store(machine, reading_id, ts, source, row, quality, True, None, v, False,
                                   "idle_unscored", after_gap)  # fmt: skip
@@ -410,7 +447,7 @@ class BaselineStore:
                         "id": rid, "operating_state": "idle"}  # fmt: skip
             risk = float(idle.risk(row[None, :])[0])
             parts = {k: float(x[0]) for k, x in idle.parts(row[None, :]).items()}
-            ag = self._agree(machine, v, row, idle_rows=True)
+            ag = self._agree(machine, gate, row, idle_rows=True)
             rid = self._store(machine, reading_id, ts, source, row, quality, True, risk, v, False, "idle_state",
                               after_gap, ag)  # fmt: skip
             return {**Observation("monitoring", risk, v, False, "idle_state", after_gap, parts=parts).as_dict(),
@@ -418,7 +455,8 @@ class BaselineStore:
         parts = {k: float(x[0]) for k, x in model.parts(row[None, :]).items()}
         risk = float(model.risk(row[None, :])[0])
         ag: int | None = None
-        state = self.states_model(machine, v) if self.a["learned_states"] else None
+        many = self.a["learned_states"] or len(self.loads(machine, v)) > 1
+        state = self.states_model(machine, v) if many else None
         if state is not None and state.k > 1:
             sc = state.score(row[None, :])
             s_i = int(sc["state"][0])
@@ -443,15 +481,14 @@ class BaselineStore:
             return None
         key = (machine + "#states", int(v))
         if key not in self._models:
-            b = self.db.execute("SELECT reading_ids FROM baselines WHERE machine=? AND version=?",
-                                (machine, int(v))).fetchone()  # fmt: skip
-            if b is None:
-                return None
-            rows = self._rows(json.loads(b[0]))
-            if len(rows) < 2 * MIN_ROWS:
+            loads = [self._learned(machine, x) for x in self.loads(machine, int(v))]
+            if not loads or (len(loads) == 1 and len(loads[0]) < 2 * MIN_ROWS):
                 return None
             try:
-                self._models[key] = OperatingStates(json.loads(m["detectors"]), m["fusion"]).fit(rows)
+                names = json.loads(m["detectors"])
+                self._models[key] = OperatingStates.side_by_side(
+                    [OperatingStates(names, m["fusion"]).fit(rows) for rows in loads]
+                )
             except Exception:  # states that cannot be learned fall back to the single normal
                 return None
         return self._models[key]
@@ -507,6 +544,8 @@ class BaselineStore:
 
     # -- adaptation -------------------------------------------------------------------------------
     def _drift_check(self, machine: str, v: int, ts: float) -> list[dict[str, Any]]:
+        if len(self.loads(machine, v)) > 1:  # the recent readings may be from either work: nothing to average
+            return []
         created = self.db.execute(
             "SELECT created FROM baselines WHERE machine=? AND version=?", (machine, v)
         ).fetchone()[0]

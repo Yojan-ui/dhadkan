@@ -648,8 +648,8 @@ class ToolBox:
             else min(c_all["output_per_hour_inr"], key=lambda k: c_all["output_per_hour_inr"][k])
         )
         svc = float(self.a.t.service_hours.get(m["mtype"], 2.0))
-        down = cost_model.breakdown(fac, m["mtype"], OWNER_WORD.get(faults[0]) if faults else None, svc)
-        brk = down["breakdown_cost_inr"] + (fix or {}).get("high_inr", 0)
+        # as on the home screen and the diagnosis card (no fault confirmed by a mechanic yet)
+        brk = cost_model.breakdown(fac, m["mtype"], None, svc)["breakdown_cost_inr"]
         rows = []
         for o in options[:4]:
             d = int(o["wait_days"])
@@ -661,8 +661,8 @@ class ToolBox:
                          "expected": inr(exp) if exp is not None else "not enough data"})  # fmt: skip
         return {"case_id": case_id, "fault_basis": faults[0] if faults else None, "options": rows,
                 "basis": "fix = inspection visit + typical part and labour (faults.yaml, cited); breakdown = "
-                "unplanned downtime, idle wages and same-day part markup (data/sim/costs.json, ASSUMPTIONS) + the "
-                "repair; the chance uses reaching the maintenance threshold as a stand-in for a breakdown",
+                "unplanned downtime, lost output and idle wages (data/sim/costs.json, ASSUMPTIONS), the repair "
+                "not counted; the chance uses reaching the maintenance threshold as a stand-in for a breakdown",
                 "summary": "; ".join(f"{r['label']}: {r['expected']}" for r in rows)}  # fmt: skip
 
     def t_triage(self, factory: str | None) -> dict[str, Any]:
