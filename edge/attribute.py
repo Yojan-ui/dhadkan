@@ -223,7 +223,12 @@ LOUD_FAULT_DB = 6.0  # the "louder fault" case: the faulty machine 6 dB louder (
 N_HEALTHY = 40  # healthy-shed cases
 N_SHED_EVENT = 40  # healthy machines + a shed-wide event (generator) for the whole reading
 TUNE = ("grid", 0)  # (layout, seed) the cut-offs are tuned on
-HELD_OUT = (("random", 1), ("random", 2))  # never used for tuning
+CHECKED = (("random", 1), ("random", 2))  # not tuned on, but looked at while the rule was being written
+FRESH = (
+    ("random", 3),
+    ("random", 4),
+    ("random", 5),
+)  # first simulated after the rule was frozen: the headline
 GRID_SEARCH = {
     "spread_k": (2.0, 3.0, 4.0, 5.0, 6.0),
     "match_fit": (0.3, 0.4, 0.5, 0.6),
@@ -472,14 +477,17 @@ def main(argv: list[str] | None = None) -> Path:
     ap.add_argument("--workers", type=int, default=4)
     args = ap.parse_args(argv)
     t0 = time.time()
-    jobs = [(iso, *TUNE) for iso in args.iso] + [(iso, lay, s) for iso in args.iso for lay, s in HELD_OUT]
+    jobs = [(iso, *TUNE) for iso in args.iso] + [
+        (iso, lay, s) for iso in args.iso for lay, s in CHECKED + FRESH
+    ]
     with ProcessPoolExecutor(args.workers) as ex:
         data = list(ex.map(make_dataset, jobs))
     tune_ds = [d for d in data if (d["layout"], d["seed"]) == TUNE]
-    held_ds = [d for d in data if (d["layout"], d["seed"]) != TUNE]
+    checked_ds = [d for d in data if (d["layout"], d["seed"]) in CHECKED]
+    fresh_ds = [d for d in data if (d["layout"], d["seed"]) in FRESH]
     picked, trials = tune(tune_ds)
-    res_tune, res_held = score(tune_ds, picked), score(held_ds, picked)
-    res_ship = score(held_ds, RULE)
+    res_tune, res_checked = score(tune_ds, picked), score(checked_ds, RULE)
+    res_fresh = score(fresh_ds, RULE)
     run_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     rec = {"run_id": run_id, "what": "which-machine test (edge/attribute.py)",
            "shed": "SIMULATED: 7 real machines; tuning shed = 2 x 4 grid 3 m apart (seed 0); held-out sheds = random "
@@ -494,7 +502,7 @@ def main(argv: list[str] | None = None) -> Path:
     RUNS.mkdir(parents=True, exist_ok=True)
     out = RUNS / f"attribute_{run_id}.json"
     out.write_text(json.dumps(rec, indent=1), encoding="utf-8")
-    chart(res_held)
+    chart(res_fresh)
     print(json.dumps({"picked": asdict(picked), "held_out_shipped_rule": res_ship}, indent=1))
     print(f"wrote {out.relative_to(ROOT)} and {CHART.relative_to(ROOT)}")
     return out
