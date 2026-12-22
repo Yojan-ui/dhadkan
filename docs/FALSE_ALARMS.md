@@ -33,6 +33,17 @@ alarm: it was trained on other machines' faults.
 3. **Persistence.** The owner hears only when 2 of the last 3 readings are strong, the newest included.
 4. **Unsure means re-record, never alarm.** A reading above the alarm level that is not confirmed makes the
    planner ask for a fresh recording (`request_rerecord`). That recording is also the persistence check.
+5. **A change only one detector sees, kept up** (added 22 Dec 2026). A machine that only got louder never gets a
+   second detector's backing, so until then it could never alarm, however loud (the flour-mill demo's recorded
+   gearbox fault reached 10x its alarm level and only asked for re-recordings). Now 5 scored readings in a row at
+   1.5x or more, each a fresh recording the owner was asked for, alarm, and the machine's evidence says only one
+   view changed: "if its load or speed changed on purpose, tell Dhadkan". **Re-measured 22 Dec** on the
+   machine-days below, before and after this rule: false-alarm days unchanged in every group (unseen 0%,
+   speed change 0%, held-out 0.11%, selection 0%), faulty days caught unchanged or up (unseen 67.52 to 67.54,
+   speed change 79.17 to 79.42, held-out 62.08 to 63.11, selection 84.20). **This does not prove the rule safe:**
+   those days are shuffled recordings, and no healthy machine in them has more than 3 clips above 1.5x, so 5 in a
+   row almost cannot happen. The case that could go wrong is a planned load or speed change that lasts and that
+   the learned states do not cover. Testing it needs healthy recordings in time order, from a real machine.
 
 `server/health.py` applies this to every reading the baseline store scores (it stores the cross-check count per
 reading). The planner's `get_machine_health` answer keeps its shape; the cross-check reason appears in `evidence`.

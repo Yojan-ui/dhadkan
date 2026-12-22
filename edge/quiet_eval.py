@@ -97,6 +97,12 @@ def run_days(p: Policy, risk: np.ndarray, agree: np.ndarray, plan: np.ndarray) -
         lo = np.maximum(np.arange(1, s.shape[1] + 1) - p.n, 0)
         win = c[:, 1:] - c[:, lo]
         alarm = (win >= p.k) & (s == 1)
+        if (
+            p.streak
+        ):  # the last `streak` readings all at or above the threshold, whatever the cross-check says
+            over = np.cumsum(np.pad((r >= p.threshold).astype(int), ((0, 0), (1, 0))), axis=1)
+            j = np.arange(p.streak, r.shape[1] + 1)
+            alarm[:, p.streak - 1 :] |= over[:, j] - over[:, j - p.streak] == p.streak
     rerec = (r >= 1.0) & ~alarm
     any_alarm = alarm.any(1)
     first = np.where(any_alarm, alarm.argmax(1) + 1, np.nan)
@@ -113,6 +119,7 @@ def policies() -> list[tuple[str, Policy]]:
         out.append((f, Policy(threshold=t, agree=a, k=k, n=n, states=st)))
     for f, d, h, a, st in itertools.product(FUSIONS, CUSUM_DRIFT, CUSUM_H, AGREE, (False, True)):
         out.append((f, Policy(agree=a, states=st, drift=d, h=h)))
+    out.append(("rms", CHOSEN))  # what ships: the grid's T1.5/A2/2of3/states plus the streak rule
     return out
 
 
