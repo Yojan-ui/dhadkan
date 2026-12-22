@@ -62,6 +62,10 @@ export const Atmosphere = memo(function Atmosphere({ n, show }: { n: number; sho
         renderOrder={2}
         ref={(m) => {
           if (!m) return;
+          // light is not solid: left in the alert outline's depth picture, the cones wiped the outline off a machine
+          m.onBeforeRender = (_r, _s, _c, _g, mat) => {
+            m.count = mat === coneMat ? cones.length : 0;
+          };
           cones.forEach((mt, i) => m.setMatrixAt(i, mt));
           m.instanceMatrix.needsUpdate = true;
         }}

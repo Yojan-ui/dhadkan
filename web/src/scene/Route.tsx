@@ -154,6 +154,8 @@ export function RouteLabels({
               <div
                 className={`stop appear ${s.hot ? "stop-hot" : ""}`}
                 style={{
+                  // the base is at the left edge of the picture: its label runs to the right of it
+                  ...(s.num === null && { position: "relative", left: "50%" }),
                   animationDelay: `${reduced ? 0 : Math.max(0, plan.born + plan.at[i] * LEG_S * legs - now)}s`,
                 }}
               >

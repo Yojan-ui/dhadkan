@@ -618,19 +618,21 @@ export default function Scene({
           onEnd={endTour}
         />
       )}
-      <div className="twin-legend small" aria-label="ring colours">
-        <span className="tl tl-normal">normal</span>
-        <span className="tl tl-watch">watch</span>
-        <span className="tl tl-alert">alert</span>
-        <span className="tl tl-offline">stopped / no signal</span>
-        <span className="tl tl-learning">learning</span>
-      </div>
-      <div
-        className="sim-chip small"
-        title="The plant layout, utilities and people are simulated; machine sounds are real public recordings (DCASE, MIMII, NASA IMS)"
-      >
-        <i />
-        SIMULATED plant · real recordings
+      <div className="scene-foot">
+        <div className="twin-legend small" aria-label="ring colours">
+          <span className="tl tl-normal">normal</span>
+          <span className="tl tl-watch">watch</span>
+          <span className="tl tl-alert">alert</span>
+          <span className="tl tl-offline">stopped / no signal</span>
+          <span className="tl tl-learning">learning</span>
+        </div>
+        <div
+          className="sim-chip small"
+          title="The plant layout, utilities and people are simulated; machine sounds are real public recordings (DCASE, MIMII, NASA IMS)"
+        >
+          <i />
+          SIMULATED plant · real recordings
+        </div>
       </div>
       {debug && <div ref={statsEl} className="stats mono" data-testid="stats" />}
     </div>
