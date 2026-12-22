@@ -1081,6 +1081,21 @@ class Live:
             self.version += 1
 
 
+def public_view(st: dict[str, Any]) -> dict[str, Any]:
+    """The state as every browser gets it. Anyone may open the site, so an alert's phone number is masked, and
+    what only this computer needs stays here: file paths, the provider's message ids and its error text (which
+    can quote the number)."""
+    from .cc_whatsapp import mask
+
+    alerts = []
+    for a in st["alerts"]:
+        a = {k: v for k, v in a.items() if k not in ("error", "provider_ids")}
+        a["to_phone"] = mask(a["to_phone"]) if a["to_phone"] else a["to_phone"]
+        a["media"] = [{k: v for k, v in m.items() if k != "path"} for m in a.get("media") or []]
+        alerts.append(a)
+    return {**st, "alerts": alerts}
+
+
 class Hub:
     def __init__(self, live: Live) -> None:
         self.live, self.clients = live, set()
@@ -1115,7 +1130,7 @@ class Hub:
                     st = await asyncio.to_thread(lv.state)  # the last snapshot while a reading is scored
                     if st["version"] != sent_version:
                         sent_version = st["version"]
-                        await self.send_all({"type": "state", "state": st})
+                        await self.send_all({"type": "state", "state": public_view(st)})
                 if lv.cache:
                     await self.send_all(lv.frame())
             lv.cursor = (lv.cursor + 1) % SLICES
@@ -1219,7 +1234,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
 
     @app.get("/api/state")
     def state() -> dict[str, Any]:
-        return live.state()
+        return public_view(live.state())
 
     @app.post("/api/step")
     async def step(body: StepIn) -> dict[str, Any]:
@@ -1972,9 +1987,8 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
     @app.websocket("/ws")
     async def ws(sock: WebSocket) -> None:
         await sock.accept()
-        await sock.send_text(
-            json.dumps({"type": "state", "state": await asyncio.to_thread(live.state)}, ensure_ascii=False)
-        )
+        first = public_view(await asyncio.to_thread(live.state))
+        await sock.send_text(json.dumps({"type": "state", "state": first}, ensure_ascii=False))
         hub.clients.add(sock)
         try:
             while True:
