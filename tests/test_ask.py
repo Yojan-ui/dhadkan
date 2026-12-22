@@ -9,7 +9,19 @@ import pytest
 import yaml
 
 from server import diagnosis
-from server.ask import Chat, answer, checks, classify, encoder, engine, evaluate, granite, notes, search, words
+from server.ask import (
+    Chat,
+    answer,
+    checks,
+    classify,
+    encoder,
+    engine,
+    evaluate,
+    granite,
+    notes,
+    search,
+    words,
+)
 from server.ask.langs import BASE as LANGS  # the other 27: tests/test_ask_langs.py
 from server.ask.live import ALL, ONE
 from server.config import ROOT

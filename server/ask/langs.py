@@ -47,7 +47,7 @@ _LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)  # ten times faster wher
 
 
 def read_yaml(path: Any) -> Any:
-    return yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)  # noqa: S506 - both are safe loaders
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)
 
 
 class Missing(KeyError):
@@ -94,7 +94,13 @@ def fold(text: str) -> str:
 
 # ------------------------------------------------------------------ English words in any script
 _AR = dict(zip("اآبپتٹجچحخدڈذرڑزژسشصضطظعغفقکگلمنںوہیءئؤ", "a a b p t t j ch h kh d d z r r z z s sh s z t z a g f k k g l m n n o h e  e o".split(" "), strict=True))  # noqa: SIM905  # fmt: skip
-_AR |= dict(zip("ٻڀٺٽٿڄڃڇڌڏڊڍڦڳڱڻڙ", "b bh th t th j n chh dh d d dh ph g ng n r".split(), strict=True))  # noqa: SIM905
+_AR |= dict(
+    zip(
+        "ٻڀٺٽٿڄڃڇڌڏڊڍڦڳڱڻڙ",
+        ["b", "bh", "th", "t", "th", "j", "n", "chh", "dh", "d", "d", "dh", "ph", "g", "ng", "n", "r"],
+        strict=True,
+    )
+)
 _OL = dict(zip("ᱚᱛᱜᱝᱞᱟᱠᱡᱢᱣᱤᱥᱦᱧᱨᱩᱪᱫᱬᱭᱮᱯᱰᱱᱲᱳᱴᱵᱶᱷ", "o t g ng l a k j m w i s h n r u ch d n y e p d n r o t b v h".split(), strict=True))  # noqa: SIM905  # fmt: skip
 _MT = dict(zip("ꯀꯁꯂꯃꯄꯅꯆꯇꯈꯉꯊꯋꯌꯍꯎꯏꯐꯑꯒꯓꯔꯕꯖꯗꯘꯙꯚꯛꯜꯝꯞꯟꯠꯡꯢꯣꯤꯥꯦꯧꯨꯩꯪ", "k s l m p n ch t kh ng th w y h u i ph a g jh r b j d gh dh bh k l m p n t ng i o i a e ou u ei ng".split(), strict=True))  # noqa: SIM905  # fmt: skip
 _OTHER = _AR | _OL | _MT
@@ -135,7 +141,7 @@ _LOAN = [(c, re.compile(rx)) for c, rx in {
     "grease": r"[gk][aeiu]*r+[iey]+[sjz]+u?$", "align": r"[ka]+[bp]+l+i+n+|[ae]l+ain", "voltage": r"[wvbo]h?[oa]*l+t+[aei]*[jcs]", "alert": r"a[ly]*a*l+[aeu]*r+[mt]|al+a+ra*n",
     "status": r"[ei]*st+e?[aei]*t+[aeo]+s", "repair": r"r[iey]+p+[aeiy]+r|s[aeo]*r+[wvbp][iey]+s", "machine": r"m[aeiy]*(?:s+h?|ch)[iey]+n|mi+shan",
     "insurance": r"[iae]+n+[cs]+h?[uoy]*r+[aeiyou]*n+s|p[oa]+l+[ai]+[sc]+[iey]", "claim": r"k+l+[aeiy]+m|k+l+e+i?n$", "loom": r"l+[uo]+(?:m|n$)",
-    "blower": r"[bp][aeu]*l+[ou]+[wvbyu]*[aeiy]*r", "sensor": r"[sc]h?[aeiy]+n+[sc]+h?[ae]*r", "temperature": r"[td][ae]+m+[bp][aeiy]*r+[aeiy]*c",
+    "blower": r"[bp][aeu]*l+[ou]+[wvbyu]*[aeiy]*r", "sensor": r"[sc]h?[aeiy]+n+[sc]+h?[ae]*r", "factory": r"ph?[aeiy]*k+[aeiy]*t+[aeiou]*r", "temperature": r"[td][ae]+m+[bp][aeiy]*r+[aeiy]*c",
 }.items()]  # fmt: skip
 
 
@@ -153,7 +159,9 @@ def loan(word: str) -> str | None:
     if len(r) < 3:
         return None
     hits = [c for c, rx in _LOAN if rx.match(r)]
-    if "warranty" in hits:  # "varanti" also starts like a bearing
+    if "warranty" in hits and not (
+        "bearing" in hits and re.match("[bp][ei]", r)
+    ):  # "varanti" also starts like a bearing
         return "warranty"
     return hits[0] if hits else None
 
@@ -246,7 +254,11 @@ def _vocabulary(lang: str) -> frozenset[str]:
     w = words_of(lang)
     own = set(w.exact) | w.small | w.neg | w.tomorrow | {t for p, _ in w.phrases for t in p} if w else set()
     text = re.sub(r"\{\w+(\.\w+)?\}", " ", "\n".join(map(str, bits)))
-    native = {t for t in tokens(text) if not t[0].isdigit() and (not t.isascii() or lang in ("hi_latn", "kha", "lus"))}
+    native = {
+        t
+        for t in tokens(text)
+        if not t[0].isdigit() and (not t.isascii() or lang in ("hi_latn", "kha", "lus"))
+    }
     return frozenset(own | native)
 
 
@@ -294,7 +306,12 @@ def _familiar(t: str) -> bool:
     """An English, Hinglish or romanised Marathi word: it says nothing about another language."""
     from . import vectors, words
 
-    return len(t) < 3 or t in words.stops() or t in words.lexicon()[0] or any(vectors.known(f) for f in words.forms(t))
+    return (
+        len(t) < 3
+        or t in words.stops()
+        or t in words.lexicon()[0]
+        or any(vectors.known(f) for f in words.forms(t))
+    )
 
 
 def romanised(text: str, hint: str | None = None) -> str | None:
@@ -306,10 +323,14 @@ def romanised(text: str, hint: str | None = None) -> str | None:
     ts = {t for t in said if not _familiar(t)}
     mine = {x: sum(t in _vocabulary(x) for t in ts) for x in ROMAN}
     if hint in mine and (w := words_of(hint)):
-        own = mine[hint] + sum(t in w.exact and len(t) > 4 and t not in lexicon()[0] for t in said - ts)
-        if own >= 1 + hinglish(text):
+        own = mine[hint] + sum(
+            (t in w.exact or t in w.small) and len(t) > 4 and t not in lexicon()[0] for t in said - ts
+        )
+        if own >= 1 + hinglish(" ".join(t for t in tokens(text) if t not in _vocabulary(hint))):
             return hint
     score = _share(" ".join(ts), ROMAN)
     best = max(ROMAN, key=lambda x: score[x])
-    rest = " ".join(t for t in tokens(text) if t not in _vocabulary(best))  # "ka" is an article in Khasi, not Hindi
+    rest = " ".join(
+        t for t in tokens(text) if t not in _vocabulary(best)
+    )  # "ka" is an article in Khasi, not Hindi
     return best if mine[best] >= 2 + hinglish(rest) else None

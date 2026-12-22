@@ -491,7 +491,9 @@ class OwnerAlerts:
         desk = getattr(brain, "desk", None)
         owner = self.factory_of_owner(phone)
         if desk is not None and desk.is_mechanic(phone):
-            if owner and (asked := self._ask(phone, text, sure=True)) is not None:  # one phone for both, in a demo
+            if (
+                owner and (asked := self._ask(phone, text, sure=True)) is not None
+            ):  # one phone for both, in a demo
                 return asked
             got = desk.handle(phone, text)
             if got is not None:
@@ -557,7 +559,9 @@ class OwnerAlerts:
             job = {"command": "mechanic"}
             got.text = cmd  # a mechanic has the job: who, when and how far, from the job itself
             got.spoken = self._job_lines(owner, "hi" if got.lang == "hi_latn" else got.lang) or cmd
-        if not got.known and provider.available():  # Granite may write one from the notes: too slow to wait for here
+        if (
+            not got.known and provider.available()
+        ):  # Granite may write one from the notes: too slow to wait for here
 
             def think() -> None:
                 late = self.chat.reply(*about, client=None, spoken=heard is not None)
@@ -582,7 +586,13 @@ class OwnerAlerts:
         if late is not None:  # a slow voice follows on its own: the written answer never waits for it
             self._voice_follows(late, sent["id"], machine=got.machine or "-", factory=owner, severity="info", to=phone,
                                 lang=got.lang)  # fmt: skip
-        out = {"asked": got.topic, "reply": got.text, "lang": got.lang, "voice": bool(media or late), "alert": sent["id"]}
+        out = {
+            "asked": got.topic,
+            "reply": got.text,
+            "lang": got.lang,
+            "voice": bool(media or late),
+            "alert": sent["id"],
+        }
         if heard is None:
             self.live.event("owner_question", factory=owner, topic=got.topic, lang=got.lang)
             return out
@@ -602,7 +612,9 @@ class OwnerAlerts:
         from .wa_loops import job_lines
 
         brain = getattr(self.live, "brain", None)
-        return job_lines(brain, owner, lang) if brain is not None and lang in ("hi_latn", "hi", "en") else None
+        return (
+            job_lines(brain, owner, lang) if brain is not None and lang in ("hi_latn", "hi", "en") else None
+        )
 
     def _typed_reply(self, phone: str, text: str) -> dict[str, Any] | None:
         """An answer to the open alert typed in the owner's own words ("send him tomorrow", in any language): read as a

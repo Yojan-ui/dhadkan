@@ -22,7 +22,14 @@ _THEIRS = {"no_yes_here", "narrow"}  # a bare yes or "bearing": an answer to som
 _OPENS = re.compile(r"\s*(should|shall|can|could|will|would|is|are|am|was|does|did|has|do (i|we|you|they))\b", re.IGNORECASE)  # fmt: skip
 _ANSWERS = {"book", "later", "stop", "details", "claim"}
 # languages that a speech recogniser writes for one another; the owner is answered in their own
-_HINDI = {"hi", "hi_latn", "ur", "mai", "doi", *(c for c in regional.codes() if regional.chain(c)[:1] == ["hi"])}
+_HINDI = {
+    "hi",
+    "hi_latn",
+    "ur",
+    "mai",
+    "doi",
+    *(c for c in regional.codes() if regional.chain(c)[:1] == ["hi"]),
+}
 
 
 @dataclass

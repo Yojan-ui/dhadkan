@@ -222,9 +222,12 @@ def _order() -> dict[str, int]:
 
 def in_concepts(q: Parsed, skip: Unit | None = None) -> str:
     """The question as its concepts only, always in the same order: "how much cost repair the machine". This is how the 27
-    languages with their own word lists are read, and what the second classifier (classify.py) is trained on."""
+    languages with their own word lists are read, and what the second classifier (classify.py) is trained on.
+    """
     us = [u for u in q.units if u is not skip]
-    cs = sorted({min(u.concepts, key=lambda c: _order()[c]) for u in us if u.concepts}, key=lambda c: _order()[c])
+    cs = sorted(
+        {min(u.concepts, key=lambda c: _order()[c]) for u in us if u.concepts}, key=lambda c: _order()[c]
+    )
     out = [_english()[c] for c in cs if c != "machine"]
     if any(u.kind == "day" for u in us):
         out.append("Friday")

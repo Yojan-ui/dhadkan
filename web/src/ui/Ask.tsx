@@ -313,7 +313,12 @@ export function AskPanel({
             </p>
             <div className="ask-more">
               {first.map((q) => (
-                <button key={q.text} className="btn" dir={dirOf(lang ?? "en")} onClick={() => chat.ask(q.text, q.id)}>
+                <button
+                  key={q.text}
+                  className="btn"
+                  dir={dirOf(lang ?? "en")}
+                  onClick={() => chat.ask(q.text, q.id)}
+                >
                   {q.text}
                 </button>
               ))}
@@ -364,7 +369,12 @@ export function AskPanel({
             {t === last && t.a && t.a.suggestions.length > 0 && (
               <div className="ask-more" aria-label="ask next">
                 {t.a.suggestions.map((s) => (
-                  <button key={s.id} className="btn" dir={dirOf(t.a?.lang ?? "en")} onClick={() => chat.ask(s.text, s.id)}>
+                  <button
+                    key={s.id}
+                    className="btn"
+                    dir={dirOf(t.a?.lang ?? "en")}
+                    onClick={() => chat.ask(s.text, s.id)}
+                  >
                     {s.text}
                   </button>
                 ))}

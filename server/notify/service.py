@@ -103,7 +103,21 @@ def _of_a_name(said: list[str], i: int) -> bool:
     return i > 0 and said[i - 1] not in ANSWERING and not said[i - 1].isdecimal() and not any(said[i - 1] in v for v in CHOICES.values())  # fmt: skip
 
 
-ANSWERING = {"reply", "option", "number", "no", "answer", "jawab", "jawaab", "press", "send", "जवाब", "उत्तर", "नंबर", "જવાબ"}
+ANSWERING = {
+    "reply",
+    "option",
+    "number",
+    "no",
+    "answer",
+    "jawab",
+    "jawaab",
+    "press",
+    "send",
+    "जवाब",
+    "उत्तर",
+    "नंबर",
+    "જવાબ",
+}
 
 
 def parse_choice(text: str) -> str | None:

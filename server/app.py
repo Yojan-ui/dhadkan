@@ -1716,7 +1716,9 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         machine: str | None = Field(default=None, max_length=12)  # the open panel's, or the last answer's
         topic: str | None = Field(default=None, max_length=40)  # the last answer's topic
         pick: str | None = Field(default=None, max_length=40)  # the id of a pressed question
-        say_in: str | None = Field(default=None, pattern="^(" + "|".join(diagnosis.LANGS) + ")$")  # the chosen language
+        say_in: str | None = Field(
+            default=None, pattern="^(" + "|".join(diagnosis.LANGS) + ")$"
+        )  # the chosen language
 
     @app.post("/api/agent/ask")
     async def agent_ask(body: AskIn, request: Request) -> dict[str, Any]:
@@ -1739,7 +1741,11 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         how: dict[str, Any] = {"context": ctx, "pick": body.pick, "world": World(live, role)}
         out = answer(live, body.text, body.lang, say_in=body.say_in, **how)
         lang, text = out["said_in"], out["reply"]
-        if out["lang"] == "hi_latn" and out["engine"] in ("live", "card", "none"):  # a voice needs Hindi letters
+        if out["lang"] == "hi_latn" and out["engine"] in (
+            "live",
+            "card",
+            "none",
+        ):  # a voice needs Hindi letters
             aloud = answer(live, body.text, body.lang, say_in="hi", client=False, **how)
             lang, text = aloud["said_in"], aloud["reply"]
         key = hashlib.sha256(f"{lang}|{text}".encode()).hexdigest()[:20]

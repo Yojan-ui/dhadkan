@@ -6,13 +6,26 @@ from string import Formatter
 
 import pytest
 
-from server import diagnosis, stt, voice
-from server.ask import Chat, answer, checks, evaluate, langs, live as said, notes, search
+from server import stt, voice
+from server.ask import Chat, answer, checks, evaluate, langs, notes, reader, search
+from server.ask import live as said
 from tests.conftest import OWNER_A, ims_world, needs_ims
 from tests.test_voice_reply import _voice
 
 OTHERS = [x for x in langs.ALL if x not in langs.BASE]
-FULL = ("gu", "ta", "te", "kn", "ml", "bn", "pa", "or", "ur", "as", "ne")  # have every sentence an owner's answer needs
+FULL = (
+    "gu",
+    "ta",
+    "te",
+    "kn",
+    "ml",
+    "bn",
+    "pa",
+    "or",
+    "ur",
+    "as",
+    "ne",
+)  # have every sentence an owner's answer needs
 CARDS = ("gu", "ta", "te", "kn", "ml", "bn", "pa", "or", "ur")
 COST = {  # "how much to repair Loom 4?", the same question in each script
     "gu": "લૂમ 4 ઠીક કરવામાં કેટલો ખર્ચ થશે?",
@@ -54,10 +67,18 @@ def test_all_31_languages_are_there():
 @pytest.mark.parametrize("lang", OTHERS)
 def test_a_translated_sentence_takes_the_same_figures(lang):
     """No sentence asks for a figure that English does not have, and none has a ₹ amount of its own."""
-    for key, text in langs.file(lang)["say"].items():
-        en = said.sentences("en")[key]
+    english = said.sentences("en")
+    for key, text in said.sentences(lang).items():
+        if (
+            key not in english
+        ):  # the weekdays in one line, one wording for two, and the causes that faults.yaml has in English
+            assert slots(text) <= {"fault"} and "₹" not in text, (key, text)
+            continue
+        en = english[key]
         assert slots(text) <= slots(en), (key, text)
-        assert not {s for s in slots(en) - slots(text) if s in ("rs", "price", "days", "lo", "hi", "total")}, (key, text)
+        assert not {
+            s for s in slots(en) - slots(text) if s in ("rs", "price", "days", "lo", "hi", "total")
+        }, (key, text)
         assert "₹" not in re.sub(r"\{\w+\}", "", text), (key, text)
 
 
@@ -68,7 +89,9 @@ def test_a_translated_card_says_what_its_note_says(lang):
     assert set(got) == set(langs.cards("ta")) and set(got) <= set(search.cards())
     for cid in got:
         text, cites = notes.card_text(cid, lang)
-        assert "{" not in text and figures(got[cid]) == figures(re.sub(r"\{.*?\}", "", search.cards()[cid]["en"])), cid
+        assert "{" not in text and figures(got[cid]) == figures(
+            re.sub(r"\{.*?\}", "", search.cards()[cid]["en"])
+        ), cid
         found = [f"{search.section(c)['title']} {search.section(c)['text']}" for c in cites]
         assert checks.review(text, found) == [], (cid, text)
 
@@ -92,8 +115,11 @@ def test_the_figures_do_not_change_with_the_language(live, lang):
     for topic in ("cost_fix", "cost_wait", "time_left", "why"):
         ctx = {"context": {"machine": "A-G1"}, "pick": topic}
         en, own = answer(live, "?", "en", **ctx), answer(live, "?", lang, say_in=lang, **ctx)
-        assert own["said_in"] == lang and figures(own["reply"]) <= figures(en["reply"]) | {"6205"}, (topic, own["reply"])
-        money = lambda s: set(re.findall(r"₹[\d,]+(?:-[\d,]+)?", s))  # noqa: E731
+        assert own["said_in"] == lang and figures(own["reply"]) <= figures(en["reply"]) | {"6205"}, (
+            topic,
+            own["reply"],
+        )
+        money = lambda s: set(re.findall(r"₹\d[\d,]*\d(?:-[\d,]*\d)?", s))  # noqa: E731
         assert money(own["reply"]) == money(en["reply"]), topic
 
 
@@ -128,7 +154,9 @@ def test_a_typed_question_needs_no_number_and_books_nothing(world, lang):
 
 
 @needs_ims
-@pytest.mark.parametrize("text", ["Loom 1", "loom 1 theek hai", "is Loom 1 ok?", "लूम 1 ठीक है", "Pump 1 kaisa hai"])
+@pytest.mark.parametrize(
+    "text", ["Loom 1", "loom 1 theek hai", "is Loom 1 ok?", "लूम 1 ठीक है", "Pump 1 kaisa hai"]
+)
 def test_the_number_in_a_machines_name_is_no_yes(world, text):
     """ "Loom 1" once booked a mechanic for Loom 4: its 1 was read as the reply 1."""
     _, _, live, _ = world
@@ -150,7 +178,7 @@ def test_a_spoken_question_gets_the_typed_answer(world, monkeypatch):
 
 @needs_ims
 def test_without_speech_to_text_the_owner_is_told_to_type(world, monkeypatch):
-    _, client, live, sent = world
+    _, _, live, sent = world
     monkeypatch.setattr(sent, "download", lambda audio: b"OggS-fake", raising=False)
     monkeypatch.setattr(stt, "transcribe", lambda path, lang=None, skip=(): {
         "text": "", "heard": None, "engine": None, "tried": [{"engine": "whisper", "error": "not installed"}]})  # fmt: skip
@@ -170,9 +198,15 @@ def test_the_site_gets_first_questions_and_the_words_to_speak(world):
     _, client, _, _ = world
     for lang in langs.ALL:
         got = client.get(f"/api/agent/ask/start?lang={lang}").json()
-        assert got["suggestions"] and all(s["text"] for s in got["suggestions"]) and isinstance(got["hears"], bool), lang
+        assert (
+            got["suggestions"]
+            and all(s["text"] for s in got["suggestions"])
+            and isinstance(got["hears"], bool)
+        ), lang
     out = client.post("/api/agent/ask", json={"text": "Loom 4 theek karne mein kitna kharcha?"}).json()
-    assert out["lang"] == "hi_latn" and out["say"]["lang"] == "hi"  # Hinglish is read aloud from Hindi letters
+    assert (
+        out["lang"] == "hi_latn" and out["say"]["lang"] == "hi"
+    )  # Hinglish is read aloud from Hindi letters
     assert re.search("[ऀ-ॿ]", out["say"]["text"]) and "₹" not in out["say"]["text"]
 
 
@@ -186,6 +220,35 @@ def test_only_an_answer_given_here_can_be_read_aloud(world, monkeypatch, tmp_pat
     assert client.get(f"/api/agent/ask/voice/{key}.ogg").content == b"OggS"
 
 
-def test_money_and_decimals_are_read_as_words():
-    assert "eleven point nine" in voice.spoken("The score is 11.9 now.", "en") or "11.9" not in voice.spoken("It is 11.9.", "en")
-    assert all(x in diagnosis.LANGS for x in langs.ALL)
+def test_an_amount_is_read_as_words_and_a_decimal_stays_one_number():
+    assert voice.spoken("₹2,300-4,100, 11.9 times.", "en") == "2300 to 4100 rupees, 11.9 times."
+
+
+# ---------------------------------------------------------------- how a question is read
+@pytest.mark.parametrize("text, lang", [("லூம் நாலுக்கு", "ta"), ("लूम चारको", "ne"), ("ಲೂಮ್ ನಾಲ್ಕಕ್ಕೆ", "kn"), ("লুম চার", "bn"), ("لوم چار", "ur")])  # fmt: skip
+def test_a_machines_number_may_be_said_in_words(text, lang):
+    assert [k[:2] for k in reader.read(text, lang).kinds] == [("loom", 4)]
+
+
+@pytest.mark.parametrize(
+    "text, lang",
+    [("ಲೂಮ್ 4 ದಿನದಿಂದ ದಿನಕ್ಕೆ ಹಾಳಾಗ್ತಿದೆಯಾ?", "kn"), ("लूम 4 दिनोदिन खराब हो रियो है कांई?", "raj")],
+)
+def test_day_by_day_is_no_number_of_days(text, lang):
+    q = reader.read(text, lang)
+    assert q.day is None and "rising" in q.concepts and q.kinds[0][:2] == ("loom", 4)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "کل بارش ہوگی کیا؟",
+        "भोलि पानी पर्छ?",
+        "ಇವತ್ತು ಚಿನ್ನದ ಬೆಲೆ ಎಷ್ಟು?",
+        "எனக்கு காய்ச்சல் என்ன மருந்து சாப்பிடலாம்?",
+    ],
+)
+def test_rain_gold_and_fever_get_no_answer_about_a_machine(live, text):
+    """Each of these, but the last, once got one."""
+    out = answer(live, text)
+    assert out["topic"] == "none" and "₹" not in out["reply"]

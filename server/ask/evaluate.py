@@ -26,7 +26,12 @@ from server.config import ROOT
 
 DIR = ROOT / "kb" / "ask"
 SETS = ("dev", "seen", "seen2", "seen3", "seen4", "test")
-LANG_SETS = ("langs_dev", "langs_test")  # language -> topic (a|b: either is right) -> questions
+LANG_SETS = (
+    "langs_dev",
+    "langs_test",
+    "langs_new",
+    "langs_last",
+)  # language -> topic (a|b: either is right) -> questions
 READINGS = (
     60  # the demo bearing's life in this many readings: the same end state as the full run, in a few seconds
 )

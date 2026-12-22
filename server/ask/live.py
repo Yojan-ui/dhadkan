@@ -104,7 +104,9 @@ class World:
     # ------------------------------------------------------------------ names
     def factory(self, fid: str, lang: str) -> str:
         f = self.factories[fid]
-        return (f.get("name_local") if lang in langs.DEVANAGARI and f.get("name_local") else f["name"]).split()[0]
+        return (
+            f.get("name_local") if lang in langs.DEVANAGARI and f.get("name_local") else f["name"]
+        ).split()[0]
 
     def name(self, mid: str, lang: str, full: bool = False) -> str:
         m = self.machines[mid]
@@ -626,7 +628,11 @@ def repairable(w: World, mid: str, lang: str, p: Parsed) -> Out:
     r, f = c["repairable"], c["fix"]
     name = w.name(mid, lang)
     short = "repair_yes" not in sentences(lang) or not r.get("not_when")
-    first = say("repair_yes_plain", lang, m=name) if short else say("repair_yes", lang, m=name, unless=r["not_when"])
+    first = (
+        say("repair_yes_plain", lang, m=name)
+        if short
+        else say("repair_yes", lang, m=name, unless=r["not_when"])
+    )
     text = [first, say("cost_fix", lang, m=name, price=rs(*f["total_inr"]), part=f["part"][lang], hours=span(f["labour_hours"]))]  # fmt: skip
     fact = _card_facts(w, mid, c)
     return Out(text, [(fact[0], fact[1] + (f"; not when {r['not_when']}" if r.get("not_when") else ""))], mid, "repair")  # fmt: skip
@@ -752,7 +758,7 @@ ALL = {f.__name__: f for f in (alerts, worst, money_total, route, machines, phon
 
 
 @cache
-def SUGGEST() -> dict[str, dict[str, str]]:  # noqa: N802 - a table that is read on first use
+def SUGGEST() -> dict[str, dict[str, str]]:
     return langs.read_yaml(ROOT / "kb" / "ask" / "suggest.yaml")
 
 

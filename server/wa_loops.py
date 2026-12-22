@@ -433,7 +433,9 @@ def _visit_line(brain: Any, c: dict[str, Any], lang: str) -> str:
 
 def job_lines(brain: Any, factory: str, lang: str) -> str | None:
     """The visits a mechanic already has the job for, in this factory; None when there are none."""
-    cases = [c for c in brain.store.cases(open_only=True) if brain.c.machines[c["machine"]]["factory"] == factory]
+    cases = [
+        c for c in brain.store.cases(open_only=True) if brain.c.machines[c["machine"]]["factory"] == factory
+    ]
     got = [c for c in cases if any(j["status"] in OPEN for j in brain.desk.jobs(c["id"]))]
     return "\n".join(_visit_line(brain, c, lang) for c in got) or None
 

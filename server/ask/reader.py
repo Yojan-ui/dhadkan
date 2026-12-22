@@ -13,7 +13,10 @@ import re
 from . import langs, vectors, words
 from .words import KINDS, Parsed, Unit
 
-UNIT_FIRST = {"mni", "lus"}  # "ni 3", "ꯅꯨꯃꯤꯠ 3": the day comes before its number, so "Loom 4 ni engzat" is Loom 4
+UNIT_FIRST = {
+    "mni",
+    "lus",
+}  # "ni 3", "ꯅꯨꯃꯤꯠ 3": the day comes before its number, so "Loom 4 ni engzat" is Loom 4
 AS_CONCEPT = {"loom": "loom", "pump": "pump", "blower": "fan", "mill": "mill"}
 NUMBER = ("no", "number", "nambar", "nombar", "nombor", "nomor", "num", "नंबर", "नम्बर", "नम्बरको", "नंबरको", "क्रमांक", "নম্বর", "নাম্বার", "নং", "নম্বৰ", "ਨੰਬਰ", "નંબર", "ନମ୍ବର", "ନଂ", "நம்பர்", "எண்",
           "నంబర్", "నెంబర్", "నెం", "ನಂಬರ್", "ನಂ", "നമ്പർ", "നമ്പര്", "نمبر", "نمبرو", "ᱱᱚᱢᱵᱚᱨ", "ꯅꯝꯕꯔ")  # fmt: skip
@@ -37,7 +40,9 @@ def _starts(word: str, entry: str, least: int = 3) -> bool:
 
 def _alike(word: str, small: str) -> bool:
     """Two forms of one small word: करवाईं and करवाने. Four letters at least: بارش (rain) is no form of بارے (about)."""
-    n = next((i for i, (a, b) in enumerate(zip(word, small, strict=False)) if a != b), min(len(word), len(small)))
+    n = next(
+        (i for i, (a, b) in enumerate(zip(word, small, strict=False)) if a != b), min(len(word), len(small))
+    )
     return min(len(word), len(small)) >= 4 and n >= max(4, 0.6 * max(len(word), len(small)))
 
 
@@ -77,6 +82,23 @@ class _Reader:
                     return n
         return words.day_words()[2].get(t)
 
+    def said(self, t: str) -> int | None:
+        """The number of a machine as it is spoken, with the language's own ending: "லூம் நாலுக்கு", "लूम चारको"."""
+        if (n := self.number(t)) is not None or t.isascii():
+            return n
+        return next((n for w, n in sorted(self.numbers.items(), key=lambda kv: -len(kv[0])) if len(w) >= 3 and _starts(t, w)), None)  # fmt: skip
+
+    def daily(self, i: int) -> int:
+        """ "Day by day", "दिनोदिन": how many words it takes from here, or 0. It gets worse; it is no number of days."""
+        t = self.at(i)
+        if t.isdigit() or self.unit(t) != 1:
+            return 0
+        if "rising" in (self.meaning(t) or ()):
+            return 1
+        return next(
+            (k + 1 for k in (1, 2) if not self.at(i + k).isdigit() and self.unit(self.at(i + k)) == 1), 0
+        )
+
     def small(self, t: str) -> bool:
         return any(t in f.small or t in f.neg for f in self.fam)
 
@@ -88,8 +110,12 @@ class _Reader:
             return self.add("machine", i, 1)
         if k := self.kind(t):
             j = i + 1 + (self.at(i + 1) in self.numword)
-            n = self.number(self.at(j)) if self.at(j) else None
-            day = self.unit(self.at(j + 1)) is not None and self.p.lang not in UNIT_FIRST
+            n = self.said(self.at(j)) if self.at(j) else None
+            day = (
+                not self.daily(j + 1)
+                and self.unit(self.at(j + 1)) is not None
+                and self.p.lang not in UNIT_FIRST
+            )
             if n is not None and not day and self.at(j + 1) != "hp":
                 used = j + 1 - i
                 self.p.kinds.append((k, n, " ".join(self.ts[i : i + used])))
@@ -104,6 +130,8 @@ class _Reader:
 
     def day(self, i: int) -> int:
         t = self.at(i)
+        if n := self.daily(i):
+            return self.add("concept", i, n, frozenset({"rising"}))
         wd, rel, _ = words.day_words()
         for f in self.fam:
             for ph, d in f.days:
@@ -184,7 +212,9 @@ class _Reader:
                 return 1
         elif cs is None and self.doubled(i):  # "ચીં ચીં", "কিঁচকিঁচ": how a machine sounds
             belt = any("belt" in (self.meaning(x) or ()) for x in self.ts)  # a belt that squeaks is slipping
-            return self.add("concept", i, 1 + self.at(i + 1).startswith(t), frozenset({"slip" if belt else "sound"}))
+            return self.add(
+                "concept", i, 1 + self.at(i + 1).startswith(t), frozenset({"slip" if belt else "sound"})
+            )
         if cs:
             if "repair" in cs and any(self.at(i + d) in f.neg for f in self.fam for d in (-2, -1, 1, 2)):
                 cs = frozenset({"wait"})  # "if I do not repair it"
@@ -204,7 +234,9 @@ class _Reader:
         new = {"which": "when", "howmuch": "howlong"}.get(min(last.concepts, default="")) if last else None
         if new and last:
             grease = any("grease" in (self.meaning(t) or ()) for t in self.ts)
-            self.p.units[-1] = Unit("concept", last.surface, frozenset({"often" if grease and new == "howlong" else new}))
+            self.p.units[-1] = Unit(
+                "concept", last.surface, frozenset({"often" if grease and new == "howlong" else new})
+            )
         return new is not None
 
     def doubled(self, i: int) -> bool:

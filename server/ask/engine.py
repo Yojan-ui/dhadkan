@@ -19,6 +19,7 @@ Read-only: it books nothing, sends nothing and writes nothing. A paid step still
 """
 
 import re
+from difflib import SequenceMatcher
 from typing import Any
 
 from server import provider
@@ -59,7 +60,9 @@ def languages(text: str, hint: str | None = None) -> list[str]:
     lang = langs.romanised(text, hint) or ("hi_latn" if words.hinglish(text) else None)
     if not lang and hint in LANGS and len(re.findall(r"[a-z]+", text.lower())) <= 2:
         return [hint]
-    own = [hint] if hint in langs.ALL and hint not in langs.BASE else []  # an owner's own words in English letters
+    own = (
+        [hint] if hint in langs.ALL and hint not in langs.BASE else []
+    )  # an owner's own words in English letters
     return list(dict.fromkeys([lang or "en", *own]))
 
 
@@ -122,10 +125,17 @@ def _pick(
         if best.id == "cause" and not _same_thing(q, best, True):
             best = hits["why"]
         odds = max(odds, p["why"] + p["status"] + (p["cause"] if best.id == "why" else 0))
+    if (
+        q.lang and best.id == "place" and "who" in q.concepts
+    ):  # "who comes for Loom 4", with a "come" we do not know
+        return hits["who"], ranked
     if q.lang and named and best.id in ("cost_wait", "risk_money"):  # "how much do I lose": either answers it
         odds = max(odds, p["cost_wait"] + p["risk_money"])
     if q.lang and named and "ok" in q.concepts and q.concepts <= _FINE:
-        return hits["status"], ranked  # "is Pump 1 running well?", also with a word for "running" we do not know
+        return (
+            hits["status"],
+            ranked,
+        )  # "is Pump 1 running well?", also with a word for "running" we do not know
     if best.id == "run_until" and not named and not q.concepts & _RUNS:
         return None, ranked  # "will it rain tomorrow?": a day alone is not about a machine
     if q.lang and {"stopmachine", "startmachine"} & q.concepts and "dhadkan" in q.concepts:
@@ -152,7 +162,9 @@ def _pick(
         if not near:
             return None, ranked
         best = max(near, key=lambda h: h.mix + p[h.id] + 0.2 * (open_ and h.needs == "machine"))
-    elif (strange := classify.odd(q)) and (odds < (0.8 if q.lang else VERY) or not (named or (q.lang and _enough(q, strange)))):
+    elif (strange := classify.odd(q)) and (
+        odds < (0.8 if q.lang else VERY) or not (named or (q.lang and _enough(q, strange)))
+    ):
         return None, ranked
     if not _same_thing(q, best, named or q.refers) or (odds < VERY and search.pulls_away(q, best)[0] > PULL):
         return None, ranked
@@ -166,7 +178,9 @@ _RUNS = frozenset({"run", "left", "until", "break", "ok", "wait", "safe", "stopm
 def _enough(q: Parsed, strange: list[str]) -> bool:
     """One word that this language's list lacks, beside a part and what is asked about it ("how much grease to <put> in
     a bearing"): the rest says enough."""
-    return len(strange) == 1 and bool(q.concepts & PARTS) and len(q.concepts - words.QUESTION - {"machine"}) >= 2
+    return (
+        len(strange) == 1 and bool(q.concepts & PARTS) and len(q.concepts - words.QUESTION - {"machine"}) >= 2
+    )
 
 
 def _lexical(h: search.Hit) -> bool:
@@ -308,11 +322,19 @@ def _read(w: World, text: str, lang: str) -> Parsed:
     """The question, with factory and owner names ("Gupta", "Chakan") read as saying which machine, not as content."""
     q = reader.read(text, lang)
     if q.lang:  # "குப்தா", "ਗੁਪਤਾ": the factory's name in letters it is not written in here
-        names = {langs.skeleton(f["name"].split()[0]): fid for fid, f in w.factories.items()}
+        names = {
+            langs.skeleton(n): (fid, n.lower())
+            for fid, f in w.factories.items()
+            for n in f["name"].split()[:1]
+        }
         for i, u in enumerate(q.units):
             if u.kind == "unknown" and len(k := langs.skeleton(u.surface)) >= 3:
-                if hit := next((fid for n, fid in names.items() if k.startswith(n) and len(n) >= 3), None):
-                    q.factory, q.units[i] = hit, Unit("machine", u.surface)
+                said = langs.latin(
+                    u.surface
+                )  # "ಚಿನ್ನದ" (of gold) has the consonants of Shinde and does not sound like it
+                hit = [f for key, (f, n) in names.items() if len(key) >= 3 and k.startswith(key) and SequenceMatcher(None, said[: len(n) + 1], n).ratio() > 0.65]  # fmt: skip
+                if hit:
+                    q.factory, q.units[i] = hit[0], Unit("machine", u.surface)
     who = {t for f in w.factories.values() for k in ("name", "name_local", "area", "area_local") for t in words.tokens(str(f.get(k) or ""))}  # fmt: skip
     q.units = [
         Unit("machine", u.surface) if u.kind in ("word", "unknown") and u.surface in who else u
@@ -321,7 +343,9 @@ def _read(w: World, text: str, lang: str) -> Parsed:
     return q
 
 
-def _one(w: World, text: str, asked: str, ctx: dict[str, Any], client: Any, pick: str | None, lang: str) -> dict[str, Any]:
+def _one(
+    w: World, text: str, asked: str, ctx: dict[str, Any], client: Any, pick: str | None, lang: str
+) -> dict[str, Any]:
     """One question, read in the language it was asked in and answered in `lang`."""
     q = _read(w, text, asked)
     mid, cands, missing = _choose(w, q, ctx.get("machine"))
@@ -464,7 +488,9 @@ def answer(live: Any, text: str, lang: str | None = None, context: dict[str, Any
     guesses = [lang] if pick and lang in LANGS else languages(text, lang)
     lg = guesses[0]
     rows, now, said = _answers(w, text, lg, ctx, client, pick, say_in or lg)
-    for other in guesses[1:3]:  # not understood as Hindi: the same letters also write Bhojpuri, Dogri, Haryanvi ...
+    for other in guesses[
+        1:3
+    ]:  # not understood as Hindi: the same letters also write Bhojpuri, Dogri, Haryanvi ...
         if any(r["topic"] != "none" for r in rows):
             break
         again = _answers(w, text, other, ctx, client, pick, say_in or other)
