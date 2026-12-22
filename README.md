@@ -77,13 +77,14 @@ catches 62% of faulty clips at 9% false alarms. There are no field recordings fr
 | **Which machine is faulty?** 7 real machines' recordings played together as one shed, a phone on each, one real fault made louder | the right machine is named **99.8%** of the time; a healthy neighbour is also blamed **6.5%** of the time (was 30.2%); generator noise blamed on a machine **0%** (was 100%) | the machines are real recordings; we mixed them into one shed on a computer, with computer-made shed noise. Not tested in a working shed yet. The three sheds gave 2.8% to 11.7% wrong blame. Quiet faults are caught only 22% of the time ([docs/NOISE.md](docs/NOISE.md)) |
 | **Horns, dropped parts, a neighbour starting** (6 dB louder than the machine) | false alarms **80% → 0%** of single readings with the burst filter | real machine recordings, computer-made horns and knocks; bursts only as loud as the machine still cause 21% ([docs/NOISE.md](docs/NOISE.md)) |
 | **Healthy machines flagged** (12 machines no model was trained on, 400 machine-days each) | **0.4%** of healthy days, with the processing the live app uses today | it catches **49.5%** of faulty days, most of them on loudness changes under 1 dB. Before the burst filter was added on 21 Dec it was 0% and 67.5%. On 15 newer sets of real recordings it flagged **24%** of healthy days ([docs/COMPRESSOR.md](docs/COMPRESSOR.md)) ([docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md)) |
-| **DCASE 2020 sound benchmark**, official rules, 4 machine types | our benchmark model averages **94.7 AUC**; official baseline 75.5, 2020 winner 95.5 | only for machines whose own normal recordings were in the training, and one training run. On 12 machines it had never heard: **81.8**. It is **not in the live app**, which uses a simpler loudness check ([docs/BENCHMARK.md](docs/BENCHMARK.md)) |
+| **DCASE 2020 sound benchmark**, official rules, 4 machine types | our benchmark model scores **94.8 AUC**, average of 3 training runs; official baseline 75.5, 2020 winner 95.5 | only for machines whose own normal recordings were in the training. On 12 machines it had never heard: **81.8** (one training run). It is **not in the live app**, which uses a simpler loudness check ([docs/BENCHMARK.md](docs/BENCHMARK.md)) |
 | **A real air compressor in its own factory**, 9.4 hours, same code as the live app | **not good enough yet**: caught **5 of 21** unhealthy recordings, and gave false alarms on 2 of 5 healthy ones | the live check listens for loudness, and this machine's faults change the tone, not the loudness. A tone check hears them better (AUC 91-93%), but it also alarmed on healthy machines when we tried it on 15 other sets of real recordings, so it is not in the app ([docs/COMPRESSOR.md](docs/COMPRESSOR.md)) |
 | The agent on **IBM Granite, live** (local Ollama, one Mac, `make eval-agent LIVE=1`, run 6, 8 Dec) | **54 of 54** scenarios on the demo factory (demo data and clock): 42/42 decided by Granite, 12/12 misbehaviour checks caught by the guardrails, 9/9 re-plans, **0** approval-gate violations, median 36 s per turn | one run on one machine; language is checked by script (86% of 72 messages), not by a native speaker |
 | **Voice notes, both ways** | alerts in a natural voice in **29 of 31** languages; owners can answer by voice, and Dhadkan books only after a yes | no native speaker has listened yet, and speech-to-text on real shed noise is not measured ([docs/VOICE_NOTES.md](docs/VOICE_NOTES.md), [docs/VOICE_REPLIES.md](docs/VOICE_REPLIES.md)) |
 
-**Why the live app does not use the 94.7 model:** on machines it has never heard, at a real alarm level, the
-loudness check caught more faulty clips (55% against 44%) with fewer false alarms (4.1% against 5.8%).
+**Why the live app does not use the 94.8 model:** on machines it has never heard, at a real alarm level, the
+loudness check caught more faulty clips (55% against 44%) with fewer false alarms (4.1% against 5.8%). That
+comparison is from one training run.
 
 The live agent run is `docs/runs/planner_20261208T101449Z.json`.
 
@@ -488,7 +489,7 @@ How to read this honestly:
 
 - **Sound alone is weak per machine.** The table's four sound rows are our autoencoder, which is below the DCASE
   baseline. The loudness check the live app uses is about level with it (mean AUC 76.0 against 75.5 on the
-  evaluation machines). The benchmark model scores 94.7, but only on machines it has trained on
+  evaluation machines). The benchmark model scores 94.8, but only on machines it has trained on
   ([docs/BENCHMARK.md](docs/BENCHMARK.md)). The second-opinion ensemble reaches 82.7% on unseen machines, and it
   learned from recorded faults, which the DCASE rules do not allow
   ([docs/DATA_MORE_RESULTS.md](docs/DATA_MORE_RESULTS.md)).
@@ -523,7 +524,7 @@ How to read this honestly:
 - **On sound, half the faulty days are missed.** On the 12 unseen machines the live app flags 0.4% of healthy days and
   catches 49.5% of faulty ones. If changes under 1 dB did not count, it would catch 20%. Lab recordings are steady to
   about 0.1 dB; a phone in a shed is not. A better detector, not a stricter rule, is what would lift both.
-- **The strongest sound model is not in the live app.** It scores 94.7 on machines it trained on, but 81.8 on new
+- **The strongest sound model is not in the live app.** It scores 94.8 on machines it trained on, but 81.8 on new
   ones, and at a real alarm level the simpler loudness check does better there. Getting both is open work.
 - **WhatsApp has been used through the built-in link only**, on one Mac. It is unofficial; Meta and Twilio are
   coded and tested with fakes. Meta templates still need approval.
