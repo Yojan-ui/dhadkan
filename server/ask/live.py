@@ -762,12 +762,24 @@ def SUGGEST() -> dict[str, dict[str, str]]:
     return langs.read_yaml(ROOT / "kb" / "ask" / "suggest.yaml")
 
 
+def _question(tid: str, lang: str) -> str | None:
+    if lang in langs.BASE:
+        return SUGGEST()[tid].get(lang)
+    return (langs.file(lang).get("buttons") or {}).get(tid)
+
+
+def readable(tid: str, lang: str) -> bool:
+    """Is there a button for this question that an owner of this language can read? An English one is no help to a Tamil
+    owner; Khasi, Mizo and Manipuri have English as their second language here."""
+    near = langs.nearest(lang)
+    return any(_question(tid, x) for x in near if x != "en" or len(near) == 1 or lang in langs.ENGLISH_NEXT)
+
+
 def button(w: World, tid: str, mid: str | None, lang: str) -> dict[str, str]:
     """A question to press: the id goes back with the text, so it always gets that answer. A question that the language
     does not have yet is shown in the nearest one that does."""
     for lg in langs.nearest(lang):
-        t = SUGGEST()[tid].get(lg) if lg in langs.BASE else (langs.file(lg).get("buttons") or {}).get(tid)
-        if t:
+        if t := _question(tid, lg):
             return {"id": tid, "text": t.format(m=w.name(mid, lg) if mid else "")}
     raise KeyError(tid)
 

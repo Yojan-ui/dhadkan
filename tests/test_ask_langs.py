@@ -239,6 +239,25 @@ def test_day_by_day_is_no_number_of_days(text, lang):
     assert q.day is None and "rising" in q.concepts and q.kinds[0][:2] == ("loom", 4)
 
 
+def test_what_a_speech_model_wrote_down(live):
+    """Questions spoken by a computer voice, half of them with a machine running, as Whisper heard them. A question it
+    garbled gets no answer rather than another one's."""
+    heard = {
+        "मिस्त्वी कब आएगा लूम चार के लिए": ("hi", "visit"),
+        "बेरिंग में कितनी ग्रीज डालनी चाहिए": ("hi", "grease_how_much"),
+        "लूम चार अजे कती दिन चल्छ": ("ne", "time_left"),
+        "दूम्चार ओजिक ती दिन चर्श": ("ne", "none"),
+        "पुली पानी पर्सर": ("ne", "none"),
+    }
+    got = {t: answer(live, t, lang)["topic"] for t, (lang, _) in heard.items()}
+    assert got == {t: topic for t, (_, topic) in heard.items()}
+
+
+def test_a_did_you_mean_button_can_be_read_by_the_owner(live):
+    assert not said.readable("compressor", "ml") and said.readable("cost_fix", "ml")
+    assert said.readable("compressor", "kha") and said.readable("compressor", "en")
+
+
 @pytest.mark.parametrize(
     "text",
     [

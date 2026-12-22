@@ -34,8 +34,10 @@ def _scan(text: str) -> list[tuple[str, bool]]:
 
 
 def _starts(word: str, entry: str, least: int = 3) -> bool:
-    entry = entry if entry.isascii() else langs.stem(entry)
-    return word == entry or (len(entry) >= least and not entry.isascii() and word.startswith(entry))
+    if entry.isascii():
+        return word == entry
+    word, entry = langs.short(word), langs.short(langs.stem(entry))
+    return word == entry or (len(entry) >= least and word.startswith(entry))
 
 
 def _alike(word: str, small: str) -> bool:
@@ -53,6 +55,7 @@ class _Reader:
         self.fam = langs.family(lang)
         self.p = Parsed(text, lang=lang)
         self.numbers = {w: n for f in reversed(self.fam) for w, n in f.numbers.items()}
+        self.named = -1  # where the words after a machine's name begin
         self.numword = {t for w in NUMBER for t in words.tokens(w)}
 
     # -------------------------------------------------------------- pieces
@@ -168,6 +171,10 @@ class _Reader:
 
     def meaning(self, t: str) -> frozenset[str] | None:
         """The concepts of one word; an empty set for a small word; None when nobody knows it."""
+        cs = self._meaning(t)
+        return self._meaning(langs.short(t)) if cs is None and not t.isascii() else cs
+
+    def _meaning(self, t: str) -> frozenset[str] | None:
         for f in self.fam:
             if t in f.exact:
                 return f.exact[t]
@@ -219,7 +226,7 @@ class _Reader:
             if "repair" in cs and any(self.at(i + d) in f.neg for f in self.fam for d in (-2, -1, 1, 2)):
                 cs = frozenset({"wait"})  # "if I do not repair it"
             return self.add("concept", i, 1, cs)
-        after = bool(self.p.units) and self.p.units[-1].kind == "machine" and not t.isascii() and len(t) <= 5
+        after = i > 0 and i == self.named and not t.isascii() and len(t) <= 5  # "லூம் 4 க்கு", "लूम 4 ला"
         if cs is None and not (glued or after) and len(t) > 2 and self.number(t) is None:
             base = next((f for f in words.forms(t) if vectors.known(f)), None) if t.isascii() else None
             self.p.units.append(Unit("word", base) if base else Unit("unknown", t))
@@ -246,6 +253,8 @@ class _Reader:
 
     def add(self, kind: str, i: int, n: int, cs: frozenset[str] = frozenset()) -> int:
         self.p.units.append(Unit(kind, " ".join(self.ts[i : i + n]), cs))
+        if kind == "machine":
+            self.named = i + n
         return n
 
     def run(self) -> Parsed:

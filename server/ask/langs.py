@@ -25,6 +25,7 @@ DIR = ROOT / "kb" / "ask" / "langs"
 CARDS = ROOT / "kb" / "ask" / "cards"
 BASE = ("en", "hi", "hi_latn", "mr")  # complete, and what the classifier was trained on
 ALL = tuple(diagnosis.LANGS)
+ENGLISH_NEXT = frozenset(("mni", "kha", "lus"))
 DEVANAGARI = frozenset(("hi", "mr", "ne", "sa", "kok", "mai", "doi", "brx", "bho", "raj", "hne", "bgc"))
 # whose words are also understood, nearest first; the common lexicon (Hindi, Marathi, English and more) comes last
 KIN = {"as": ("bn",), "ks": ("ur",), "sd": ("ur",), "tcy": ("kn",), "mni": ("bn",)}
@@ -196,6 +197,15 @@ def stem(word: str) -> str:
     """A word as the beginning of its longer forms: ബെൽറ്റ് without its last mark also begins ബെൽറ്റിന്റെ."""
     cut = word.rstrip(_VIRAMA)
     return cut if len(cut) >= 3 else word
+
+
+# long i and u -> short i and u, at the same place in each of the nine Indian script blocks
+_SHORT = {block + long: block + long - 1 for block in range(0x0900, 0x0D80, 0x80) for long in (0x40, 0x42)}
+
+
+def short(word: str) -> str:
+    """ "कती" and "कति" are one word: the slip that ears and phone keyboards make most."""
+    return word.translate(_SHORT)
 
 
 @cache

@@ -25,7 +25,7 @@ from typing import Any
 from server import provider
 
 from . import checks, classify, granite, langs, notes, reader, search, words
-from .live import ALL, FLAGGED, LANGS, ONE, Out, World, button, say, stop_it, suggest
+from .live import ALL, FLAGGED, LANGS, ONE, Out, World, button, readable, say, stop_it, suggest
 from .search import PARTS
 from .words import Parsed, Unit
 
@@ -193,7 +193,7 @@ def offers(
     """Up to three known questions that are close to this one, for "Did you mean ...?": [{id, text}]."""
     out = []
     for odds, h in ranked[:3]:
-        if odds < OFFER or (h.needs == "machine" and not mid):
+        if odds < OFFER or (h.needs == "machine" and not mid) or not readable(h.id, lang):
             continue
         out.append(button(w, h.id, mid if h.needs == "machine" else None, lang))
     return out
