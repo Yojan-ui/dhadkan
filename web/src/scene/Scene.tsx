@@ -28,7 +28,7 @@ import { useKeyed } from "./fx";
 import { Decor, Lamps } from "./Decor";
 import { Ground } from "./Ground";
 import { Inside } from "./Inside";
-import { Guard, Warm, useWarm } from "./Keep";
+import { Guard, Pace, plainOutput, plainShadows, Warm, useWarm } from "./Keep";
 import { Label, LabelProjector } from "./labels";
 import { Life } from "./Life";
 import { PlantMesh } from "./Plant";
@@ -309,6 +309,7 @@ export default function Scene({
         resize={{ debounce: { scroll: 50, resize: 150 } }} // resize once, not every frame (a resize clears the canvas)
         shadows={lite ? false : "percentage"}
         flat
+        frameloop="never" // Pace draws
         dpr={dpr}
         gl={{ antialias: false, powerPreference: "high-performance" }}
         camera={{ fov: FOV, near: 0.5, far: 200, position: goal.pos.toArray() }}
@@ -316,6 +317,7 @@ export default function Scene({
         style={{ background: BG }}
       >
         <Guard onLost={relive} />
+        <Pace />
         <color attach="background" args={[BG]} />
         <fog attach="fog" args={[BG, fogNear, fogNear + 50]} />
         <Environment resolution={256} frames={1} environmentIntensity={0.55}>
@@ -385,8 +387,15 @@ export default function Scene({
             onInspect={(id) => onView({ kind: "machine", id, close: true })}
           />
           {!noPost && (
-            <EffectComposer multisampling={4} autoClear={false}>
-              <N8AO halfRes aoRadius={1} intensity={lowFx ? 0 : 1.6} distanceFalloff={0.7} color="black" />
+            <EffectComposer ref={plainOutput} multisampling={4} autoClear={false}>
+              <N8AO
+                ref={plainShadows}
+                halfRes
+                aoRadius={1}
+                intensity={lowFx ? 0 : 1.6}
+                distanceFalloff={0.7}
+                color="black"
+              />
               <Outline
                 blur
                 edgeStrength={6}

@@ -1,11 +1,14 @@
-// Two things that keep the 3D view from freezing or going dark:
+// Three things that keep the 3D view from freezing, stuttering or going dark:
 //  Warm   prepares the shaders of pieces that only turn up later (the technician's route, the arcs between
 //         sheds) while the page loads, so nothing has to be compiled at the moment of an alert.
 //  Guard  browsers can take the graphics card away from a page (a sleeping laptop, a driver reset, too many
 //         3D tabs). The canvas then stays black for good. This asks for the view to be built again instead.
+//  Pace   draws the pictures evenly spaced (scene/pace.ts). Its Canvas needs frameloop="never".
 import { useEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
+import type { EffectComposer } from "postprocessing";
 import * as THREE from "three";
+import { due } from "./pace";
 
 /** One triangle with no size: drawn, so its shader is ready, but never seen. */
 const NOTHING = (() => {
@@ -62,3 +65,38 @@ export function Guard({ onLost }: { onLost: () => void }) {
   }, [gl, onLost]);
   return null;
 }
+
+export function Pace() {
+  const advance = useThree((st) => st.advance);
+  useEffect(() => {
+    const start = performance.now();
+    let last = -Infinity;
+    let id = requestAnimationFrame(function beat(now) {
+      id = requestAnimationFrame(beat);
+      if (!due(now, last)) return;
+      last = now;
+      advance(Math.max(0, now - start) / 1000);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [advance]);
+  return null;
+}
+
+/** Edge smoothing belongs to the drawn scene. The buffer the effects write to holds a finished picture, and smoothing
+ * that again cost 1.5 ms a frame on an Apple M4 for nothing. */
+export const plainOutput = (c: EffectComposer | null) => {
+  const buffer = c?.outputBuffer;
+  if (!buffer?.samples) return;
+  buffer.samples = 0;
+  buffer.dispose();
+};
+
+/** Left alone, the contact shadows draw every see-through piece twice more per frame, only to shade the floor under the
+ * lamp light a little differently (1 ms a frame on the same computer). */
+export const plainShadows = (
+  p: { autoDetectTransparency: boolean; configuration: { transparencyAware: boolean } } | null,
+) => {
+  if (!p) return;
+  p.autoDetectTransparency = false;
+  p.configuration.transparencyAware = false;
+};
