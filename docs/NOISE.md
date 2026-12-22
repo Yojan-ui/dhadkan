@@ -86,50 +86,58 @@ It can only move or remove an alarm, never raise one. It needs no shed map. How 
 **isolation**: how much quieter a neighbour 3 m away is at a sensor than the sensor's own machine.
 `attribute.isolation` measures it on site from one machine switching on or off.
 
-### What we measured (tuned on one shed, scored on two others)
+### What we measured (rule frozen, then scored on three new sheds)
 
 `python -m edge.attribute` (`make which-machine`, Windows `.\dev.ps1 which-machine`). Record:
-`docs/runs/attribute_20261222T072557Z.json`. Chart: [media/attribute_chart.svg](media/attribute_chart.svg).
+`docs/runs/attribute_20261222T081517Z.json`. Chart: [media/attribute_chart.svg](media/attribute_chart.svg).
 
 * **Sheds: SIMULATED.** 7 real machines (the DCASE 2020 / MIMII DUE demo clips: 2 fans, 2 pumps, 3 gearboxes).
   Each sensor hears its own machine plus every neighbour, 6 dB weaker per doubling of distance (never below
   isolation + 8 dB: the shed's echo), plus SYNTHETIC diffuse shed noise as loud as the machine. Machines differ
   in loudness by up to ±4 dB, phones in gain by up to ±2 dB.
-* **Tuning shed:** a 2 x 4 grid, 3 m apart (seed 0). The 3 cut-offs (wobble 2-6x, copy fit 0.3-0.6, margin
+* **Tuning shed** (seed 0): a 2 x 4 grid, 3 m apart. The 3 cut-offs (wobble 2-6x, copy fit 0.3-0.6, margin
   2-6 dB: 100 settings) were chosen there alone. The objective counts a healthy machine named twice as bad as a
   missed one.
-* **Held-out sheds:** 2 random layouts in a 15 x 9 m shed, machines at least 2 m apart (so some neighbours are
-  closer than 3 m), with their own machine levels, phone gains, noise and fault draws (seeds 1, 2). Never used
-  for any choice. **The numbers below are these.**
-* **Faults: REAL recordings.** One machine plays a recorded fault, the others normal readings. 360 cases per
+* **Checked sheds** (seeds 1, 2): 2 random layouts. We looked at these while still changing the rule's structure,
+  so they are not a clean test. They are in the record under `checked`.
+* **Fresh sheds** (seeds 3, 4, 5): 3 more random layouts in a 15 x 9 m shed, machines at least 2 m apart, with
+  their own machine levels, phone gains, noise and fault draws. First simulated after the rule was frozen, and
+  nothing was changed afterwards. **The numbers below are these.** The recordings are the same 7 machines in
+  every shed, so this tests new layouts and noise, not new machines.
+* **Faults: REAL recordings.** One machine plays a recorded fault, the others normal readings. 540 cases per
   isolation. "Loud fault" plays the same fault 6 dB louder (a worn part rattling), the case where neighbours
   hear it. **Shed event: SYNTHETIC** generator drone and rumble, 6 dB over the machines, at every sensor.
 * 3 readings in a row per case, scored with the live app's **2-of-3 rule**. Detector: the app's (loudness).
 
-Loud fault, held-out sheds:
+Loud fault, fresh sheds:
 
-| isolation | how you get it | faulty machine named (before → after) | a HEALTHY machine also named (before → after) |
+| isolation | how you get it (our assumption, not measured) | faulty machine named (before → after) | a HEALTHY machine also named (before → after) |
 |---|---|---|---|
-| 6 dB | phone far from its machine, very echoey shed | 100% → 73% | 97% → **12%** |
-| 10 dB | phone on the machine, echoey shed | 100% → 99% | 74% → **21%** |
-| 15 dB | phone on the machine (our working assumption) | 100% → **100%** | 34% → **9%** |
-| 25 dB | contact sensor on the bearing housing | 100% → 100% | 0% → 0% |
+| 6 dB | phone far from its machine, very echoey shed | 100% → 86.1% | 92.6% → **24.8%** |
+| 10 dB | phone on the machine, echoey shed | 100% → 99.3% | 66.1% → **17.6%** |
+| 15 dB | phone on the machine (our working assumption) | 100% → 99.8% | 30.2% → **6.5%** |
+| 25 dB | contact sensor on the bearing housing | 100% → 99.8% | 3.5% → **2.2%** |
 
-Generator event, any machine named: **100% → 0%** at every isolation. Healthy shed: 0-2.5%, unchanged.
+| isolation | generator event: any machine named | healthy shed, 120 cases: any machine named |
+|---|---|---|
+| 6 dB | 100% → **0%** | 5.0% → 3.3% |
+| 10 dB | 100% → **0%** | 7.5% → 5.0% |
+| 15 dB | 100% → **0%** | 5.8% → 5.0% |
+| 25 dB | 100% → **0%** | 3.3% → 2.5% |
 
 How to read it:
-* With a phone on the machine, wrong-machine blame drops about 4 times and the right machine is still always
-  named. With a contact sensor it is 0%.
-* At 6 dB isolation sound alone barely separates neighbours: it says "measure again" in 27% of cases instead
-  of guessing. The answer there is a contact sensor or putting the phone on the machine.
-* **Quiet faults** (the recordings as they are, not made louder) are caught 26-28% of the time before and
-  19-23% after (15 dB: 27.5% → 20.9%). This is the loudness detector's limit on DCASE faults, not the shed's:
-  docs/BENCHMARK.md has the stronger model (94.7 AUC) that is not yet in the live app.
-* What a reviewer should know: the sheds are simulated; the healthy machine still named at 10 dB (21%) is mostly
-  a neighbour whose loudness rose from the fault while its own wobble hides the copy; two rule changes (the
-  "quiet copy" check and "flagged alone keeps its alarm") were made after looking at held-out results, then the
-  cut-offs were re-tuned on the tuning shed only. The best settings sit at the edge of the grid for wobble and
-  fit, where the objective is flat (top 10 settings within 6%).
+* With a phone on the machine (15 dB), wrong-machine blame drops from 30.2% to 6.5% and the right machine is
+  still named in 99.8% of cases. **It is not zero, even with a contact sensor (2.2%).** Sheds differ: at 15 dB
+  the three gave 5.0%, 2.8% and 11.7%.
+* At 6 dB isolation sound alone barely separates neighbours. The answer there is a contact sensor or putting the
+  phone on the machine.
+* **Healthy sheds still get a machine named in 2.5-5% of cases** here. This simulation uses the 2-of-3 rule on one
+  detector; the live app also needs a second detector to agree ([FALSE_ALARMS.md](FALSE_ALARMS.md)), which is
+  not simulated here.
+* **Quiet faults** (the recordings as they are, not made louder) are caught 26-27% of the time before and
+  15-23% after (15 dB: 26.7% → 22.2%). This is the loudness detector's limit on DCASE faults, not the shed's.
+  docs/BENCHMARK.md has a stronger model (94.7 AUC), but it is not in the live app, and its score holds only for
+  machines whose own normal recordings were in its training.
 
 ## What is still open
 

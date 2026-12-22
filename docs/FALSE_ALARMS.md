@@ -36,11 +36,14 @@ alarm: it was trained on other machines' faults.
 5. **A change only one detector sees, kept up** (added 22 Dec 2026). A machine that only got louder never gets a
    second detector's backing, so until then it could never alarm, however loud (the flour-mill demo's recorded
    gearbox fault reached 10x its alarm level and only asked for re-recordings). Now 5 scored readings in a row at
-   1.5x or more, each a fresh recording the owner was asked for, alarm, and the message says only one view
-   changed: "if its load or speed changed on purpose, tell Dhadkan". **Not yet re-measured** on the machine-days
-   below: rerun `.\dev.ps1 false-alarms` on the Mac (the data is there). A healthy day would need 5 readings in
-   a row above 1.5x without a second detector, which the per-reading rates below make rare, but a planned load
-   change that the learned states do not cover is exactly that case.
+   1.5x or more, each a fresh recording the owner was asked for, alarm, and the machine's evidence says only one
+   view changed: "if its load or speed changed on purpose, tell Dhadkan". **Re-measured 22 Dec** on the
+   machine-days below, before and after this rule: false-alarm days unchanged in every group (unseen 0%,
+   speed change 0%, held-out 0.11%, selection 0%), faulty days caught unchanged or up (unseen 67.52 to 67.54,
+   speed change 79.17 to 79.42, held-out 62.08 to 63.11, selection 84.20). **This does not prove the rule safe:**
+   those days are shuffled recordings, and no healthy machine in them has more than 3 clips above 1.5x, so 5 in a
+   row almost cannot happen. The case that could go wrong is a planned load or speed change that lasts and that
+   the learned states do not cover. Testing it needs healthy recordings in time order, from a real machine.
 
 `server/health.py` applies this to every reading the baseline store scores (it stores the cross-check count per
 reading). The planner's `get_machine_health` answer keeps its shape; the cross-check reason appears in `evidence`.

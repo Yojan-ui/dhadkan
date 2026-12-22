@@ -1,7 +1,7 @@
 {
- "run_id": "20261222T072557Z",
+ "run_id": "20261222T081517Z",
  "what": "which-machine test (edge/attribute.py)",
- "shed": "SIMULATED: 7 real machines; tuning shed = 2 x 4 grid 3 m apart (seed 0); held-out sheds = random layouts in a 15 x 9 m shed, >= 2 m apart (seeds 1, 2), with their own machine levels, sensor gains, noise and fault draws",
+ "shed": "SIMULATED: 7 real machines; tuning shed = 2 x 4 grid 3 m apart (seed 0); the others = random layouts in a 15 x 9 m shed, >= 2 m apart, with their own levels, gains, noise and fault draws. checked = seeds 1, 2 (looked at while writing the rule); fresh = seeds 3, 4, 5 (first simulated after the rule was frozen). All sheds draw from the same recordings",
  "machines": [
   "fan/id_00",
   "fan/id_02",
@@ -1397,7 +1397,7 @@
    }
   }
  },
- "held_out": {
+ "checked": {
   "6": {
    "fault": {
     "before": {
@@ -1631,48 +1631,48 @@
    }
   }
  },
- "held_out_shipped_rule": {
+ "fresh": {
   "6": {
    "fault": {
     "before": {
-     "right_machine": 0.259,
-     "wrong_machine": 0.175,
+     "right_machine": 0.27,
+     "wrong_machine": 0.157,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     },
     "after": {
-     "right_machine": 0.056,
-     "wrong_machine": 0.044,
+     "right_machine": 0.145,
+     "wrong_machine": 0.033,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     }
    },
    "louder_fault": {
     "before": {
      "right_machine": 1.0,
-     "wrong_machine": 0.966,
+     "wrong_machine": 0.926,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     },
     "after": {
-     "right_machine": 0.73,
-     "wrong_machine": 0.122,
+     "right_machine": 0.861,
+     "wrong_machine": 0.248,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     }
    },
    "healthy": {
     "before": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
-     "any_named": 0.025,
-     "n": 80
+     "any_named": 0.05,
+     "n": 120
     },
     "after": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
-     "any_named": 0.025,
-     "n": 80
+     "any_named": 0.033,
+     "n": 120
     }
    },
    "shed_event": {
@@ -1680,57 +1680,57 @@
      "right_machine": 0.0,
      "wrong_machine": 0.0,
      "any_named": 1.0,
-     "n": 80
+     "n": 120
     },
     "after": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
      "any_named": 0.0,
-     "n": 80
+     "n": 120
     }
    }
   },
   "10": {
    "fault": {
     "before": {
-     "right_machine": 0.284,
-     "wrong_machine": 0.122,
+     "right_machine": 0.274,
+     "wrong_machine": 0.078,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     },
     "after": {
-     "right_machine": 0.194,
-     "wrong_machine": 0.022,
+     "right_machine": 0.204,
+     "wrong_machine": 0.041,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     }
    },
    "louder_fault": {
     "before": {
      "right_machine": 1.0,
-     "wrong_machine": 0.744,
+     "wrong_machine": 0.661,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     },
     "after": {
-     "right_machine": 0.994,
-     "wrong_machine": 0.206,
+     "right_machine": 0.993,
+     "wrong_machine": 0.176,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     }
    },
    "healthy": {
     "before": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
-     "any_named": 0.013,
-     "n": 80
+     "any_named": 0.075,
+     "n": 120
     },
     "after": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
-     "any_named": 0.013,
-     "n": 80
+     "any_named": 0.05,
+     "n": 120
     }
    },
    "shed_event": {
@@ -1738,57 +1738,57 @@
      "right_machine": 0.0,
      "wrong_machine": 0.0,
      "any_named": 1.0,
-     "n": 80
+     "n": 120
     },
     "after": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
      "any_named": 0.0,
-     "n": 80
+     "n": 120
     }
    }
   },
   "15": {
    "fault": {
     "before": {
-     "right_machine": 0.275,
-     "wrong_machine": 0.009,
+     "right_machine": 0.267,
+     "wrong_machine": 0.041,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     },
     "after": {
-     "right_machine": 0.209,
-     "wrong_machine": 0.003,
+     "right_machine": 0.222,
+     "wrong_machine": 0.03,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     }
    },
    "louder_fault": {
     "before": {
      "right_machine": 1.0,
-     "wrong_machine": 0.344,
+     "wrong_machine": 0.302,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     },
     "after": {
-     "right_machine": 1.0,
-     "wrong_machine": 0.089,
+     "right_machine": 0.998,
+     "wrong_machine": 0.065,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     }
    },
    "healthy": {
     "before": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
-     "any_named": 0.0,
-     "n": 80
+     "any_named": 0.058,
+     "n": 120
     },
     "after": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
-     "any_named": 0.0,
-     "n": 80
+     "any_named": 0.05,
+     "n": 120
     }
    },
    "shed_event": {
@@ -1796,57 +1796,57 @@
      "right_machine": 0.0,
      "wrong_machine": 0.0,
      "any_named": 1.0,
-     "n": 80
+     "n": 120
     },
     "after": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
      "any_named": 0.0,
-     "n": 80
+     "n": 120
     }
    }
   },
   "25": {
    "fault": {
     "before": {
-     "right_machine": 0.28,
-     "wrong_machine": 0.011,
+     "right_machine": 0.265,
+     "wrong_machine": 0.035,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     },
     "after": {
-     "right_machine": 0.225,
-     "wrong_machine": 0.011,
+     "right_machine": 0.233,
+     "wrong_machine": 0.035,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     }
    },
    "louder_fault": {
     "before": {
      "right_machine": 1.0,
-     "wrong_machine": 0.0,
+     "wrong_machine": 0.035,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     },
     "after": {
-     "right_machine": 1.0,
-     "wrong_machine": 0.0,
+     "right_machine": 0.998,
+     "wrong_machine": 0.022,
      "any_named": 0.0,
-     "n": 360
+     "n": 540
     }
    },
    "healthy": {
     "before": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
-     "any_named": 0.0,
-     "n": 80
+     "any_named": 0.033,
+     "n": 120
     },
     "after": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
-     "any_named": 0.0,
-     "n": 80
+     "any_named": 0.025,
+     "n": 120
     }
    },
    "shed_event": {
@@ -1854,16 +1854,16 @@
      "right_machine": 0.0,
      "wrong_machine": 0.0,
      "any_named": 1.0,
-     "n": 80
+     "n": 120
     },
     "after": {
      "right_machine": 0.0,
      "wrong_machine": 0.0,
      "any_named": 0.0,
-     "n": 80
+     "n": 120
     }
    }
   }
  },
- "seconds": 254.7
+ "seconds": 246.0
 }
