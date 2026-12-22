@@ -18,8 +18,8 @@ Render rebuilds it on every merge. Free plan, so the first visit after a quiet s
 ![The home screen during Demo mode: Loom 4 in the Alert group on the left, the loom glowing in the 3D factory, and its panel with the owner's visit request in Hindi, Haan / Nahi, and live sound](docs/screenshots/readme/demo-alarm.jpg)
 
 *Demo mode on the home screen. Loom 4's motor bearing is a real bearing that failed on the NASA IMS test
-rig (test 2, bearing 1), replayed as this loom in our demo factory. The other 11 machines are still
-learning their normal, so they raise no alarms.*
+rig (test 2, bearing 1), replayed as this loom in our demo factory. The other 11 machines are healthy
+or still learning their normal, so they raise no alarms.*
 
 ## Contents
 
