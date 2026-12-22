@@ -6,10 +6,33 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { store, type Factory, type LiveEvent, type Machine, type Route as R } from "../api";
 import { C, fmtClock, inr } from "../theme";
-import { ease, useKeyed } from "./fx";
+import { useKeyed } from "./fx";
 import { Label } from "./labels";
+import { box, model, tint } from "./Life";
 import { basePoint, roadPoint, shedCenter } from "./layout";
 
+/** The technician's van, facing +x. */
+const VAN = model(
+  box(-0.06, 0.2, 0, 0.46, 0.2, 0.27, "#DDD6C6"),
+  box(-0.1, 0.33, 0, 0.36, 0.08, 0.25, "#DDD6C6"),
+  box(0.21, 0.16, 0, 0.12, 0.12, 0.26, "#DDD6C6"), // bonnet
+  box(0.1, 0.32, 0, 0.09, 0.08, 0.235, "#26221F"), // windscreen
+  box(-0.06, 0.19, 0, 0.462, 0.045, 0.274, "#C9581A"), // stripe
+  box(0.272, 0.12, 0, 0.02, 0.05, 0.27, "#2A2724"), // bumpers
+  box(-0.295, 0.12, 0, 0.02, 0.05, 0.27, "#2A2724"),
+  ...[-0.09, 0.09].map((z) => box(-0.1, 0.4, z, 0.4, 0.012, 0.014, "#8E8B84")), // ladder on the roof
+  ...[-0.24, -0.12, 0, 0.08].map((x) => box(x, 0.4, 0, 0.012, 0.012, 0.18, "#8E8B84")),
+  ...[-0.19, 0.16].flatMap((x) =>
+    [-0.125, 0.125].map((z) =>
+      tint(
+        new THREE.CylinderGeometry(0.062, 0.062, 0.045, 16).rotateX(Math.PI / 2).translate(x, 0.066, z),
+        "#1C1A18",
+      ),
+    ),
+  ),
+);
+const DRIVE_S = 1.9, // one leg, then a stop at the gate
+  PAUSE_S = 0.9;
 const LEG_S = 0.3; // seconds to draw one leg (legs draw one after another)
 const OUT_LANE = -0.35,
   BACK_LANE = 0.4;
@@ -99,14 +122,24 @@ export function useRoute(
   return stops.length < 2 ? null : { stops, path, at, born, drive };
 }
 
-export function RouteLabels({ plan, reduced }: { plan: RoutePlan; reduced: boolean }) {
+export function RouteLabels({
+  plan,
+  reduced,
+  short = false,
+}: {
+  plan: RoutePlan;
+  reduced: boolean;
+  /** phones: the stop's number alone, so the labels never pile up on each other */
+  short?: boolean;
+}) {
   const legs = plan.stops.length - 1;
   const now = performance.now() / 1000;
   return (
     <>
       {plan.stops.map(
         (s, i) =>
-          s.label && (
+          s.label &&
+          !(short && s.num === null) && (
             <Label
               key={`${i}-${s.label}`}
               at={
@@ -121,13 +154,17 @@ export function RouteLabels({ plan, reduced }: { plan: RoutePlan; reduced: boole
               <div
                 className={`stop appear ${s.hot ? "stop-hot" : ""}`}
                 style={{
+                  // the base is at the left edge of the picture: its label runs to the right of it
+                  ...(s.num === null && { position: "relative", left: "50%", paddingLeft: 8 }),
                   animationDelay: `${reduced ? 0 : Math.max(0, plan.born + plan.at[i] * LEG_S * legs - now)}s`,
                 }}
               >
                 {s.num !== null && <span className="stop-num mono">{s.num}</span>}
-                <span className="mono" style={{ whiteSpace: "pre" }}>
-                  {s.label}
-                </span>
+                {!short && (
+                  <span className="mono" style={{ whiteSpace: "pre" }}>
+                    {s.label}
+                  </span>
+                )}
               </div>
             </Label>
           ),
@@ -135,6 +172,19 @@ export function RouteLabels({ plan, reduced }: { plan: RoutePlan; reduced: boole
     </>
   );
 }
+
+/** The line, its soft edge, and the van. */
+export const routeMaterials = (): THREE.Material[] => [
+  new THREE.MeshBasicMaterial({ color: C.accent, toneMapped: false }),
+  new THREE.MeshBasicMaterial({
+    color: C.accent,
+    transparent: true,
+    opacity: 0.2,
+    depthWrite: false,
+    toneMapped: false,
+  }),
+  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1 }),
+];
 
 export function RouteMesh({ plan, reduced }: { plan: RoutePlan; reduced: boolean }) {
   const { stops, path, at, born, drive } = plan;
@@ -153,18 +203,8 @@ export function RouteMesh({ plan, reduced }: { plan: RoutePlan; reduced: boolean
     },
     [core, glow],
   );
-  const coreMat = useMemo(() => new THREE.MeshBasicMaterial({ color: C.accent, toneMapped: false }), []);
-  const glowMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: C.accent,
-        transparent: true,
-        opacity: 0.2,
-        depthWrite: false,
-        toneMapped: false,
-      }),
-    [],
-  );
+  const [coreMat, glowMat, vanMat] = useMemo(routeMaterials, []);
+  useEffect(() => () => [coreMat, glowMat, vanMat].forEach((m) => m.dispose()), [coreMat, glowMat, vanMat]);
   const marker = useRef<THREE.Group>(null);
   const numbered = stops.map((s, i) => (s.num !== null ? i : -1)).filter((i) => i >= 0);
 
@@ -188,10 +228,11 @@ export function RouteMesh({ plan, reduced }: { plan: RoutePlan; reduced: boolean
         let t = now - drive;
         let from = 0;
         for (const i of numbered) {
-          const dur = 0.3,
-            pause = 0.25;
+          const dur = DRIVE_S,
+            pause = PAUSE_S;
           if (t < dur) {
-            u = at[from] + (at[i] - at[from]) * ease(t / dur);
+            const k = t / dur;
+            u = at[from] + (at[i] - at[from]) * k * k * (3 - 2 * k); // pulls away and brakes gently
             break;
           }
           t -= dur;
@@ -235,14 +276,7 @@ export function RouteMesh({ plan, reduced }: { plan: RoutePlan; reduced: boolean
         <meshBasicMaterial color={C.accent} toneMapped={false} />
       </instancedMesh>
       <group ref={marker}>
-        <mesh position={[0, 0.3, 0]} castShadow>
-          <boxGeometry args={[0.5, 0.28, 0.3]} />
-          <meshStandardMaterial color="#E9E7E2" roughness={0.5} />
-        </mesh>
-        <mesh position={[0, 0.5, 0]}>
-          <boxGeometry args={[0.28, 0.14, 0.26]} />
-          <meshStandardMaterial color={C.accent} roughness={0.5} />
-        </mesh>
+        <mesh geometry={VAN} material={vanMat} castShadow dispose={null} />
       </group>
     </group>
   );

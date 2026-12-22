@@ -22,12 +22,13 @@ import * as THREE from "three";
 import { post, usePlant, type Machine, type Meta, type State } from "../api";
 import { C, inr, twinState, twinWords } from "../theme";
 import { CameraRig, type Goal, type View } from "./CameraRig";
-import { ArcLabels, Contagion, useArcs } from "./Contagion";
+import { ArcLabels, Contagion, arcMaterial, useArcs } from "./Contagion";
 import { Conveyors } from "./Conveyors";
 import { useKeyed } from "./fx";
-import { Decor } from "./Decor";
+import { Decor, Lamps } from "./Decor";
 import { Ground } from "./Ground";
 import { Inside } from "./Inside";
+import { Guard, Warm, useWarm } from "./Keep";
 import { Label, LabelProjector } from "./labels";
 import { Life } from "./Life";
 import { PlantMesh } from "./Plant";
@@ -36,8 +37,9 @@ import { STEPS, Tour } from "./Tour";
 import { daysShort } from "../ui/Attention";
 import { SHED, TOP, estateExtent, machinePositions, shedCenter } from "./layout";
 import { Machines } from "./Machines";
+import { Rig, slots } from "./rig";
 import { Rings } from "./Rings";
-import { RouteLabels, RouteMesh, useRoute } from "./Route";
+import { RouteLabels, RouteMesh, routeMaterials, useRoute } from "./Route";
 import { Sensors } from "./Sensors";
 import { StackLights } from "./StackLights";
 import { Atmosphere } from "./Atmosphere";
@@ -220,6 +222,9 @@ export default function Scene({
   const pos = useKeyed(machines.map((m) => m.id + m.factory).join(), () =>
     machinePositions(factories, machines),
   );
+  // the numbers that drive every moving piece (scene/rig.ts); a new one only when the plant outgrows it
+  const rigSize = Math.max(16, Math.ceil(slots(machines.length, n).count / 16) * 16);
+  const rig = useMemo(() => new Rig(rigSize), [rigSize]);
   const goal = useMemo(() => goalFor(view, meta, pos, aspect), [view, meta, pos, aspect]);
   const selected = view.kind === "machine" ? view.id : null;
   // the fog starts just past what the camera frames: a phone held upright sits twice as far back, and a fixed
@@ -229,6 +234,10 @@ export default function Scene({
   const noPost = lite || new URLSearchParams(location.search).has("nopost"); // debug: measure the scene alone
   const statsEl = useRef<HTMLDivElement>(null);
   const arcs = useArcs();
+  // bumped when the graphics card drops the view: a new canvas is built in its place (see Keep.tsx)
+  const [life, setLife] = useState(0);
+  const relive = useCallback(() => setTimeout(() => setLife((k) => k + 1), 250), []);
+  const warm = useWarm(() => [...routeMaterials(), arcMaterial(true)]);
   const plan = useRoute(state.route, factories, machines, meta.technician.day_start, reduced);
   const inMachine = view.kind === "machine";
   const ext = estateExtent(n);
@@ -295,6 +304,7 @@ export default function Scene({
   return (
     <div className="scene" ref={wrap}>
       <Canvas
+        key={life}
         resize={{ debounce: { scroll: 50, resize: 150 } }} // resize once, not every frame (a resize clears the canvas)
         shadows={lite ? false : "percentage"}
         flat
@@ -304,6 +314,7 @@ export default function Scene({
         onPointerMissed={() => onHover(null)}
         style={{ background: BG }}
       >
+        <Guard onLost={relive} />
         <color attach="background" args={[BG]} />
         <fog attach="fog" args={[BG, fogNear, fogNear + 50]} />
         <Environment resolution={256} frames={1} environmentIntensity={0.55}>
@@ -340,9 +351,9 @@ export default function Scene({
           color="#fff1dc"
           castShadow
           shadow-mapSize={[2048, 2048]}
-          shadow-bias={-0.0004}
-          shadow-normalBias={0.02}
-          shadow-radius={6}
+          shadow-bias={-0.0006}
+          shadow-normalBias={0.045} // as wide as the soft edge, or surfaces speckle themselves with shadow
+          shadow-radius={2}
           shadow-camera-left={-(ext.maxX - ext.minX) / 2 - 3}
           shadow-camera-right={(ext.maxX - ext.minX) / 2 + 3}
           shadow-camera-top={10}
@@ -355,12 +366,15 @@ export default function Scene({
 
         <Ground n={n} />
         <Decor n={n} />
+        <Lamps n={n} show={view.kind === "cluster"} reduced={reduced} />
         <Selection>
           <Machines
             machines={machines}
             factories={factories}
             pos={pos}
             rpm={meta.nominal_rpm ?? {}}
+            rig={rig}
+            lite={lite}
             hover={hover}
             selected={selected}
             reduced={reduced}
@@ -392,8 +406,8 @@ export default function Scene({
             </EffectComposer>
           )}
         </Selection>
-        <Rings machines={machines} pos={pos} reduced={reduced} />
-        <Conveyors factories={factories} machines={machines} reduced={reduced} />
+        <Rings machines={machines} pos={pos} reduced={reduced} lite={lite} />
+        <Conveyors factories={factories} machines={machines} reduced={reduced} rig={rig} lite={lite} />
         <Sensors
           machines={machines}
           factories={factories}
@@ -403,7 +417,7 @@ export default function Scene({
         />
         {/* three extra lights make every surface's shader heavier: phones show alerts with the rings alone */}
         {!lite && <AlertLights machines={machines} pos={pos} reduced={reduced} />}
-        <StackLights machines={machines} pos={pos} />
+        <StackLights machines={machines} factories={factories} pos={pos} rig={rig} lite={lite} />
         <Atmosphere n={n} show={!lowFx} />
         {plantData && (
           <PlantMesh
@@ -413,12 +427,14 @@ export default function Scene({
             pos={pos}
             reduced={reduced}
             show={showLinks}
-            overhead={view.kind === "cluster"}
+            rig={rig}
+            lite={lite}
             focus={focus}
             cascade={cascade}
           />
         )}
-        <Life factories={factories} machines={machines} pos={pos} reduced={reduced} />
+        <Life factories={factories} machines={machines} pos={pos} reduced={reduced} lite={lite} />
+        <Warm materials={warm} lite={lite} />
         <group visible={!inMachine}>
           <Contagion arcs={arcs} machines={machines} pos={pos} reduced={reduced} />
           {plan && <RouteMesh plan={plan} reduced={reduced} />}
@@ -433,7 +449,7 @@ export default function Scene({
           maxDistance={90}
           rotateSpeed={touch ? 0.6 : 1}
         />
-        <CameraRig goal={goal} view={view} reduced={reduced} />
+        <CameraRig goal={goal} view={view} reduced={reduced} resumed={life > 0} />
         <LabelProjector />
         {debug && <Stats out={statsEl} />}
       </Canvas>
@@ -442,10 +458,17 @@ export default function Scene({
           factories.map((f, i) => {
             const c = shedCenter(i, n);
             return (
-              <Label key={f.id} at={[c.x, SHED.roof + 1.9, 0]} className="pin-click" occlude>
+              <Label
+                key={f.id}
+                // upright phones: at the back of the shed, clear of the tags on its machines
+                at={[c.x, SHED.roof + 1.9, lite && aspect < 0.9 ? -SHED.d / 2 - 0.6 : 0]}
+                className="pin-click"
+                occlude
+              >
                 <button className="shed-label" onClick={() => onView({ kind: "shed", factory: f.id })}>
                   <span className="sl-name">
-                    <span className="mono accent-soft">{f.id}</span> {f.name}
+                    <span className="mono accent-soft">{f.id}</span>{" "}
+                    {lite && aspect < 0.9 && view.kind === "cluster" ? f.name.split(" ")[0] : f.name}
                   </span>
                   {atRisk[f.id] > 0 && <small className="accent mono">{inr(atRisk[f.id])} at risk</small>}
                 </button>
@@ -511,7 +534,7 @@ export default function Scene({
             ) : null,
           )}
         {!inMachine && <ArcLabels arcs={arcs} machines={machines} pos={pos} reduced={reduced} />}
-        {!inMachine && plan && <RouteLabels plan={plan} reduced={reduced} />}
+        {!inMachine && plan && <RouteLabels plan={plan} reduced={reduced} short={lite && aspect < 0.9} />}
       </div>
       <div className="scene-tools">
         {view.kind !== "cluster" && (
@@ -596,19 +619,21 @@ export default function Scene({
           onEnd={endTour}
         />
       )}
-      <div className="twin-legend small" aria-label="ring colours">
-        <span className="tl tl-normal">normal</span>
-        <span className="tl tl-watch">watch</span>
-        <span className="tl tl-alert">alert</span>
-        <span className="tl tl-offline">stopped / no signal</span>
-        <span className="tl tl-learning">learning</span>
-      </div>
-      <div
-        className="sim-chip small"
-        title="The plant layout, utilities and people are simulated; machine sounds are real public recordings (DCASE, MIMII, NASA IMS)"
-      >
-        <i />
-        SIMULATED plant · real recordings
+      <div className="scene-foot">
+        <div className="twin-legend small" aria-label="ring colours">
+          <span className="tl tl-normal">normal</span>
+          <span className="tl tl-watch">watch</span>
+          <span className="tl tl-alert">alert</span>
+          <span className="tl tl-offline">stopped / no signal</span>
+          <span className="tl tl-learning">learning</span>
+        </div>
+        <div
+          className="sim-chip small"
+          title="The plant layout, utilities and people are simulated; machine sounds are real public recordings (DCASE, MIMII, NASA IMS)"
+        >
+          <i />
+          SIMULATED plant · real recordings
+        </div>
       </div>
       {debug && <div ref={statsEl} className="stats mono" data-testid="stats" />}
     </div>

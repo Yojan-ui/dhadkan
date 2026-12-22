@@ -2,7 +2,7 @@
 // left column and the phone's list are the same groups in the same order. Click a row to fly to it.
 import type { Alert, Factory, Machine, Message, Meta, State } from "../api";
 import { fmtClock, inr } from "../theme";
-import { HealthRing } from "./bits";
+import { HealthRing, Trend } from "./bits";
 import { alertWord } from "./Diagnosis";
 
 const RANK: Record<string, number> = { alarm: 0, early_match: 0, watch: 1, ok: 2, learning: 2, no_data: 3 };
@@ -106,6 +106,7 @@ function Row({
 }) {
   const note = told(alert, open);
   const days = daysShort(m);
+  const trend = groupOf(m) === "alert" || groupOf(m) === "watch"; // the quiet ones stay quiet
   return (
     <li>
       <button
@@ -119,6 +120,7 @@ function Row({
         <span className="arow-main">
           <span className="arow-name">
             <b>{m.name}</b> <span className="muted">{factory?.name.split(" ")[0]}</span>
+            {trend && <Trend m={m} />}
           </span>
           <span className="arow-why">{shortReason(m)}</span>
           {note && (

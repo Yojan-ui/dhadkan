@@ -163,7 +163,7 @@
 }
 .mt-stage-ui input[type="range"] {
   width: 160px;
-  accent-color: var(--cyan);
+  accent-color: var(--ink);
 }
 .mt-legend {
   margin: 0;

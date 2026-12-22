@@ -18,7 +18,7 @@ import {
 import { ApprovalCard } from "./ApprovalBar";
 import { daysShort, shortReason } from "./Attention";
 import { DiagnosisBlock } from "./Diagnosis";
-import { HealthRing, Spectro2D, Tabs } from "./bits";
+import { HealthRing, ScoreTrace, Spectro2D, Tabs } from "./bits";
 import { ExplainCard } from "./Explain";
 import { ForecastBlock } from "./Forecast";
 import { PapersBlock } from "./Papers";
@@ -166,7 +166,8 @@ export function MachinePanel({
               </span>
             </div>
             <Spectro2D m={m} height={flat ? 110 : 84} hotBands={hotBands} />
-            <div className="tiny muted">time → · pitch ↑ · orange = far from its own normal</div>
+            <ScoreTrace m={m} />
+            <div className="tiny muted">High pitch on top. Line = its score, dashed = its alarm level.</div>
             <div className="btn-row">
               <button className="btn" onClick={() => sound("live")}>
                 {past ? "Play that reading" : "Play live"}

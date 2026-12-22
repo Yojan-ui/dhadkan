@@ -98,14 +98,13 @@ these fields only:
 
 | visual | backend field | rule |
 |---|---|---|
-| ring colour | `status`, `operating` | green normal, amber watch, orange alert (alarm or registry match), dashed grey stopped / no signal / no reading, blue-grey learning (`theme.twinState`) |
+| ring colour | `status`, `operating` | green normal, amber watch, orange alert (alarm or registry match), dashed grey stopped / no signal / no reading, sand learning (`theme.twinState`) |
 | ring fill | `risk3` | share of its own alarm level, on watch and alert |
-| ring pulse | state | faint breathing (normal), gentle wave (watch), stronger wave every 1.6 s (alert), none (offline) |
 | pulleys, fans, impellers, belts, mill feeder | `operating.running` | turn at the type's assumed nameplate rpm; a confirmed stop (`running: false`) spins them down over ~2 s; a lost sensor (`running: null`) keeps the last known state and the label says "no signal · last HH:MM" |
 | shake | live frame `risk` | only while running; no live frame for a stopped or silent machine |
-| sound ripples | live frame `energy` | only from live readings |
-| sensor LED | `operating.sensor`, `latest.tick` | green with a flash on each new reading; dim when nothing new (stopped); dark when lost |
-| gateway LED (per bay) | `link.up` | green; amber blinking while the link is down and readings wait in the outbox |
+| dial on each control station | live frame `risk` | the needle follows the live score; the red part starts at the alarm level |
+| sensor LED | `operating.sensor`, `latest.tick` | steady green; dim when nothing new (stopped); dark when lost |
+| gateway LED (per bay) | `link.up` | green; steady amber while the link is down and readings wait in the outbox |
 | conveyor | `operating.running` of the bay's machines | runs while any machine in the bay runs |
 | labels | `name`, `twinWords` | risk as "0.89× alarm", never a health %; "simulated" when a demo control set the state |
 
@@ -116,10 +115,19 @@ sets is flagged `simulated` until restored. There is no temperature sensor in Dh
 
 Camera: left drag rotates, right drag pans, the wheel zooms (OrbitControls with damping); click flies to a
 machine, double click flies closer, *Whole factory view* (or Esc) returns. A slow sway runs only after 8 s
-without input, and the factory never spins. Rendering: one instanced mesh per part type (76 draw calls,
-~73k triangles for 3 bays and 12 machines); `PerformanceMonitor` lowers the pixel ratio, then ambient
-occlusion, if the frame rate falls. Measured 54-57 fps on this Mac with and without a 4x CPU throttle
-(`?debug`); not measured on a low-end laptop.
+without input, and the factory never spins. Nothing on the floor blinks, by the owner's request.
+
+Motion (`scene/rig.ts`): every piece is an instance that is placed once and carries what it does (slides, turns,
+swings, opens with the airflow, follows the score). Each frame the page sends a few numbers per machine and the
+vertex shader moves every piece, so more detail costs the page nothing extra. To add a moving part, give it a
+`mo` in `scene/layout.ts`; the close-up (`machine/MachineModel.tsx`) uses the same parts and `pose()`. Rates are
+in hundredths, so every angle lands on a whole turn when it wraps. Rules that keep the picture still: the canvas
+is never resized or re-scaled live, no shader is built at the moment of an alert (`Warm` in `scene/Keep.tsx`),
+no detail thinner than a pixel, and a canvas the browser takes away is built again (`Guard`, same file).
+Measured in a headless
+browser at 1512x860, three runs of each build in turns: 2.0 to 2.7 ms of page work per frame (2.6 to 3.5 ms before
+the rig), 5 KB sent to the graphics card per frame (52 KB before), 269 draw calls, 0.97 M triangles over all passes
+(0.66 M before). `?debug` shows the frame rate on a real screen.
 
 ## Command centre and agents (2026-11-16)
 

@@ -373,6 +373,14 @@ h3 {
   border-radius: 4px;
   background: #25272b;
 }
+.score-trace {
+  display: block;
+  width: 100%;
+}
+.trend {
+  float: right;
+  margin-left: 8px;
+}
 
 .approval {
   position: absolute;
@@ -630,6 +638,9 @@ select.input {
   border: 1px solid var(--rule);
   border-radius: 6px;
   padding: 8px 10px;
+}
+input[type="range"] {
+  accent-color: var(--ink);
 }
 .tm-range {
   width: 100%;
@@ -1761,9 +1772,22 @@ body:has(.lite) {
   background: #f2efe9;
   color: #0b0a09;
 }
-.twin-legend {
+/* legend left, "simulated" right; when the scene is narrow the second one moves above instead of over the first */
+.scene-foot {
+  position: absolute;
   left: 14px;
+  right: 14px;
   bottom: 14px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  pointer-events: none;
+}
+.twin-legend {
+  position: static;
   gap: 14px;
   padding: 7px 12px;
   border: 1px solid rgba(255, 255, 255, 0.07);
@@ -1772,10 +1796,6 @@ body:has(.lite) {
   backdrop-filter: blur(10px);
 }
 .sim-chip {
-  position: absolute;
-  bottom: 14px;
-  right: 14px;
-  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1906,7 +1926,11 @@ body:has(.lite) {
   padding: 8px 12px;
   min-height: 36px;
 }
+.phone-3d .scene-foot {
+  display: contents;
+}
 .phone-3d .twin-legend {
+  position: absolute;
   left: 10px;
   right: 10px;
   bottom: 10px;
@@ -1917,6 +1941,8 @@ body:has(.lite) {
   justify-content: center;
 }
 .phone-3d .sim-chip {
+  position: absolute;
+  z-index: 3;
   top: 58px;
   bottom: auto;
   right: 10px;

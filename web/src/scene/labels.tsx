@@ -16,10 +16,24 @@ interface Anchor {
   /** consecutive occlusion checks that disagreed with `hidden` */
   flip: number;
   out: boolean;
+  /** where it was last drawn (px) */
+  x: number;
+  y: number;
 }
 const anchors = new Map<object, Anchor>();
-/** Meshes that can hide labels (registered by the scene). */
-export const occluders = new Set<THREE.Object3D>();
+/** Solid boxes that can hide labels (walls, machines, tanks), registered by the scene. Testing a few dozen boxes
+ * costs nothing; tracing a ray against every bolt and beam on the floor was a small stutter four times a second. */
+export const solids = new Map<object, THREE.Box3[]>();
+const _hit = new THREE.Vector3();
+function blocked(ray: THREE.Ray, reach: number) {
+  for (const boxes of solids.values())
+    for (const b of boxes) {
+      if (b.containsPoint(ray.origin)) continue;
+      const p = ray.intersectBox(b, _hit);
+      if (p && p.distanceToSquared(ray.origin) < reach * reach) return true;
+    }
+  return false;
+}
 
 export function Label({
   at,
@@ -40,7 +54,16 @@ export function Label({
     const el = ref.current;
     if (!el) return;
     const key = {};
-    anchors.set(key, { p: new THREE.Vector3(x, y, z), el, occlude, hidden: false, flip: 0, out: true });
+    anchors.set(key, {
+      p: new THREE.Vector3(x, y, z),
+      el,
+      occlude,
+      hidden: false,
+      flip: 0,
+      out: true,
+      x: NaN,
+      y: NaN,
+    });
     return () => {
       anchors.delete(key);
     };
@@ -57,7 +80,7 @@ const FLIP_CHECKS = 15; // ~1 s at 60 fps (a check every 4th frame)
 export function LabelProjector() {
   const { camera, size } = useThree();
   const v = useRef(new THREE.Vector3()).current;
-  const ray = useRef(new THREE.Raycaster()).current;
+  const ray = useRef(new THREE.Ray()).current;
   const frame = useRef(0);
   useFrame(() => {
     const check = frame.current++ % 4 === 0; // occlusion every 4th frame is plenty
@@ -71,16 +94,21 @@ export function LabelProjector() {
         a.el.style.visibility = off ? "hidden" : "visible";
       }
       if (off) continue;
-      a.el.style.transform = `translate(${((v.x + 1) / 2) * size.width}px, ${((1 - v.y) / 2) * size.height}px) translate(-50%, -100%)`;
-      if (a.occlude && check && occluders.size) {
-        const dir = a.p.clone().sub(camera.position);
-        const dist = dir.length();
-        ray.set(camera.position, dir.normalize());
-        ray.far = dist - 0.3;
-        const blocked = ray.intersectObjects([...occluders], false).length > 0;
-        a.flip = blocked === a.hidden ? 0 : a.flip + 1;
+      const x = ((v.x + 1) / 2) * size.width,
+        y = ((1 - v.y) / 2) * size.height;
+      if (!(Math.abs(x - a.x) < 0.05 && Math.abs(y - a.y) < 0.05)) {
+        a.x = x;
+        a.y = y;
+        a.el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) translate(-50%, -100%)`;
+      }
+      if (a.occlude && check && solids.size) {
+        const dist = camera.position.distanceTo(a.p);
+        ray.origin.copy(camera.position);
+        ray.direction.subVectors(a.p, camera.position).divideScalar(dist);
+        const behind = blocked(ray, dist - 0.3);
+        a.flip = behind === a.hidden ? 0 : a.flip + 1;
         if (a.flip >= FLIP_CHECKS) {
-          a.hidden = blocked;
+          a.hidden = behind;
           a.flip = 0;
           a.el.style.opacity = a.hidden ? "0" : "1";
         }
