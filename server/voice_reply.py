@@ -347,6 +347,10 @@ class VoiceReplies:
 
     def _send(self, a: dict[str, Any], keys: list[str], kw: dict[str, Any], kind: str) -> dict[str, Any]:
         lang = a["lang"]
+        if kw.get("typed"):  # the owner sees their own typed words: no "I heard", and no voice note
+            body = " ".join(say(k, lang, **kw) for k in keys if k != "heard")
+            return self.a.notifier.send(machine=a["machine"], factory=a["factory"], severity=a["severity"],
+                                        to=a["to_phone"], lang=lang, body=body, kind=kind, parent=a["id"])  # fmt: skip
         body = " ".join(say(k, lang, **kw) for k in keys)
         spoken_lang = "hi" if lang == "hi_latn" else lang
         spoken_kw = {**kw, "machine": self._name(a["machine"], spoken_lang),
@@ -365,8 +369,10 @@ class VoiceReplies:
         stt: dict[str, Any],
         second_opinion: Any = None,
     ) -> dict[str, Any] | None:
-        """The owner's voice note `text` on open alert `a`. Returns None when it is not an answer (a question or
+        """The owner's voice note `text` (or, engine "typed", their own typed words) on open alert `a`. Returns None when it is not an answer (a question or
         a sound description: the caller takes its usual path)."""
+        from .ask.chat import asks
+
         lang = a["lang"]
         u = understand(text, lang, heard)
         if u["intent"] == "unclear" and second_opinion is not None:  # cloud STT, if the operator opted in
@@ -383,8 +389,11 @@ class VoiceReplies:
         if u["intent"] in ("question", "sound"):
             return None
         mid, sev = a["machine"], a["severity"]
-        kw = {"heard": text.strip()[:200], "machine": self._name(mid, lang)}
+        typed = stt.get("engine") == "typed"
+        tag = "" if typed else "[voice] "
+        kw = {"heard": text.strip()[:200], "machine": self._name(mid, lang), "typed": typed}
         pend = self.pending(phone, a["id"])
+        question = asks(text, lang)  # "should I really call him?" is no confirmation
         intent, when = u["intent"], u["when"] or (pend or {}).get("when_")
         act: str | None = (
             None  # what Dhadkan did: booked | later | asked_book | asked_later | asked_again | ...
@@ -394,11 +403,11 @@ class VoiceReplies:
             self._stop(phone, a, text)
             sent = self._send(a, ["heard", "stop"], kw, "voice_reply")
             act = "explained_stop"
-        elif pend and pend["intent"] == "book" and intent == "book":
+        elif pend and pend["intent"] == "book" and intent == "book" and not question:
             act = "booked"
         elif pend and pend["intent"] == "later" and intent == "later":
             act = "later"
-        elif pend and pend["intent"] == "later" and intent == "book" and u["call"]:
+        elif pend and pend["intent"] == "later" and intent == "book" and u["call"] and not question:
             act = "booked"  # "haan, bulao" in answer to "sure you do not want a mechanic?"
         elif intent == "book":
             self._ask(phone, a, "book", when, text, 1)
@@ -427,15 +436,15 @@ class VoiceReplies:
 
         if act in ("booked", "later"):
             self._clear(phone)
-            label = f"[voice] {text.strip()[:160]}" + (" (confirmed)" if pend else "")
+            label = f"{tag}{text.strip()[:160]}" + (" (confirmed)" if pend else "")
             got = self.a.on_reply(phone, label, choice="book" if act == "booked" else "later",
-                                  extra={"voice": True, "when": when, "heard_by": stt.get("engine"),
+                                  extra={"voice": not typed, "when": when, "heard_by": stt.get("engine"),
                                          "intent_source": u["source"]})  # fmt: skip
             if got is None:
                 return {"alert": a["id"], "voice_reply": act, "error": "alert already answered"}
             sent = self._send(a, ["booked" if act == "booked" else "later_done"], kw, "voice_reply")
         self.a.notifier.db.execute(
-            "UPDATE alerts SET last_reply=? WHERE id=?", (f"[voice] {text[:200]}", a["id"])
+            "UPDATE alerts SET last_reply=? WHERE id=?", (f"{tag}{text[:200]}", a["id"])
         )
         self.a.notifier.db.commit()
         self.a.live.event("owner_voice_reply", machine=mid, text=text, intent=intent, when=when, did=act,

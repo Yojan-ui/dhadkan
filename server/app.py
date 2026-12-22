@@ -18,11 +18,13 @@ rules agent once B-F1 matches (or after 20 readings).
 
 import asyncio
 import base64
+import hashlib
 import io
 import json
 import re
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timedelta
@@ -1252,9 +1254,17 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             tasks["loop"] = asyncio.create_task(hub.loop())
         if public.on() and public.reset_minutes() > 0:
             tasks["public_reset"] = asyncio.create_task(public_reset_loop())
+        if stream:  # load what the first question needs before somebody asks it (a small server takes long)
+            threading.Thread(target=warm_ask, daemon=True).start()
         yield
         for t in tasks.values():
             t.cancel()
+
+    def warm_ask() -> None:
+        from .ask import answer
+
+        with suppress(Exception):  # a question will load it, and say what is wrong
+            answer(live, "How is Loom 4?", client=False)
 
     app = FastAPI(title="Dhadkan live", lifespan=lifespan)
     app.state.live = live
@@ -1706,18 +1716,61 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         machine: str | None = Field(default=None, max_length=12)  # the open panel's, or the last answer's
         topic: str | None = Field(default=None, max_length=40)  # the last answer's topic
         pick: str | None = Field(default=None, max_length=40)  # the id of a pressed question
+        say_in: str | None = Field(default=None, pattern="^(" + "|".join(diagnosis.LANGS) + ")$")  # the chosen language
 
     @app.post("/api/agent/ask")
     async def agent_ask(body: AskIn, request: Request) -> dict[str, Any]:
         """Ask Dhadkan (server/ask): an answer with what it rests on, or "I don't know". Read-only: it books, sends and
         writes nothing, so a visitor of the public site may use it; a visitor never sees a policy or phone number.
+        `say`: the same answer for the ear, in letters a voice can read, and its id for /api/agent/ask/voice.
         """
-        from .ask import answer
-
         role = auth.current(request)["role"]
-        ctx = {"machine": body.machine, "topic": body.topic}
-        out = await asyncio.to_thread(answer, live, body.text, body.lang, ctx, role, None, body.pick)
+        out = await asyncio.to_thread(ask_answer, body, role)
         return {k: v for k, v in out.items() if k != "trace"}
+
+    # what may be read aloud: only answers given here, never a visitor's own text (a hosted voice costs money)
+    said: OrderedDict[str, tuple[str, str]] = OrderedDict()
+
+    def ask_answer(body: AskIn, role: str) -> dict[str, Any]:
+        from . import voice
+        from .ask import World, answer
+
+        ctx = {"machine": body.machine, "topic": body.topic}
+        how: dict[str, Any] = {"context": ctx, "pick": body.pick, "world": World(live, role)}
+        out = answer(live, body.text, body.lang, say_in=body.say_in, **how)
+        lang, text = out["said_in"], out["reply"]
+        if out["lang"] == "hi_latn" and out["engine"] in ("live", "card", "none"):  # a voice needs Hindi letters
+            aloud = answer(live, body.text, body.lang, say_in="hi", client=False, **how)
+            lang, text = aloud["said_in"], aloud["reply"]
+        key = hashlib.sha256(f"{lang}|{text}".encode()).hexdigest()[:20]
+        said[key] = (lang, text)
+        while len(said) > 200:
+            said.popitem(last=False)
+        sounds = "none" if public.on() else voice.quality(voice.engine_for(lang) if voice.enabled() else None)
+        return out | {"say": {"id": key, "lang": lang, "text": voice.spoken(text, lang), "sounds": sounds}}
+
+    @app.get("/api/agent/ask/start")
+    async def agent_ask_start(lang: str | None = None, machine: str | None = None) -> dict[str, Any]:
+        """Questions to begin with in this language, and whether this server can hear a spoken one itself."""
+        from . import stt
+        from .ask import first_questions
+
+        lg = lang if lang in diagnosis.LANGS else "en"
+        return {
+            "suggestions": await asyncio.to_thread(first_questions, live, lg, machine),
+            "hears": not public.on() and stt.can_hear(lg),
+        }
+
+    @app.get("/api/agent/ask/voice/{key}.ogg")
+    async def agent_ask_voice(key: str) -> Response:
+        """An answer given on this screen, read aloud by the same voices as the WhatsApp voice notes."""
+        if key not in said or public.on():
+            raise HTTPException(404, "no such answer")
+        lang, text = said[key]
+        vm = await asyncio.to_thread(live.alerts.voice_media, "ask_answer", "-", lang, text)
+        if not vm:
+            raise HTTPException(503, "no voice for this language right now")
+        return Response(Path(vm[0]["path"]).read_bytes(), media_type="audio/ogg", headers={"X-Voice-Engine": str(vm[0].get("engine"))})  # fmt: skip
 
     @app.get("/api/agent/trace")
     def agent_trace(machine: str | None = None, case: str | None = None) -> dict[str, Any]:

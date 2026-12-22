@@ -10,6 +10,10 @@ One question is read three ways, side by side:
               here, and Gujarati or Punjabi letters land close to their Hindi cousins
 The model is one matrix (multinomial logistic regression), trained by tools/ask_classifier.py, kept in 8 bits.
 "none" is one of its classes: for the price of gold it should win.
+
+A second, smaller matrix reads the 27 languages that have their own word lists (reader.py). There are no training
+questions in those languages, so it learned the same questions as concepts only, without their words or their order:
+"लूम 4 ठीक कराने में कितना खर्च" and "லூம் 4 சரி செய்ய எவ்வளவு செலவு" are one and the same line to it.
 """
 
 import hashlib
@@ -21,12 +25,13 @@ import numpy as np
 
 from server.config import ROOT
 
-from . import words
+from . import langs, words
 from .words import Parsed
 
 FILE = ROOT / "kb" / "ask" / "classifier.npz"
 BUCKETS = 4096
 SCALE = (1.0, 0.45, 0.5)  # meaning, concepts, sounds
+SCALE_CONCEPTS = (1.0, 1.0)  # meaning, concepts: the reading without words
 _CONS = dict(zip("कखगघङचछजझञटठडढणतथदधनपफबभमयरलळवशषसह", "k kh g gh n ch chh j jh n t th d dh n t th d dh n p ph b bh m y r l l v sh sh s h".split(), strict=True))  # noqa: SIM905  # fmt: skip
 _VOWEL = dict(zip("अआइईउऊएऐओऔऋ", "a aa i i u u e ai o au ri".split(), strict=True))  # noqa: SIM905
 _SIGN = dict(zip("ािीुूेैोौृॉॅ", "aa i i u u e ai o au ri o e".split(), strict=True))  # noqa: SIM905
@@ -76,32 +81,35 @@ def _bucket(w: str) -> int:
 
 @cache
 def _concepts() -> dict[str, int]:
-    import yaml
-
-    return {c: i for i, c in enumerate(sorted(yaml.safe_load(words.LEXICON.read_text(encoding="utf-8"))))}
+    return {c: i for i, c in enumerate(sorted(langs.read_yaml(words.LEXICON)))}
 
 
-def features(q: Parsed, vector: np.ndarray) -> np.ndarray:
+def _found(q: Parsed) -> np.ndarray:
     ix = _concepts()
     a = np.zeros(len(ix) + 4, np.float32)
     for c in q.concepts:
         a[ix[c]] = 1
-    a[-4:] = [bool(q.kinds or q.mids), q.day is not None, q.refers, bool(q.unknown)]
-    b = np.zeros(BUCKETS, np.float32)
-    for w in sounds(q):
-        b[_bucket(w)] = 1
-    parts = [
-        vector / (np.linalg.norm(vector) + 1e-9),
-        a / (np.linalg.norm(a) + 1e-9),
-        b / (np.linalg.norm(b) + 1e-9),
-    ]
-    return np.concatenate([s * p for s, p in zip(SCALE, parts, strict=True)]).astype(np.float32)
+    strange = any(u.kind in ("unknown", "word") for u in q.units) if q.lang else bool(q.unknown)
+    a[-4:] = [bool(q.kinds or q.mids), q.day is not None, q.refers and not q.lang, strange]
+    return a
+
+
+def features(q: Parsed, vector: np.ndarray) -> np.ndarray:
+    parts = [vector, _found(q)]
+    if not q.lang:
+        b = np.zeros(BUCKETS, np.float32)
+        for w in sounds(q):
+            b[_bucket(w)] = 1
+        parts.append(b)
+    scale = SCALE_CONCEPTS if q.lang else SCALE
+    return np.concatenate([s * p / (np.linalg.norm(p) + 1e-9) for s, p in zip(scale, parts, strict=True)]).astype(np.float32)  # fmt: skip
 
 
 @cache
 def _load() -> dict[str, Any]:
     z = np.load(FILE, allow_pickle=False)
-    return {"w": z["w"].astype(np.float32) * z["scale"][:, None], "b": z["b"], "ids": [str(i) for i in z["ids"]], "heard": frozenset(map(str, z["heard"]))}  # fmt: skip
+    two = {k: {"w": z["w" + k].astype(np.float32) * z["scale" + k][:, None], "b": z["b" + k], "ids": [str(i) for i in z["ids" + k]]} for k in ("", "_concepts")}  # fmt: skip
+    return {**two, "heard": frozenset(map(str, z["heard"]))}
 
 
 def stamp() -> str:
@@ -117,6 +125,8 @@ def in_step() -> bool:
 
 def odd(q: Parsed) -> list[str]:
     """Words that no lexicon, no English vocabulary and no training question knows: "bukhar", "jeetega"."""
+    if q.lang:
+        return [u.surface for u in q.units if u.kind in ("unknown", "word")]
     heard = _load()["heard"]
     return [u.surface for u in q.units if u.kind == "unknown" and not {words.sound(w) or w for w in roman(u.surface).split()} & heard]  # fmt: skip
 
@@ -124,7 +134,7 @@ def odd(q: Parsed) -> list[str]:
 def probabilities(q: Parsed) -> dict[str, float]:
     from . import search
 
-    m = _load()
+    m = _load()["_concepts" if q.lang else ""]
     s = m["w"] @ features(q, search.vector(search.gloss(q) or q.text)) + m["b"]
     p = np.exp(s - s.max())
     return dict(zip(m["ids"], (p / p.sum()).tolist(), strict=True))

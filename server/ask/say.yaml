@@ -147,7 +147,7 @@ your_call:
   mr: "बंद करायची की नाही, हा निर्णय तुमचा आहे."
 
 cost_fix:
-  en: "Fixing {m} now costs about {price}: {part}, plus {hours} h of labour."
+  en: "Fixing {m} now costs about {price}: {part}, plus {hours} hours of labour."
   hi: "{m} को अभी ठीक कराने में करीब {price} लगेंगे: {part}, और {hours} घंटे की मज़दूरी।"
   hi_latn: "{m} ko abhi theek karane mein kareeb {price} lagenge: {part}, aur {hours} ghante ki mazdoori."
   mr: "{m} आत्ता दुरुस्त करायला सुमारे {price} लागतील: {part}, आणि {hours} तास मजुरी."
@@ -187,7 +187,7 @@ part_confirm:
   hi_latn: "Khareedne se pehle purane part par likha number mila lein."
   mr: "विकत घेण्यापूर्वी जुन्या पार्टवरील नंबर जुळवून बघा."
 duration:
-  en: "The repair on {m} takes about {hours} h of work once the mechanic and the part are there."
+  en: "The repair on {m} takes about {hours} hours of work once the mechanic and the part are there."
   hi: "मिस्त्री और पार्ट आ जाने के बाद {m} की मरम्मत में करीब {hours} घंटे लगते हैं।"
   hi_latn: "Mistri aur part aa jaane ke baad {m} ki repair mein kareeb {hours} ghante lagte hain."
   mr: "मिस्त्री आणि पार्ट आल्यावर {m} च्या दुरुस्तीला सुमारे {hours} तास लागतात."
@@ -212,10 +212,10 @@ visit_late:
   hi_latn: "Maine {m} ke liye {day} ki visit par aapki manzoori maangi thi. Woh din bina jawaab ke nikal gaya, isliye kuch book nahi hai. Haan dabayein ya 1 bhejein, phir main intezaam karunga."
   mr: "मी {m} साठी {day}च्या भेटीची तुमची मंजुरी मागितली होती. तो दिवस उत्तराशिवाय गेला, म्हणून काही बुक नाही. हो दाबा किंवा 1 पाठवा, मग मी व्यवस्था करेन."
 visit_booked:
-  en: "Yes, a mechanic is booked for {m}. The job's status: {status}."
-  hi: "हाँ, {m} के लिए मिस्त्री बुक है। काम की स्थिति: {status}।"
-  hi_latn: "Haan, {m} ke liye mistri book hai. Kaam ki sthiti: {status}."
-  mr: "हो, {m} साठी मिस्त्री बुक आहे. कामाची स्थिती: {status}."
+  en: "Yes, a mechanic is booked for {m}."
+  hi: "हाँ, {m} के लिए मिस्त्री बुक है।"
+  hi_latn: "Haan, {m} ke liye mistri book hai."
+  mr: "हो, {m} साठी मिस्त्री बुक आहे."
 visit_approved:
   en: "You approved the visit to {m} on {day}."
   hi: "आपने {m} के लिए {day} की विज़िट मंज़ूर की है।"
@@ -533,3 +533,19 @@ causes.belt_slip: {hi: "बेल्ट बहुत ढीला या बह�
 causes.cavitation: {hi: "पंप सूखा या कम पानी में चलाना, जाली या फुट वाल्व का बंद होना, सक्शन पाइप में हवा जाना", hi_latn: "pump sookha ya kam paani mein chalana, jaali ya foot valve ka band hona, suction pipe mein hawa jaana", mr: "पंप कोरडा किंवा कमी पाण्यात चालवणे, जाळी किंवा फुट व्हॉल्व्ह तुंबणे, सक्शन पाइपमध्ये हवा जाणे"}
 causes.motor_winding: {hi: "वोल्टेज का ऊपर-नीचे होना, एक फेज़ न होना, मशीन पर ज़्यादा लोड", hi_latn: "voltage ka upar-neeche hona, ek phase na hona, machine par zyada load", mr: "व्होल्टेज कमी-जास्त होणे, एक फेज नसणे, मशीनवर जास्त लोड"}
 causes.looseness: {hi: "कंपन से बोल्ट का ढीला होते जाना, कमज़ोर या ऊबड़-खाबड़ फ़र्श", hi_latn: "kampan se bolt ka dheela hote jaana, kamzor ya uneven farsh", mr: "कंपनामुळे बोल्ट सैल होत जाणे, कमकुवत किंवा असमान जमीन"}
+# ---- other languages and voice
+borrowed:  # an answer that this language does not have yet comes in the nearest one that has it
+  en: "I have this answer only in {lang} for now:"
+  hi: "यह जवाब अभी मेरे पास सिर्फ़ {lang} में है:"
+  hi_latn: "Yeh jawab abhi mere paas sirf {lang} mein hai:"
+  mr: "हे उत्तर सध्या माझ्याकडे फक्त {lang} मध्ये आहे:"
+heard:  # above the answer to a voice note, so the owner sees what was understood
+  en: "I heard: “{heard}”."
+  hi: "मैंने सुना: “{heard}”।"
+  hi_latn: "Maine suna: “{heard}”."
+  mr: "मी ऐकले: “{heard}”."
+no_ears:
+  en: "This server can't listen to voice notes yet. Please type your question and I will answer right away."
+  hi: "यह सर्वर अभी वॉइस नोट नहीं सुन सकता। अपना सवाल लिखकर भेजें, मैं तुरंत जवाब दूँगा।"
+  hi_latn: "Yeh server abhi voice note nahi sun sakta. Apna sawaal likhkar bhejein, main turant jawab dunga."
+  mr: "हा सर्व्हर अजून व्हॉइस नोट ऐकू शकत नाही. तुमचा प्रश्न लिहून पाठवा, मी लगेच उत्तर देईन."

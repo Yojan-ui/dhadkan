@@ -15,15 +15,15 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from server import coverage, diagnosis, plant
 from server.config import ROOT
 
+from . import langs
+from .langs import Missing
 from .words import Parsed
 
 SAY = Path(__file__).with_name("say.yaml")
-LANGS = ("en", "hi", "hi_latn", "mr")
+LANGS = langs.ALL
 FLAGGED = ("alarm", "early_match")
 HANDCHECK = {"bearing_wear": "bearing_check", "belt_slip": "belt_tension", "cavitation": "pump_check", "imbalance": "fan_check",
              "misalignment": "align_check", "looseness": "loose_signs", "motor_winding": "motor_check"}  # fmt: skip
@@ -33,12 +33,26 @@ PARTY = {"loom": "loom", "pump": "pump", "blower": "fan", "mill": "mill"}
 
 @cache
 def _say() -> dict[str, dict[str, str]]:
-    return yaml.safe_load(SAY.read_text(encoding="utf-8"))
+    return langs.read_yaml(SAY)
 
 
-def say(key: str, lang: str, **kw: Any) -> str:
-    t = _say()[key]
-    return (t[lang] if lang in t else t["en"]).format(**kw)
+@cache
+def sentences(lang: str) -> dict[str, str]:
+    """key -> what this language says. The key is missing where the language has no such sentence yet."""
+    if lang in langs.BASE:
+        return {k: v[lang] for k, v in _say().items() if lang in v}
+    own = {k: str(v) for k, v in (langs.file(lang).get("say") or {}).items()}
+    own |= {f"day.{i}": d for i, d in enumerate(own.get("days", "").split())}
+    same = {"sure_fault_cls": "sure_fault", "sure_fault_owner": "sure_fault"}
+    return own | {k: own[v] for k, v in same.items() if v in own}
+
+
+def say(key: str, lang: str, /, **kw: Any) -> str:
+    """One sentence with its figures. Raises Missing rather than slip in a sentence of another language."""
+    got = sentences(lang)
+    if key not in got:
+        raise Missing(key, lang)
+    return got[key].format(**kw)
 
 
 def rs(lo: float, hi: float | None = None) -> str:
@@ -90,11 +104,11 @@ class World:
     # ------------------------------------------------------------------ names
     def factory(self, fid: str, lang: str) -> str:
         f = self.factories[fid]
-        return (f.get("name_local") if lang in ("hi", "mr") and f.get("name_local") else f["name"]).split()[0]
+        return (f.get("name_local") if lang in langs.DEVANAGARI and f.get("name_local") else f["name"]).split()[0]
 
     def name(self, mid: str, lang: str, full: bool = False) -> str:
         m = self.machines[mid]
-        n = m["name_local"] if lang in ("hi", "mr") and m.get("name_local") else m["name"]
+        n = m["name_local"] if lang in langs.DEVANAGARI and m.get("name_local") else m["name"]
         return n if m["name"] in self._unique and not full else f"{n} ({self.factory(m['factory'], lang)})"
 
     def names(self, mids: list[str], lang: str, full: bool = False) -> str:
@@ -116,7 +130,7 @@ class World:
         ids = [x for x in p.mids if x in self.machines]
         if ids or p.mids:
             return ids, None if ids else p.mids[0]
-        fac = self.factory_in(p.text)
+        fac = p.factory or self.factory_in(p.text)
         out: list[str] = []
         missing = None
         for kind, num, said in p.kinds:
@@ -186,7 +200,7 @@ def _date(iso: str | None, lang: str) -> str:
     if not iso:
         return "?"
     d = date.fromisoformat(iso[:10])
-    return f"{d.day} {d:%b %Y}" if lang in ("en", "hi_latn") else d.strftime("%d-%m-%Y")
+    return f"{d.day} {d:%b %Y}" if lang in ("en", "hi_latn", "kha", "lus") else d.strftime("%d-%m-%Y")
 
 
 def _head(w: World, mid: str, lang: str) -> tuple[list[str], bool]:
@@ -240,7 +254,8 @@ def _need_fault(w: World, mid: str, lang: str, topic: str) -> tuple[Out | None, 
     if c and c.get("fault"):
         return None, c
     head, measured = _head(w, mid, lang)
-    text = [say("no_fault_topic", lang, m=w.name(mid, lang), topic=say("topic." + topic, lang)), head[0] if not measured else head[-1] if len(head) == 1 else head[0]]  # fmt: skip
+    about = say("topic." + topic, lang) if lang in langs.BASE else ""  # the other languages say "this"
+    text = [say("no_fault_topic", lang, m=w.name(mid, lang), topic=about), head[0] if not measured else head[-1] if len(head) == 1 else head[0]]  # fmt: skip
     return Out(text, [w.reading_fact(mid)] + ([_card_facts(w, mid, c)] if c else []), mid, "now"), None
 
 
@@ -402,7 +417,7 @@ def _visit(w: World, mid: str, lang: str) -> Out:
     fact = [f"job booked: {'yes' if mt.get('job_booked') else 'no'}"]
     if mt.get("job_booked"):
         fact.append(f"job status {mt.get('job_status')}")
-        return Out([say("visit_booked", lang, m=name, status=mt.get("job_status") or "?")], [(f"{w.name(mid, 'en')}: visits", ", ".join(fact))], mid)  # fmt: skip
+        return Out([say("visit_booked", lang, m=name)], [(f"{w.name(mid, 'en')}: visits", ", ".join(fact))], mid)  # fmt: skip
     if ask and ask.get("approved") is None:
         day = ask.get("visit_day") or ""
         shown = say(f"day.{WEEK.index(day)}", lang) if day in WEEK else day
@@ -610,7 +625,8 @@ def repairable(w: World, mid: str, lang: str, p: Parsed) -> Out:
         return no  # type: ignore[return-value]
     r, f = c["repairable"], c["fix"]
     name = w.name(mid, lang)
-    first = say("repair_yes", lang, m=name, unless=r["not_when"]) if r.get("not_when") else say("repair_yes_plain", lang, m=name)  # fmt: skip
+    short = "repair_yes" not in sentences(lang) or not r.get("not_when")
+    first = say("repair_yes_plain", lang, m=name) if short else say("repair_yes", lang, m=name, unless=r["not_when"])
     text = [first, say("cost_fix", lang, m=name, price=rs(*f["total_inr"]), part=f["part"][lang], hours=span(f["labour_hours"]))]  # fmt: skip
     fact = _card_facts(w, mid, c)
     return Out(text, [(fact[0], fact[1] + (f"; not when {r['not_when']}" if r.get("not_when") else ""))], mid, "repair")  # fmt: skip
@@ -650,7 +666,7 @@ def stop_it(w: World, mid: str | None, lang: str, p: Parsed) -> Out:
 def place(w: World, mid: str, lang: str, p: Parsed) -> Out:
     m = w.machines[mid]
     f, hp = w.factories[m["factory"]], w.live.c.machines[mid].get("motor_hp")
-    area = (f.get("area_local") if lang in ("hi", "mr") else None) or f.get("area", "")
+    area = (f.get("area_local") if lang in langs.DEVANAGARI else None) or f.get("area", "")
     text = [say("place", lang, m=w.name(mid, lang), factory=w.factory(m["factory"], lang), area=area)]
     if hp:
         text.append(say("place_hp", lang, hp=f"{hp:g}"))
@@ -713,7 +729,7 @@ def route(w: World, lang: str, p: Parsed) -> Out:
 
 
 def machines(w: World, lang: str, p: Parsed) -> Out:
-    fac = w.factory_in(p.text)
+    fac = p.factory or w.factory_in(p.text)
     by = {fid: [m["id"] for m in w.machines.values() if m["factory"] == fid] for fid in w.factories if fac in (None, fid)}  # fmt: skip
     short = lambda i, lg: w.name(i, lg, True).split(" (")[0]  # noqa: E731
 
@@ -736,13 +752,18 @@ ALL = {f.__name__: f for f in (alerts, worst, money_total, route, machines, phon
 
 
 @cache
-def _short() -> dict[str, dict[str, str]]:
-    return yaml.safe_load((ROOT / "kb" / "ask" / "suggest.yaml").read_text(encoding="utf-8"))
+def SUGGEST() -> dict[str, dict[str, str]]:  # noqa: N802 - a table that is read on first use
+    return langs.read_yaml(ROOT / "kb" / "ask" / "suggest.yaml")
 
 
 def button(w: World, tid: str, mid: str | None, lang: str) -> dict[str, str]:
-    """A question to press: the id goes back with the text, so it always gets that answer."""
-    return {"id": tid, "text": _short()[tid][lang].format(m=w.name(mid, lang) if mid else "")}
+    """A question to press: the id goes back with the text, so it always gets that answer. A question that the language
+    does not have yet is shown in the nearest one that does."""
+    for lg in langs.nearest(lang):
+        t = SUGGEST()[tid].get(lg) if lg in langs.BASE else (langs.file(lg).get("buttons") or {}).get(tid)
+        if t:
+            return {"id": tid, "text": t.format(m=w.name(mid, lg) if mid else "")}
+    raise KeyError(tid)
 
 
 def suggest(w: World, mid: str | None, lang: str, skip: str | None = None) -> list[dict[str, str]]:
@@ -758,4 +779,9 @@ def suggest(w: World, mid: str | None, lang: str, skip: str | None = None) -> li
         keys = [("warranty", mid), ("cascade", mid), ("alerts", None)]
     else:
         keys = [("status", mid), ("trend", mid), ("cascade", mid), ("warranty", mid)]
-    return [button(w, k, i, lang) for k, i in keys if k != skip][:3]
+    keys = [(k, i) for k, i in keys if k != skip]
+    if lang not in langs.BASE:  # questions in the owner's own words first
+        have = langs.file(lang).get("buttons") or {}
+        keys += [(k, None) for k in ("worst", "machines", "money_total") if k != skip]
+        keys = sorted(keys, key=lambda x: x[0] not in have)
+    return [button(w, k, i, lang) for k, i in keys][:3]

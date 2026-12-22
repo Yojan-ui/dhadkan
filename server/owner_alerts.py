@@ -121,6 +121,9 @@ class OwnerAlerts:
         from .onboard import Onboarding
 
         self.onboard = Onboarding(live.c.db, learning_days=int(live.c.cfg.get("learning_days", 7)))
+        from .ask import Chat
+
+        self.chat = Chat(self.notifier.clock)  # what each phone was last told, for "and the price?"
 
     def _cloud_ok(self, machine: dict[str, Any], sha: str) -> bool:
         """May this machine's paper be read by the cloud model? Only with a key, and the owner's permission."""
@@ -335,7 +338,7 @@ class OwnerAlerts:
         spoken = self.voice_text(mid, lang, text) if mid in self.live.c.machines else text
         # an answer inside a conversation (the voice-reply echo) skips the "Namaste, Dhadkan here" opening line
         v = voice.note(template, {"machine": mid, "text": spoken}, lang, spoken,
-                       greet=not template.startswith("voice_reply"))  # fmt: skip
+                       greet=not template.startswith(("voice_reply", "ask_")))  # fmt: skip
         if not v or not v.get("path"):
             if v and v.get("error"):
                 self.live.event("voice_failed", machine=mid, error=v["error"])
@@ -375,15 +378,16 @@ class OwnerAlerts:
             hold_until=at.timestamp() if when == "hold" and at else None, digest=when == "digest",
         )  # fmt: skip
         if voice is None and wait is not None and when == "send":  # the voice note follows on its own
-
-            def follow() -> None:
-                wait.join()
-                if got := wait.result:
-                    self.notifier.send(machine=mid, factory=m["factory"], severity=sev, to=to, lang=lang, body="",
-                                       media=got, kind="voice", parent=sent.get("id"))  # fmt: skip
-
-            threading.Thread(target=follow, daemon=True).start()
+            self._voice_follows(wait, sent.get("id"), machine=mid, factory=m["factory"], severity=sev, to=to, lang=lang)  # fmt: skip
         return sent
+
+    def _voice_follows(self, wait: Any, parent: Any, **to: Any) -> None:
+        def follow() -> None:
+            wait.join()
+            if got := wait.result:
+                self.notifier.send(**to, body="", media=got, kind="voice", parent=parent)
+
+        threading.Thread(target=follow, daemon=True).start()
 
     def _voice_in_time(
         self, template: str, mid: str, lang: str, body: str
@@ -474,10 +478,10 @@ class OwnerAlerts:
         return {"alert": a["id"], "choice": choice}
 
     def on_message(self, phone: str, text: str) -> dict[str, Any] | None:
-        """Any text: a mechanic with a job (server/wa_loops.MechanicDesk) first; the owner's commands
-        ("status", "kitna kharcha", "kab aayega mistri", "band karo") and questions (server/ask); then a reply to an
-        open alert; then
-        an answer to one of the planner's questions or measurement requests; otherwise onboarding."""
+        """Any text: a mechanic with a job (server/wa_loops.MechanicDesk) first; a question in the owner's own words
+        (server/ask), in any of the languages; the owner's short commands ("status", "band karo"); then a reply to
+        an open alert; then an answer to one of the planner's questions or measurement requests; otherwise
+        onboarding. A question never reaches the replies, so it can never book anything."""
         brain = getattr(self.live, "brain", None)
         # a module's question or words (server/modules/replies.py): only when there is no doubt
         if brain is not None:
@@ -485,11 +489,15 @@ class OwnerAlerts:
             if got is not None:
                 return got
         desk = getattr(brain, "desk", None)
+        owner = self.factory_of_owner(phone)
         if desk is not None and desk.is_mechanic(phone):
+            if owner and (asked := self._ask(phone, text, sure=True)) is not None:  # one phone for both, in a demo
+                return asked
             got = desk.handle(phone, text)
             if got is not None:
                 return got
-        owner = self.factory_of_owner(phone)
+        if (asked := self._ask(phone, text)) is not None:
+            return asked
         if owner and brain is not None:
             from .wa_loops import command_lang, owner_command
 
@@ -501,8 +509,8 @@ class OwnerAlerts:
                                    kind="chat")  # fmt: skip
                 self.live.event("owner_command", factory=owner, command=cmd["command"])
                 return cmd
-            if (asked := self._ask(phone, owner, text)) is not None:
-                return asked
+        if (said := self._typed_reply(phone, text)) is not None:
+            return said
         got = self.on_reply(phone, text)
         if got is not None:
             return got
@@ -518,21 +526,101 @@ class OwnerAlerts:
         )
         return {"onboarding": True, "next": q}
 
-    def _ask(self, phone: str, owner: str, text: str) -> dict[str, Any] | None:
-        """A plain question ("can I run it till Friday?") gets the same answer as on the screen (server/ask), about the
-        machine this owner was last alerted on. It changes nothing: an open alert stays open."""
-        from . import ask
+    def _ask(
+        self, phone: str, text: str, heard: dict[str, Any] | None = None, sure: bool = False
+    ) -> dict[str, Any] | None:
+        """A question in the owner's own words ("can I run it till Friday?"), typed or (`heard`) spoken: the same answer
+        as on the screen (server/ask), about the machine this phone was last alerted on. A spoken question is answered
+        in writing and as a voice note. It changes nothing: an open alert stays open. None: not a question, or
+        (`sure`) not one with a certain answer.
+        """
+        from .wa_loops import command_of
 
-        last = next(
-            (a for a in self.notifier.recent(50) if a["factory"] == owner and a["kind"] == "alert"), None
-        )
-        out = ask.reply_to_owner(self.live, text, owner, last["machine"] if last else None)
-        if out is None:
+        last = self.notifier.latest_for(phone)
+        mine = self.factory_of_owner(phone)
+        owner = mine or (last or {}).get("factory")
+        if owner not in self.live.c.factories or (len(text.split()) <= 2 and command_of(text)):
             return None
-        self.notifier.send(machine=out["machine"] or "-", factory=owner, severity="info", to=phone, lang=out["lang"],
-                           body=out["reply"], kind="chat")  # fmt: skip
-        self.live.event("owner_question", factory=owner, topic=out["topic"])
-        return {"asked": out["topic"], "reply": out["reply"]}
+        lang = self._language_of(phone, owner)
+        mid = last["machine"] if last and last["factory"] == owner else None
+        mid = mid if mid in self.live.c.machines else None
+        waiting = last is not None and not last["reply"]
+        about = (self.live, phone, text, owner, lang, mid, mine is not None, waiting)
+        got = self.chat.reply(*about, spoken=heard is not None)
+        if got is None or (sure and not got.known) or (got.topic == "stop_it" and command_of(text) == "stop"):
+            return None
+        if got.topic == "stop_it" and (brain := getattr(self.live, "brain", None)) is not None:
+            brain.store.log("owner", "stop_requested_by_owner", None, factory=owner, text=text[:200],
+                            note="explained that only the owner can stop a machine; no action taken")  # fmt: skip
+        job = {}
+        if got.topic == "visit" and (cmd := self._job_lines(owner, got.lang)):
+            job = {"command": "mechanic"}
+            got.text = cmd  # a mechanic has the job: who, when and how far, from the job itself
+            got.spoken = self._job_lines(owner, "hi" if got.lang == "hi_latn" else got.lang) or cmd
+        if not got.known and provider.available():  # Granite may write one from the notes: too slow to wait for here
+
+            def think() -> None:
+                late = self.chat.reply(*about, client=None, spoken=heard is not None)
+                self._tell(phone, owner, late or got, text, heard)
+
+            threading.Thread(target=think, daemon=True).start()
+            return {"asked": "thinking", "lang": got.lang}
+        return job | self._tell(phone, owner, got, text, heard)
+
+    def _tell(
+        self, phone: str, owner: str, got: Any, text: str, heard: dict[str, Any] | None
+    ) -> dict[str, Any]:
+        """Send an answer of server/ask: in writing, and for a spoken question also as a voice note."""
+        from . import voice_reply
+
+        body, media, late = got.text, [], None
+        if heard is not None:
+            body = voice_reply.say("heard", got.lang, heard=text.strip()[:200]) + "\n" + got.text
+            media, late = self._voice_in_time("ask_answer", "-", got.spoken_lang, got.spoken)
+        sent = self.notifier.send(machine=got.machine or "-", factory=owner, severity="info", to=phone, lang=got.lang,
+                                  body=body, kind="chat", media=media or [])  # fmt: skip
+        if late is not None:  # a slow voice follows on its own: the written answer never waits for it
+            self._voice_follows(late, sent["id"], machine=got.machine or "-", factory=owner, severity="info", to=phone,
+                                lang=got.lang)  # fmt: skip
+        out = {"asked": got.topic, "reply": got.text, "lang": got.lang, "voice": bool(media or late), "alert": sent["id"]}
+        if heard is None:
+            self.live.event("owner_question", factory=owner, topic=got.topic, lang=got.lang)
+            return out
+        self.live.event("owner_voice_question", factory=owner, topic=got.topic, heard=heard["heard"], lang=got.lang,
+                        heard_by=heard["engine"], reply_source="template", voice=bool(media or late))  # fmt: skip
+        return out | {"question": text, "heard": heard["heard"]}
+
+    def _language_of(self, phone: str, owner: str) -> str:
+        """The language this phone is written to: its last alert's, else the factory's."""
+        last = self.notifier.latest_for(phone)
+        if last and last["factory"] == owner and last["lang"] in diagnosis.LANGS:
+            return str(last["lang"])
+        return str(env.get(f"DHADKAN_LANG_{owner}") or self.live.c.factories[owner]["language"])
+
+    def _job_lines(self, owner: str, lang: str) -> str | None:
+        """ "When is the mechanic coming?" while one has the job, from the job itself (server/wa_loops)."""
+        from .wa_loops import job_lines
+
+        brain = getattr(self.live, "brain", None)
+        return job_lines(brain, owner, lang) if brain is not None and lang in ("hi_latn", "hi", "en") else None
+
+    def _typed_reply(self, phone: str, text: str) -> dict[str, Any] | None:
+        """An answer to the open alert typed in the owner's own words ("send him tomorrow", in any language): read as a
+        spoken one is, and asked back before anything is booked. None for the short replies (1, haan) and the rest.
+        """
+        from . import voice_reply
+        from .ask.chat import about_another, asks
+
+        a = self.notifier.latest_for(phone)
+        if a is None or a.get("reply") or (parse_choice(text) and not asks(text, a["lang"])):
+            return None
+        if about_another(self.live, text, a["lang"], a["factory"], a["machine"]):
+            return None
+        meant = voice_reply.understand(text, a["lang"])
+        if meant["intent"] not in ("book", "later"):
+            return None
+        vr = voice_reply.VoiceReplies(self)
+        return vr.handle(phone, a, text, a["lang"], {"engine": "typed"})
 
     def decide(self, mid: str, choice: str, lang: str | None = None) -> dict[str, Any]:
         """The owner screen's buttons: the same decision path as a WhatsApp reply (only "book" books, and the
@@ -637,47 +725,44 @@ class OwnerAlerts:
         return self.on_voice(phone, audio, mime)
 
     def on_voice(self, phone: str, audio: bytes, mime: str = "audio/ogg") -> dict[str, Any] | None:
-        """A WhatsApp voice note: local Whisper -> lexicon (Granite for unknown words) -> weak label on the
-        machine of this owner's latest alert. The owner's words are a weak label, not an inspection."""
-        got = self._voice_for_investigation(
-            phone, audio, mime
-        )  # a recording the planner asked for comes first
-        if got is not None:
-            return got
-        a = self.notifier.latest_for(phone)
-        from . import folk, registry
-
-        ALERT_DIR.mkdir(parents=True, exist_ok=True)
-        ext = (
-            ".ogg"
-            if "ogg" in mime
-            else ".wav" if "wav" in mime else ".m4a" if "mp4" in mime or "aac" in mime else ".audio"
-        )
-        path = ALERT_DIR / f"voice_{(a or {}).get('machine', 'owner')}_{int(time.time())}{ext}"
-        path.write_bytes(audio)
-        lang = None if a is None else a["lang"]
-        from . import stt, voice_reply
-
-        heard_ = stt.transcribe(path, lang)
-        text, heard = heard_["text"], heard_["heard"]
+        """A WhatsApp voice note, in the owner's own voice and language: speech to text on this machine (server/stt), then
+        a question gets its answer (server/ask, in writing and spoken), an answer to the open alert is asked back
+        before it books, and words about the sound become a weak label on the machine of the latest alert.
+        """
+        from . import folk, registry, stt, voice_reply
+        from .ask.chat import about_another, tell
         from .wa_loops import command_of
 
-        vr = voice_reply.VoiceReplies(self)
+        a = self.notifier.latest_for(phone)
         owner = self.factory_of_owner(phone) or (a or {}).get("factory")
+        path = self._keep_audio((a or {}).get("machine", "owner"), audio, mime)
+        lang = self._language_of(phone, owner) if owner in self.live.c.factories else None
+        heard_ = stt.transcribe(path, lang)
+        text, heard = heard_["text"], heard_["heard"]
+        if text.strip() and (got := self._ask(phone, text, heard_, sure=True)) is not None:
+            return got
+        # not a question: a recording of the machine, if the planner asked for one
+        if (got := self._voice_for_investigation(phone, path)) is not None:
+            return got
+        vr = voice_reply.VoiceReplies(self)
         if not text.strip():  # nothing heard: say so, never silence
             self.live.event("owner_voice_unheard", tried=heard_["tried"])
-            if owner:
-                vr.tell(
-                    phone,
-                    owner,
-                    (a or {}).get("lang") or self.live.c.factories[owner]["language"],
-                    "not_heard",
-                )
-            return {"voice_reply": "not_heard", "tried": heard_["tried"]}
+            deaf = bool(heard_["tried"]) and all("error" in t for t in heard_["tried"])
+            if owner and lang and deaf:  # no speech-to-text on this server
+                self.notifier.send(machine="-", factory=owner, severity="info", to=phone, lang=lang, body=tell("no_ears", lang),
+                                   kind="chat")  # fmt: skip
+            elif owner and lang:
+                vr.tell(phone, owner, lang, "not_heard")
+            return {"voice_reply": "no_ears" if deaf else "not_heard", "tried": heard_["tried"]}
         got = vr.module_answer(phone, text, heard, heard_)  # an answer to a coded follow-up ("1 Q4B7")
         if got is not None:
             return got
-        if a is not None and a["kind"] in ("alert", "escalation") and not a.get("reply") and text.strip():
+        if (got := self._ask(phone, text, heard_)) is not None:
+            return got
+        if a is not None and about_another(self.live, text, a["lang"], a["factory"], a["machine"]):
+            vr.tell(phone, a["factory"], a["lang"], "unclear")  # "Loom 1 is fine" is no yes for Loom 4
+            return {"voice_reply": "asked_again", "text": text}
+        if a is not None and a["kind"] in ("alert", "escalation") and not a.get("reply"):
             # an answer to the open alert ("haan, kal bulao"): understood, echoed back, confirmed before booking
             def second() -> dict[str, Any] | None:
                 return stt.second_opinion(path, lang)
@@ -740,7 +825,18 @@ class OwnerAlerts:
         return {"question": text, "heard": heard, "lang": lang, "reply": reply, "reply_source": source,
                 "voice": bool(vm), "alert": sent["id"]}  # fmt: skip
 
-    def _voice_for_investigation(self, phone: str, audio: bytes, mime: str) -> dict[str, Any] | None:
+    def _keep_audio(self, who: str, audio: bytes, mime: str) -> Path:
+        ALERT_DIR.mkdir(parents=True, exist_ok=True)
+        ext = (
+            ".ogg"
+            if "ogg" in mime
+            else ".wav" if "wav" in mime else ".m4a" if "mp4" in mime or "aac" in mime else ".audio"
+        )
+        path = ALERT_DIR / f"voice_{who}_{int(time.time())}{ext}"
+        path.write_bytes(audio)
+        return path
+
+    def _voice_for_investigation(self, phone: str, path: Path) -> dict[str, Any] | None:
         """A recording sent in answer to the planner's request (request_measurement, kind audio): scored
         like a reading of that machine (planner._audio_reply)."""
         brain = getattr(self.live, "brain", None)
@@ -749,14 +845,6 @@ class OwnerAlerts:
         if inv is None:
             return None
         mid = inv["case"]["machine"]
-        ALERT_DIR.mkdir(parents=True, exist_ok=True)
-        ext = (
-            ".ogg"
-            if "ogg" in mime
-            else ".wav" if "wav" in mime else ".m4a" if "mp4" in mime or "aac" in mime else ".audio"
-        )
-        path = ALERT_DIR / f"voice_{mid}_{int(time.time())}{ext}"
-        path.write_bytes(audio)
         self.live.event("owner_voice", machine=mid, text=None, measurement=inv["measurement"]["n"])
         got = self._to_planner("owner_voice_note", phone, mid, owner,
                                {"text": "", "audio_path": str(path), "channel": "whatsapp", "alert": f"meas{inv['measurement']['n']}"})  # fmt: skip

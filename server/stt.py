@@ -169,6 +169,17 @@ def second_opinion(path: str | Path, lang: str | None) -> dict[str, Any] | None:
     return transcribe(path, other)
 
 
+def can_hear(lang: str | None) -> bool:
+    """Is any speech-to-text for this language on this machine (or opted in)? Loads nothing."""
+    st = status()
+    ready = {
+        "indic-conformer": st["indic_conformer"]["installed"] and not st["indic_conformer"]["load_error"],
+        "whisper": st["whisper"]["installed"],
+        "sarvam": st["sarvam"]["enabled"],
+    }
+    return any(ready[e] for e in engines(lang))
+
+
 def status() -> dict[str, Any]:
     """For /api/voice/status and the docs: which engines this machine can use."""
     import importlib.util

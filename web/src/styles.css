@@ -2747,6 +2747,21 @@ summary.agroup-head:hover {
 .ask-open {
   justify-self: start;
 }
+.ask-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.ask-foot .ask-from {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.ask-listen {
+  min-height: 0;
+  padding: 3px 9px;
+  font-size: 12px;
+}
 .ask-from {
   color: #a39d93;
 }
@@ -2782,9 +2797,35 @@ summary.agroup-head:hover {
   white-space: normal;
   font-size: 13px;
 }
-.ask-line {
+.ask-how {
   display: flex;
   gap: 6px;
+}
+.ask-how .input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.ask-how .btn {
+  white-space: nowrap;
+}
+.ask-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ask-line .ask-trouble {
+  flex-basis: 100%;
+  color: var(--accent);
+}
+.ask-mic {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+}
+.ask-mic.listening {
+  color: var(--accent);
+  border-color: var(--accent);
 }
 .ask-line .input {
   flex: 1;

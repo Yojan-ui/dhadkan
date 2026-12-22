@@ -6,7 +6,7 @@ from typing import Any
 
 from server import diagnosis, kb
 
-from . import search
+from . import langs, search
 
 _SLOT = re.compile(r"\{(price|hours|part|unit)\.(\w+)\}")
 
@@ -31,5 +31,8 @@ def _fill(m: re.Match[str], lang: str) -> str:
 
 def card_text(cid: str, lang: str) -> tuple[str, list[str]]:
     c = search.cards()[cid]
-    t = _SLOT.sub(lambda m: _fill(m, lang), c.get(lang) or c["en"])
+    text = c.get(lang) if lang in langs.BASE else (langs.file(lang).get("cards") or {}).get(cid)
+    if not text:
+        raise langs.Missing(cid, lang)
+    t = _SLOT.sub(lambda m: _fill(m, lang), text)
     return t[:1].upper() + t[1:], list(c["cite"])
