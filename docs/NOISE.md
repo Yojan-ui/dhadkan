@@ -142,7 +142,7 @@ How to read it:
   not simulated here.
 * **Quiet faults** (the recordings as they are, not made louder) are caught 26-27% of the time before and
   15-23% after (15 dB: 26.7% → 22.2%). This is the loudness detector's limit on DCASE faults, not the shed's.
-  docs/BENCHMARK.md has a stronger model (94.7 AUC), but it is not in the live app, and its score holds only for
+  docs/BENCHMARK.md has a stronger model (94.8 AUC), but it is not in the live app, and its score holds only for
   machines whose own normal recordings were in its training.
 
 ## What is still open
