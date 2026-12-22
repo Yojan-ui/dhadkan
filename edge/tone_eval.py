@@ -85,7 +85,7 @@ def pick_clips(names: list[str], section: str) -> tuple[list[str], list[int], di
     return learn, session, test
 
 
-def _read(z: zipfile.ZipFile, name: str) -> np.ndarray:
+def read_clip(z: zipfile.ZipFile, name: str) -> np.ndarray:
     with z.open(name) as f, wave.open(f) as w:
         if w.getframerate() != features.SR or w.getsampwidth() != 2:
             raise ValueError(f"{name}: expected 16-bit at {features.SR} Hz")
@@ -112,7 +112,7 @@ def machine_rows(args: tuple[Path, str, str]) -> str:
         def rows(names: list[str]) -> np.ndarray:
             x = np.full((len(names), WIDTH), np.nan)
             for i, n in enumerate(names):
-                a = _read(z, n)
+                a = read_clip(z, n)
                 x[i, : summary.DIM] = summary.summarise(a, gate=gate)
                 if model is not None:
                     x[i, AE_COL] = float(model.score_audio(a, unit)["score"])
