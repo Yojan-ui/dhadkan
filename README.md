@@ -2,7 +2,7 @@
 
 **Small Indian factories (powerlooms, flour mills, pump sets) run old machines until they break. Dhadkan
 listens to each machine, notices when it starts to sound or shake differently from its own normal, tells the
-owner on WhatsApp in their language, runs the repair once the owner replies 1, and checks afterwards that the
+owner on WhatsApp in their language, runs the repair once the owner says yes, and checks afterwards that the
 machine is back to normal.**
 
 Monitoring exists for big plants with costly sensors. Nothing serves a small shed with a phone, in the
@@ -314,7 +314,7 @@ alert, the owner's reply, chat about the machine, the mechanic's job, the repair
 
 ```
 alarm ─► case opened ─► owner's WhatsApp alert (at once, from faults.yaml)
-owner replies 1 ─► logged as the approval of the visit
+owner says yes (1, or by voice) ─► logged as the approval of the visit
    find mechanic ─► check parts ─► cost ─► book ─► job on the mechanic's WhatsApp (1 / 2 / 3)
    part needed ─► owner asked separately ("Reply 1 K7Q2"); only that reply orders it (demo dealer)
    mechanic: "raste mein" ─► photo ─► "ho gaya"
@@ -365,13 +365,19 @@ node sketch in `hardware/` (not yet tested on hardware).
 ![Ask Dhadkan beside the factory](docs/screenshots/ask/desktop.png)
 
 Press **Ask** (or A), or type on a machine's panel or on WhatsApp: "Loom 4 laal kyun hai?", "can I run it till Friday?",
-"what will the repair cost?". English, Hindi, Marathi and Hinglish.
+"லூம் 4 சரி செய்ய எவ்வளவு செலவாகும்?". Type it or say it, in any of the 31 languages; the answer comes back in that
+language, in writing and read aloud. On WhatsApp a plain message or a voice note is enough, no number to press.
 
 - Answers about a machine are worked out by code from its own readings. General answers come from 71 checked cards. Each
   answer opens to show what it rests on, and a figure that is not in that evidence stops the reply.
 - When it is not sure what was asked, it says so and offers "Did you mean ...?" buttons.
 - **Measured once on 115 new questions: 103 right, 9 "not sure" (8 with the right button shown), 3 wrong.** We wrote the
-  questions ourselves; no owner has used it yet.
+  questions ourselves; no owner has used it yet. That is for English, Hindi, Hinglish and Marathi.
+- **In the other 27 languages, measured once on 164 new questions: 124 right, 36 "not sure" (32 with the right button
+  shown), 4 wrong.** Their words and answers are drafts that no native speaker has read. A few answers come in the nearest
+  language (Bhojpuri: Hindi).
+- Listening and the natural voice need the models on the owner's computer (29 languages; Khasi and Mizo have no voice). The
+  free website uses the browser's microphone and voice, and cannot hear WhatsApp voice notes without a speech key.
 - It is read-only: it cannot book, order, approve or stop anything.
 - It runs without a cloud AI: a small sentence transformer and a classifier, 45 MB, 0.1 s per question. Granite, where it
   runs, answers other questions from the notes, with a source for every sentence; that part is not tested live yet.
@@ -537,8 +543,8 @@ How to read this honestly:
 - **26 of the 31 languages are drafts** awaiting a native speaker; 16 of them borrow the fault names from
   a fallback language, and Manipuri and Santali need a Meitei Mayek / Ol Chiki font on the phone. Spoken alerts exist; only the languages
   in `docs/runs/tts_*.json` were evaluated, on a laptop.
-- **The chat has not met a real owner.** Its test questions were written by us. Its Hindi and Marathi were not read by a
-  native speaker, and its Granite step has only run with stand-in replies ([docs/ASK.md](docs/ASK.md)).
+- **The chat has not met a real owner.** Its test questions were written by us. Only its English was not translated; no
+  native speaker has read the other 30 languages, and its Granite step has only run with stand-in replies ([docs/ASK.md](docs/ASK.md)).
 - **No Android app.** The `.tflite` is exported and timed on a laptop CPU; phone speed and battery are not
   measured. The ESP32 node is written and signs its readings, but is untested on hardware, and its 1 kHz
   sampling cannot feed the CWRU classifier.
