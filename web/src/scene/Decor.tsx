@@ -1,6 +1,7 @@
 // Estate surroundings, for depth only (no data): a back row of warehouses with a few lit windows, a paved
 // utility yard behind each shed, a compound wall at the back and in front of the road, a few trees, and
 // street lamps.
+import { useFrame } from "@react-three/fiber";
 import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -96,13 +97,6 @@ export const Decor = memo(function Decor({ n }: { n: number }) {
     const wallZ = ROAD.z + ROAD.w / 2 + 1.3;
     for (let wx = ext.minX - 4; wx < ext.maxX + 4; wx += 4.2)
       solid.push({ p: [wx + 1.9, 0.32, wallZ], s: [3.8, 0.64, 0.22], c: "#302E2A" });
-    for (let lx = ext.minX + 1; lx < ext.maxX; lx += 7) {
-      solid.push({ p: [lx, 1.6, ROAD.z - ROAD.w / 2 - 0.35], s: [0.08, 3.2, 0.08], c: "#403D38" });
-      solid.push({ p: [lx, 3.18, ROAD.z - ROAD.w / 2 - 0.05], s: [0.1, 0.06, 0.7], c: "#403D38" });
-      // the lamp's housing; the light itself is only seen from below
-      solid.push({ p: [lx, 3.17, ROAD.z - ROAD.w / 2 + 0.3], s: [0.24, 0.07, 0.42], c: "#403D38" });
-      glow.push({ p: [lx, 3.125, ROAD.z - ROAD.w / 2 + 0.3], s: [0.18, 0.03, 0.34], c: "#FFD9A0" });
-    }
     return { solid, glow, trees };
   }, [ext.minX, ext.maxX, n]);
 
@@ -152,5 +146,56 @@ export const Decor = memo(function Decor({ n }: { n: number }) {
         <meshStandardMaterial color="#4A5F41" vertexColors roughness={0.95} />
       </instancedMesh>
     </group>
+  );
+});
+
+const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) => {
+  const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  const c = new THREE.Color(color);
+  const n = g.attributes.position.count;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(col, i * 3);
+  return g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+};
+
+/** Street lamps along the road, one mesh. They fold away with the roofs: in a close view a lamp stood between the
+ * camera and the machine. */
+export const Lamps = memo(function Lamps({
+  n,
+  show,
+  reduced,
+}: {
+  n: number;
+  show: boolean;
+  reduced: boolean;
+}) {
+  const ext = estateExtent(n);
+  const mesh = useRef<THREE.Mesh>(null);
+  const geo = useMemo(() => {
+    const z = ROAD.z - ROAD.w / 2;
+    const parts: THREE.BufferGeometry[] = [];
+    for (let x = ext.minX + 1; x < ext.maxX; x += 7)
+      parts.push(
+        box(0.08, 3.2, 0.08, x, 1.6, z - 0.35, "#403D38"), // post
+        box(0.1, 0.06, 0.7, x, 3.18, z - 0.05, "#403D38"), // arm
+        box(0.24, 0.07, 0.42, x, 3.17, z + 0.3, "#403D38"), // housing
+        box(0.18, 0.03, 0.34, x, 3.125, z + 0.3, "#FFD9A0"), // light, seen from below
+      );
+    return mergeGeometries(parts, false);
+  }, [ext.minX, ext.maxX]);
+  useFrame((_, dt) => {
+    const m = mesh.current;
+    if (!m) return;
+    const to = show ? 1 : 0;
+    const left = to - m.scale.y;
+    if (left === 0) return;
+    m.scale.y =
+      reduced || Math.abs(left) < 0.004 ? to : m.scale.y + left * (1 - Math.exp(-Math.min(dt, 0.05) * 9));
+    m.visible = m.scale.y > 0;
+  });
+  return (
+    <mesh ref={mesh} geometry={geo} castShadow receiveShadow>
+      <meshStandardMaterial vertexColors roughness={0.9} metalness={0.05} />
+    </mesh>
   );
 });

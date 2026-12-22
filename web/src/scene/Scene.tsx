@@ -25,7 +25,7 @@ import { CameraRig, type Goal, type View } from "./CameraRig";
 import { ArcLabels, Contagion, arcMaterial, useArcs } from "./Contagion";
 import { Conveyors } from "./Conveyors";
 import { useKeyed } from "./fx";
-import { Decor } from "./Decor";
+import { Decor, Lamps } from "./Decor";
 import { Ground } from "./Ground";
 import { Inside } from "./Inside";
 import { Guard, Warm, useWarm } from "./Keep";
@@ -366,6 +366,7 @@ export default function Scene({
 
         <Ground n={n} />
         <Decor n={n} />
+        <Lamps n={n} show={view.kind === "cluster"} reduced={reduced} />
         <Selection>
           <Machines
             machines={machines}

@@ -124,8 +124,10 @@ vertex shader moves every piece, so more detail costs the page nothing extra. To
 in hundredths, so every angle lands on a whole turn when it wraps. Rules that keep the picture still: the canvas
 is never resized or re-scaled live, no shader is built at the moment of an alert (`Warm` in `scene/Keep.tsx`),
 no detail thinner than a pixel, and a canvas the browser takes away is built again (`Guard`, same file).
-Measured in a headless browser at 1512x860: 1.9 ms of page work per frame (4.0 ms before the rig), 267 draw
-calls, 0.97 M triangles over all passes. `?debug` shows the frame rate on a real screen.
+Measured in a headless
+browser at 1512x860, three runs of each build in turns: 2.0 to 2.7 ms of page work per frame (2.6 to 3.5 ms before
+the rig), 5 KB sent to the graphics card per frame (52 KB before), 269 draw calls, 0.97 M triangles over all passes
+(0.66 M before). `?debug` shows the frame rate on a real screen.
 
 ## Command centre and agents (2026-11-16)
 
