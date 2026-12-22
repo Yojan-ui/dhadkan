@@ -36,7 +36,7 @@ const STEPS: Step[] = [
     at: ".top .kpis",
     en: [
       "The top bar: the whole factory at a glance",
-      "How many machines are OK, on watch (getting worse) and on alert (fix soon), the rupees at risk in the next 2 days, and where the mechanic goes next.",
+      "How many machines are normal, on watch (getting worse) and on alert (fix soon), the rupees at risk in the next 2 days, and where the mechanic goes next.",
     ],
     hi: [
       "ऊपर की पट्टी: पूरी फैक्ट्री एक नज़र में",
@@ -48,11 +48,11 @@ const STEPS: Step[] = [
     phoneAt: ".stage",
     en: [
       "Needs attention",
-      "Machines that need you come first, with the reason in one line, days left and money at risk. Click one to fly to it. Healthy machines are folded under Running normally.",
+      "Machines on alert come first, then the ones to watch, each with the reason in one line, days left and money at risk. Click one to fly to it. Healthy machines are folded under Normal.",
     ],
     hi: [
       "ध्यान चाहिए",
-      "जिन मशीनों पर ध्यान देना है वे सबसे ऊपर हैं: कारण, बचे हुए दिन और जोखिम की रकम के साथ। किसी पर क्लिक करें तो 3D में वहीं पहुँच जाएँगे। ठीक चल रही मशीनें नीचे Running normally में हैं।",
+      "अलर्ट वाली मशीनें सबसे ऊपर हैं, फिर नज़र रखने वाली: कारण, बचे हुए दिन और जोखिम की रकम के साथ। किसी पर क्लिक करें तो 3D में वहीं पहुँच जाएँगे। ठीक चल रही मशीनें नीचे Normal में हैं।",
     ],
   },
   {
@@ -91,34 +91,22 @@ const STEPS: Step[] = [
     pick: true,
     en: [
       "One machine, in full",
-      "What is wrong in plain words, its live sound, what changed and the likely part, the WhatsApp to the owner, and 14 days of history you can scrub back through. Esc or × closes it.",
+      "The answer is on top: what is wrong in plain words, days left, money at risk. Below it, Now has the live sound and what changed, Repair the likely part and its cost, History the last 14 days. Esc or × closes it.",
     ],
     hi: [
       "एक मशीन की पूरी जानकारी",
-      "क्या खराबी है सीधे शब्दों में, उसकी लाइव आवाज़, आवाज़ में क्या बदला और कौन सा पुर्ज़ा, मालिक को भेजा WhatsApp, और 14 दिन का इतिहास। Esc या × से बंद करें।",
+      "सबसे ऊपर जवाब है: क्या खराबी है सीधे शब्दों में, कितने दिन बचे हैं, कितना जोखिम है। नीचे Now में लाइव आवाज़ और क्या बदला, Repair में पुर्ज़ा और खर्च, History में पिछले 14 दिन। Esc या × से बंद करें।",
     ],
   },
   {
     at: "[data-guide=demo]",
     en: [
       "Demo mode: see an alert reach WhatsApp",
-      "Replays a real recorded bearing failure. Type any WhatsApp number and pick a language: the alert arrives on that phone. The mechanic's buttons (accept the job, on my way, fixed) are inside the same panel.",
+      "Replays a real recorded bearing failure. Type any WhatsApp number and pick a language: the alert arrives on that phone. The mechanic's buttons (accept the job, on my way, fixed) are inside the same panel. The second tab, 14-day story, plays two weeks of readings and then a growing fault.",
     ],
     hi: [
       "Demo mode: WhatsApp पर अलर्ट देखें",
-      "असली रिकॉर्ड की गई बेयरिंग खराबी फिर से चलाता है। कोई भी WhatsApp नंबर डालें और भाषा चुनें: अलर्ट उसी फ़ोन पर आएगा। मैकेनिक के बटन (काम लिया, रास्ते में, ठीक हो गया) भी इसी पैनल में हैं।",
-    ],
-  },
-  {
-    at: ".top .switch",
-    only: "desk",
-    en: [
-      "Demo switch: the full 14-day story",
-      "Starts the factory from empty: two weeks of readings, then a fault grows on one machine live on screen. Turn it off to go back.",
-    ],
-    hi: [
-      "Demo स्विच: 14 दिन की पूरी कहानी",
-      "फैक्ट्री को शुरू से चलाता है: दो हफ़्ते की रीडिंग, फिर एक मशीन में खराबी स्क्रीन पर बढ़ती दिखती है। बंद करें तो वापस।",
+      "असली रिकॉर्ड की गई बेयरिंग खराबी फिर से चलाता है। कोई भी WhatsApp नंबर डालें और भाषा चुनें: अलर्ट उसी फ़ोन पर आएगा। मैकेनिक के बटन (काम लिया, रास्ते में, ठीक हो गया) भी इसी पैनल में हैं। दूसरा टैब, 14-day story, दो हफ़्ते की रीडिंग और फिर बढ़ती खराबी दिखाता है।",
     ],
   },
   {
@@ -133,14 +121,14 @@ const STEPS: Step[] = [
     ],
   },
   {
-    at: ".top .seg",
+    at: "[data-guide=system]",
     en: [
-      "Operator, Log, Evaluation",
-      "Operator: what the agent is doing and waiting for. Log: every decision it made and why. Evaluation: how well the models score on real recorded data.",
+      "System: behind the screen",
+      "Log: every decision the agent made and why. Scores: how well the models do on real recorded data. Operator: play a fault by hand. Help: colour key and shortcuts.",
     ],
     hi: [
-      "Operator, Log, Evaluation",
-      "Operator: एजेंट अभी क्या कर रहा है और किसका इंतज़ार है। Log: हर फ़ैसला और उसका कारण। Evaluation: असली रिकॉर्डिंग पर मॉडल कितने सही हैं।",
+      "System: स्क्रीन के पीछे",
+      "Log: एजेंट का हर फ़ैसला और उसका कारण। Scores: असली रिकॉर्डिंग पर मॉडल कितने सही हैं। Operator: खुद खराबी चलाकर देखें। Help: रंगों का मतलब और शॉर्टकट।",
     ],
   },
   {

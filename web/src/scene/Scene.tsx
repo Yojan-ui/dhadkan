@@ -33,6 +33,7 @@ import { Life } from "./Life";
 import { PlantMesh } from "./Plant";
 import { KIND_COLOUR, KIND_WORD, UTIL_AT, utilPoint } from "./plantLayout";
 import { STEPS, Tour } from "./Tour";
+import { daysShort } from "../ui/Attention";
 import { SHED, TOP, estateExtent, machinePositions, shedCenter } from "./layout";
 import { Machines } from "./Machines";
 import { Rings } from "./Rings";
@@ -52,7 +53,7 @@ interface Props {
   onView: (v: View) => void;
   /** phones: no shadows, post-processing or dust, a lower pixel ratio, and fewer labels */
   lite?: boolean;
-  /** fingers, not a mouse: the hint says so */
+  /** fingers, not a mouse: bigger turns and shorter button words */
   touch?: boolean;
 }
 
@@ -191,14 +192,6 @@ function AlertLights({
       ))}
     </>
   );
-}
-
-function daysWords(m: Machine) {
-  const f = m.forecast;
-  if (!f) return "";
-  if (f.status === "estimate") return f.high == null ? `> ${f.low} days` : `${f.low}–${f.high} days`;
-  if (f.status === "at_fault_level") return "sounds faulty now";
-  return "no countdown";
 }
 
 export default function Scene({
@@ -449,26 +442,22 @@ export default function Scene({
           factories.map((f, i) => {
             const c = shedCenter(i, n);
             return (
-              <Label key={f.id} at={[c.x, SHED.roof + 1.05, 0]} className="pin-click" occlude>
+              <Label key={f.id} at={[c.x, SHED.roof + 1.9, 0]} className="pin-click" occlude>
                 <button className="shed-label" onClick={() => onView({ kind: "shed", factory: f.id })}>
                   <span className="sl-name">
                     <span className="mono accent-soft">{f.id}</span> {f.name}
                   </span>
-                  <small>
-                    {f.area}
-                    {atRisk[f.id] > 0 && <span className="accent mono"> · {inr(atRisk[f.id])} at risk</span>}
-                  </small>
+                  {atRisk[f.id] > 0 && <small className="accent mono">{inr(atRisk[f.id])} at risk</small>}
                 </button>
               </Label>
             );
           })}
         {alerting.map((m) => (
           <Label key={`alert-${m.id}`} at={pos[m.id].clone().setY(pos[m.id].y + TOP[m.shape] + 0.55)} occlude>
+            {/* the name, and a countdown when there is one: the list and the panel say the rest */}
             <div className="alert-tag">
-              {m.name} ·{" "}
-              {m.fault_name?.en ??
-                (m.known_fault ?? m.registry?.fault ?? "fault not named yet").replace("_", " ")}{" "}
-              · {daysWords(m)} · {twinWords(m).replace("alert · ", "")}
+              {m.name}
+              {daysShort(m) && <span className="mono"> · {daysShort(m)}</span>}
             </div>
           </Label>
         ))}
@@ -489,7 +478,8 @@ export default function Scene({
               occlude={!focus && st === "normal"}
             >
               <div className={`mtag mtag-${st} ${focus ? "mtag-focus" : ""}`}>
-                <b>{m.name}</b> · {twinWords(m)}
+                <b>{m.name}</b>
+                {(focus || inShed) && <> · {twinWords(m)}</>}
                 {m.operating?.simulated && <span className="mtag-sim"> · simulated</span>}
               </div>
             </Label>
@@ -612,11 +602,6 @@ export default function Scene({
         <span className="tl tl-alert">alert</span>
         <span className="tl tl-offline">stopped / no signal</span>
         <span className="tl tl-learning">learning</span>
-      </div>
-      <div className="scene-hint small" aria-hidden>
-        {touch
-          ? "drag to turn · pinch to zoom · two fingers to move · tap a machine"
-          : "drag rotate · right-drag pan · scroll zoom · double-click inspect"}
       </div>
       <div
         className="sim-chip small"

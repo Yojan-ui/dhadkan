@@ -86,11 +86,12 @@ export function pct(r: number | null | undefined) {
 }
 
 export const STATUS_WORD: Record<string, string> = {
-  ok: "ok",
+  ok: "normal",
   watch: "watch",
-  alarm: "alarm",
+  alarm: "alert",
   early_match: "early match",
-  no_data: "no data",
+  no_data: "no reading yet",
+  learning: "learning",
 };
 
 export const SHAPE_WORD: Record<string, string> = {

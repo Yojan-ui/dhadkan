@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { get, post, type State } from "../api";
 import { LANG_GROUPS, LANG_LIST } from "../langs";
+import { fmtT } from "../theme";
+import { Tabs } from "./bits";
 
 const LANG_KEY = "dhadkan.demoLang"; // the judge's language survives a reload, so Start never sends a stale pick
 const langName = (code?: string) => {
@@ -121,7 +123,7 @@ function DemoMechanic({ factory, tick }: { factory: string; tick: number }) {
   );
 }
 
-export function DemoMode({ state }: { state: State }) {
+function BearingDemo({ state }: { state: State }) {
   const [to, setTo] = useState("");
   const [lang, setLangState] = useState(() => localStorage.getItem(LANG_KEY) || "hi");
   const setLang = (v: string) => {
@@ -248,5 +250,75 @@ export function DemoMode({ state }: { state: State }) {
       />
       {err && <p className="small accent">{err}</p>}
     </div>
+  );
+}
+
+/** The scripted 14-day replay: the whole estate from empty, with a fault growing live. */
+function StoryDemo({ state, faultMachine }: { state: State; faultMachine: string }) {
+  const [err, setErr] = useState<string | null>(null);
+  const r = state.replay;
+  const [asked, setAsked] = useState(false); // pressed, and the server's next state has not said so yet
+  useEffect(() => setAsked(false), [r.on]);
+  const start = async (on: boolean) => {
+    setErr(null);
+    setAsked(on);
+    try {
+      await post("/api/replay", { on });
+    } catch (e) {
+      setAsked(false);
+      setErr((e as Error).message);
+    }
+  };
+  return (
+    <div className="demo">
+      <p className="small">
+        Restarts the three factories from empty: records 14 days of readings, then plays live. A fault starts
+        on <span className="mono">{faultMachine}</span> at 0:40.
+      </p>
+      <div className="row gap">
+        <button className="btn yes" onClick={() => start(true)} disabled={r.on || asked}>
+          {r.on ? "Running…" : asked ? "Starting…" : "Start the 14-day story"}
+        </button>
+        <button className="btn ghost" onClick={() => start(false)} disabled={!r.on && !asked}>
+          Stop
+        </button>
+      </div>
+      {r.on && (
+        <div className="small mono demo-status">
+          {r.t === null
+            ? `recording 14 days: ${Math.round((r.progress ?? 0) * 100)}%`
+            : `${fmtT(r.t)} · ${r.phase}`}
+        </div>
+      )}
+      <p className="small muted">
+        The factories are simulated; the machine sounds are real public recordings. Starting clears the
+        readings on screen. Keyboard: D.
+      </p>
+      {err && <p className="small accent">{err}</p>}
+    </div>
+  );
+}
+
+/** Both demos behind one button. Both stay mounted, so a typed number survives a look at the other tab. */
+export function DemoMode({ state, faultMachine }: { state: State; faultMachine: string }) {
+  const [tab, setTab] = useState<"bearing" | "story">(state.replay.on ? "story" : "bearing");
+  return (
+    <>
+      <Tabs
+        label="which demo"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          ["bearing", "Alert on WhatsApp"],
+          ["story", "14-day story"],
+        ]}
+      />
+      <div hidden={tab !== "bearing"}>
+        <BearingDemo state={state} />
+      </div>
+      <div hidden={tab !== "story"}>
+        <StoryDemo state={state} faultMachine={faultMachine} />
+      </div>
+    </>
   );
 }

@@ -89,3 +89,47 @@ export function Spectro2D({
     />
   );
 }
+
+/** A row of tabs. Arrow keys move between them (and do not reach the page's own arrow-key shortcuts). */
+export function Tabs<T extends string>({
+  label,
+  tabs,
+  value,
+  onChange,
+}: {
+  label: string;
+  tabs: readonly (readonly [T, string])[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  const at = tabs.findIndex(([k]) => k === value);
+  return (
+    <div
+      className="tabs"
+      role="tablist"
+      aria-label={label}
+      onKeyDown={(e) => {
+        const dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!dir) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const next = (at + dir + tabs.length) % tabs.length;
+        onChange(tabs[next][0]);
+        (e.currentTarget.children[next] as HTMLElement).focus();
+      }}
+    >
+      {tabs.map(([k, word]) => (
+        <button
+          key={k}
+          type="button"
+          role="tab"
+          aria-selected={k === value}
+          tabIndex={k === value ? 0 : -1}
+          onClick={() => onChange(k)}
+        >
+          {word}
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 // Time to the maintenance threshold: the estimate (a range) in words, and the last 7 days with the projected band.
 import type { Forecast as F, HistoryRow, Machine } from "../api";
-import { C, inr } from "../theme";
+import { C } from "../theme";
 
 export function forecastWords(f: F | null | undefined): string {
   if (!f) return "No readings yet.";
@@ -45,12 +45,8 @@ export function ForecastBlock({ m, rows, tickHours }: { m: Machine; rows: Histor
     : "";
   return (
     <section className="fc">
-      <div className="row between small">
-        <b>Time to maintenance threshold</b>
-        {m.rupees_at_risk > 0 && (
-          <span className="mono accent">{inr(m.rupees_at_risk)} at risk in 2 days</span>
-        )}
-      </div>
+      <b className="small">Time to maintenance threshold</b>
+
       <p className={`fc-words ${f?.status === "estimate" || f?.status === "at_fault_level" ? "hot" : ""}`}>
         {forecastWords(f)}
       </p>

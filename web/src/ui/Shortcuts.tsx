@@ -26,8 +26,8 @@ export const KEYS: [string, string][] = [
   ["Shift + ← →", "time machine: one day back / forward"],
   ["Space", "play / pause the 14 days"],
   ["N", "back to now (live)"],
-  ["D", "demo replay on / off (restarts from empty)"],
-  ["O  E  L", "operator, evaluation, decision log"],
+  ["D", "14-day story on / off (restarts from empty)"],
+  ["O  E  L", "System: operator, scores, decision log"],
 ];
 
 export function useShortcuts(k: Keys) {
@@ -79,12 +79,16 @@ export function Help({ meta }: { meta: Meta }) {
       <h3>The scene</h3>
       <ul className="small">
         <li>
+          Mouse: drag to turn, right-drag to move, scroll to zoom, double-click a machine to look inside.
+          Touch: drag to turn, pinch to zoom, two fingers to move.
+        </li>
+        <li>
           <span className="ring-sw" /> A glowing ring under a machine fills clockwise toward its own alarm
           level: amber near it, orange at alarm or when it sounds like a fault confirmed in another shed.
-          Healthy machines have no ring.
+          Healthy machines have a green one.
         </li>
         <li>An orange outline, light and label mark a machine that needs a visit now.</li>
-        <li>Shake = the anomaly score of the current second. Ripples = loudness.</li>
+        <li>Shake = the anomaly score of the current second.</li>
         <li>Dashed orange arcs join a machine to the shed where the same fault was confirmed.</li>
         <li>The orange line on the road is the technician&rsquo;s route, stops numbered in order.</li>
       </ul>

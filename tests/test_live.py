@@ -63,6 +63,39 @@ def test_state_does_not_wait_for_a_scoring_reading(app):
 
 
 @needs_recordings
+def test_the_screen_sees_the_replay_recording(app):
+    """The 14 days are recorded back to back: the snapshot the page gets must show the recording, not the
+    state from before it."""
+    lv = app.state.live
+    before = lv.state()
+    lv.replay.update(on=True, started=None, phase="recording 14 days", progress=0.0)
+    lv._seed(1)
+    with lv.lock:
+        shown = lv._snap
+    assert shown is not before and shown["replay"]["on"] and shown["replay"]["progress"] == 1.0
+    assert shown["version"] > before["version"] and shown["tick"] == 2
+
+
+@needs_recordings
+def test_stop_ends_the_recording(app):
+    """Stop during the 14 days: the thread that records them stops too, and does not run on underneath."""
+    lv = app.state.live
+
+    async def start_then_stop():
+        task = asyncio.create_task(lv.run_replay())
+        while lv.c.tick_no() < 1:
+            await asyncio.sleep(0.05)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(start_then_stop())  # also waits for the recording thread
+    assert lv.replay["on"] is False and lv.replay["phase"] == "stopped"
+    assert lv.c.tick_no() < 5
+    assert lv.state()["replay"]["on"] is False
+
+
+@needs_recordings
 def test_step_frame_and_audio(app, client):
     assert client.post("/api/step", json={"n": 1}).json() == {"tick": 0}
     lv = app.state.live

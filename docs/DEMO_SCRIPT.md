@@ -25,7 +25,7 @@ number you say must be on screen, in [RESULTS.md](RESULTS.md), or in PITCH.md wi
 | 3:00–3:40 | App: diagnosis card | Scroll to **Diagnosis**. Point at severity, part, ₹, labour, warranty and cost of waiting, and at "typical, confirm with dealer". | "None of this is generated text: it's a cited table. The classifier's first guess is inner race. It settles on outer race, which is what really failed. We show its mistakes." |
 | 3:40–4:10 | Judge's phone, or the owner screen `?view=owner&f=A&lang=hi` on a phone | Reply **3**, then **1** (or tap **पूरी जानकारी**, then **मिस्त्री बुलाओ**). | "3 sends the full card. 1 books the visit. Nothing here can switch a machine off." |
 | 4:10–4:40 | Mechanic screen `?view=mechanic&f=A`, then repair | Show the visit and the part to carry. Then run the re-record: `curl -X POST localhost:8600/api/repair/A-G1 -H 'content-type: application/json' -d '{"mechanic":"Ramesh"}'`. Open the record PDF (`/api/records/<id>.pdf`, id from the reply) and the passport (`/api/passport/A-G1`). | "A minute's re-record checks the repair: Theek ho gaya. The record is signed for the warranty claim. In the demo, the healthy start of the same NASA run stands in for the new bearing, and the record says so." |
-| 4:40–5:30 | PITCH 4: results | Open **Evaluation** (E) or RESULTS.md. | Read the generated table. Name the weak spots yourself: a plain loudness threshold beats our model on most units, fan and valve are near chance, and the IMS day ranges are wide. |
+| 4:40–5:30 | PITCH 4: results | Open **System → Scores** (E) or RESULTS.md. | Read the generated table. Name the weak spots yourself: a plain loudness threshold beats our model on most units, fan and valve are near chance, and the IMS day ranges are wide. |
 | 5:30–6:10 | PITCH 5: business | — | Repair shops and dealers pay, owners don't. Listed hardware is about ₹5,000–6,100 per machine. Plan prices are **not set**. |
 | 6:10–6:40 | PITCH 6: roadmap | — | Pilot in one cluster, Android recorder, vibration clip, field recordings, re-calibrate on pilot data. |
 | 6:40–7:00 | — | — | Questions. |
@@ -36,7 +36,7 @@ Everything except the WhatsApp send runs offline: Demo mode's bearing ships with
 run locally, and the web app is served from the laptop.
 
 - **No network, keys set:** the alert shows **queued**. Say so, and show the built message in the
-  **Log** drawer. It goes out when the network returns (offline queue, then SMS fallback).
+  **System → Log** drawer. It goes out when the network returns (offline queue, then SMS fallback).
 - **No keys:** status **dry run**. Show the message in the Log drawer and the card in the panel.
   Simulate the reply in a terminal:
   `curl -X POST localhost:8600/api/alerts/reply -H 'content-type: application/json' -d '{"phone":"<number typed>","text":"1"}'`
