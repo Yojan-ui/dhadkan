@@ -122,6 +122,8 @@ def _pick(
         if best.id == "cause" and not _same_thing(q, best, True):
             best = hits["why"]
         odds = max(odds, p["why"] + p["status"] + (p["cause"] if best.id == "why" else 0))
+    if q.lang and {"stopmachine", "startmachine"} & q.concepts and "dhadkan" in q.concepts:
+        return hits["can_it_stop"], ranked  # "can Dhadkan stop the machine?"
     if {"stopmachine", "startmachine"} & q.concepts and best.id in ("stop_it", "do_now"):
         asks = _ASKS.search(q.text) or (q.lang and ("do" in q.concepts or re.search(r"[?？؟]", q.text)))
         return hits["do_now" if asks else "stop_it"], ranked  # "should I stop it?" asks, "stop it" orders
@@ -144,11 +146,17 @@ def _pick(
         if not near:
             return None, ranked
         best = max(near, key=lambda h: h.mix + p[h.id] + 0.2 * (open_ and h.needs == "machine"))
-    elif classify.odd(q) and (odds < VERY or not named):
+    elif (strange := classify.odd(q)) and (odds < VERY or not (named or (q.lang and _enough(q, strange)))):
         return None, ranked
     if not _same_thing(q, best, named or q.refers) or (odds < VERY and search.pulls_away(q, best)[0] > PULL):
         return None, ranked
     return best, ranked
+
+
+def _enough(q: Parsed, strange: list[str]) -> bool:
+    """One word that this language's list lacks, beside a part and what is asked about it ("how much grease to <put> in
+    a bearing"): the rest says enough."""
+    return len(strange) == 1 and bool(q.concepts & PARTS) and len(q.concepts - words.QUESTION - {"machine"}) >= 2
 
 
 def _lexical(h: search.Hit) -> bool:

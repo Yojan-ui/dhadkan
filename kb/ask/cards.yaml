@@ -1,7 +1,7 @@
 # Checked answers for "Ask Dhadkan" (server/ask). One card = one question people ask, answered from one or two notes.
 #   cite  the note sections the answer comes from; every number in the answer must be in them (tests/test_ask.py)
 #   ask   the question in a few wordings (English; other languages are matched through lexicon.yaml)
-#   {price.x} {hours.x} {part.x} {unit.x} are filled from server/faults.yaml: no ₹ or part number is typed here.
+#   {price.x} {hours.x} {part.x} {rate.x} are filled from server/faults.yaml: no ₹ or part number is typed here.
 # Claude wrote every language. English was checked against the notes; Hindi, Hinglish and Marathi are DRAFTS to review.
 
 # ---------------------------------------------------------------- bearings and grease
@@ -274,10 +274,10 @@
 - id: what_is_dhadkan
   cite: [kb/ask/about_dhadkan.md#what-dhadkan-does]
   ask: [what is dhadkan, what does this app do, how does dhadkan work, tell me about dhadkan, what is this website, explain dhadkan in simple words, why should I use dhadkan]
-  en: "Dhadkan listens to each machine in a small factory and notices when it starts to sound different from its own normal. It tells the owner on WhatsApp in their language, runs the repair once the owner replies 1, and checks afterwards that the machine is back to normal."
-  hi: "धड़कन छोटी फ़ैक्ट्री की हर मशीन को सुनता है और पकड़ता है कि कब उसकी आवाज़ अपनी सामान्य आवाज़ से बदलने लगी। वह मालिक को उनकी भाषा में WhatsApp पर बताता है, 1 का जवाब मिलने पर मरम्मत करवाता है, और बाद में जाँचता है कि मशीन फिर सामान्य हुई या नहीं।"
-  hi_latn: "Dhadkan chhoti factory ki har machine ko sunta hai aur pakadta hai ki kab uski awaaz apni normal awaaz se badalne lagi. Woh malik ko unki bhasha mein WhatsApp par batata hai, 1 ka jawaab milne par repair karwata hai, aur baad mein jaanchta hai ki machine phir normal hui ya nahi."
-  mr: "धडकन लहान कारखान्यातील प्रत्येक मशीन ऐकते आणि तिचा आवाज नेहमीपेक्षा कधी बदलू लागला ते ओळखते. ती मालकाला त्यांच्या भाषेत WhatsApp वर सांगते, 1 असे उत्तर आल्यावर दुरुस्ती करवते, आणि नंतर मशीन पुन्हा नेहमीसारखी झाली का ते तपासते."
+  en: "Dhadkan listens to each machine in a small factory and notices when it starts to sound different from its own normal. It tells the owner on WhatsApp in their language, runs the repair once the owner says yes, and checks afterwards that the machine is back to normal."
+  hi: "धड़कन छोटी फ़ैक्ट्री की हर मशीन को सुनता है और पकड़ता है कि कब उसकी आवाज़ अपनी सामान्य आवाज़ से बदलने लगी। वह मालिक को उनकी भाषा में WhatsApp पर बताता है, उनके हाँ कहने पर मरम्मत करवाता है, और बाद में जाँचता है कि मशीन फिर सामान्य हुई या नहीं।"
+  hi_latn: "Dhadkan chhoti factory ki har machine ko sunta hai aur pakadta hai ki kab uski awaaz apni normal awaaz se badalne lagi. Woh malik ko unki bhasha mein WhatsApp par batata hai, unke haan kehne par repair karwata hai, aur baad mein jaanchta hai ki machine phir normal hui ya nahi."
+  mr: "धडकन लहान कारखान्यातील प्रत्येक मशीन ऐकते आणि तिचा आवाज नेहमीपेक्षा कधी बदलू लागला ते ओळखते. ती मालकाला त्यांच्या भाषेत WhatsApp वर सांगते, त्यांनी हो म्हटल्यावर दुरुस्ती करवते, आणि नंतर मशीन पुन्हा नेहमीसारखी झाली का ते तपासते."
 - id: can_it_stop
   cite: [kb/ask/about_dhadkan.md#it-never-stops-a-machine]
   ask: [can dhadkan stop my machine, does it stop machines automatically, can you control the machine, will it switch off the machine on its own, does dhadkan switch off machines, will the app stop my loom automatically]
@@ -330,10 +330,10 @@
 - id: replies
   cite: [kb/ask/about_dhadkan.md#the-numbered-replies]
   ask: [what happens when I reply 1, what do the reply numbers mean, what should I reply on whatsapp, what does reply 2 mean, what do I send to approve, what are the reply options on WhatsApp]
-  en: "1 sends the mechanic, 2 means later, 3 gives the full details, and 4 helps with a warranty or insurance claim. Nothing is booked or bought without your reply."
-  hi: "1 = मिस्त्री भेजो, 2 = बाद में, 3 = पूरी जानकारी, 4 = वारंटी या बीमा क्लेम में मदद। आपके जवाब के बिना न कुछ बुक होता है, न ख़रीदा जाता है।"
-  hi_latn: "1 = mistri bhejo, 2 = baad mein, 3 = poori jaankari, 4 = warranty ya insurance claim mein madad. Aapke jawaab ke bina na kuch book hota hai, na khareeda jaata hai."
-  mr: "1 = मिस्त्री पाठवा, 2 = नंतर, 3 = सविस्तर माहिती, 4 = वॉरंटी किंवा विमा क्लेमसाठी मदत. तुमच्या उत्तराशिवाय काहीही बुक किंवा खरेदी होत नाही."
+  en: "You can answer in your own words, typed or as a voice note: ask a question, say yes to the mechanic, or say not now. The numbers are only shortcuts: 1 sends the mechanic, 2 means later, 3 gives the full details, and 4 helps with a warranty or insurance claim. Nothing is booked or bought without your yes."
+  hi: "आप अपने शब्दों में जवाब दे सकते हैं, लिखकर या वॉइस नोट से: सवाल पूछें, मिस्त्री के लिए हाँ कहें, या अभी नहीं कहें। नंबर सिर्फ़ शॉर्टकट हैं: 1 = मिस्त्री भेजो, 2 = बाद में, 3 = पूरी जानकारी, 4 = वारंटी या बीमा क्लेम में मदद। आपकी हाँ के बिना न कुछ बुक होता है, न ख़रीदा जाता है।"
+  hi_latn: "Aap apne shabdon mein jawaab de sakte hain, likhkar ya voice note se: sawaal poochein, mistri ke liye haan kahein, ya abhi nahi kahein. Number sirf shortcut hain: 1 = mistri bhejo, 2 = baad mein, 3 = poori jaankari, 4 = warranty ya insurance claim mein madad. Aapki haan ke bina na kuch book hota hai, na khareeda jaata hai."
+  mr: "तुम्ही तुमच्या शब्दांत उत्तर देऊ शकता, लिहून किंवा व्हॉइस नोटने: प्रश्न विचारा, मिस्त्रीसाठी हो म्हणा, किंवा आत्ता नको म्हणा. नंबर फक्त शॉर्टकट आहेत: 1 = मिस्त्री पाठवा, 2 = नंतर, 3 = सविस्तर माहिती, 4 = वॉरंटी किंवा विमा क्लेमसाठी मदत. तुमच्या होशिवाय काहीही बुक किंवा खरेदी होत नाही."
 - id: money_rule
   cite: [kb/ask/about_dhadkan.md#money-and-approvals]
   ask: [can dhadkan spend my money without asking, does it order parts automatically, will it book a mechanic without my permission, are the mechanics and dealers real, do you order parts on your own, can you book without my permission, who approves the spending, will money be spent without my yes, can it book anything without telling me]
@@ -365,10 +365,10 @@
 - id: languages
   cite: [kb/ask/about_dhadkan.md#languages-and-voice]
   ask: [which languages does dhadkan speak, can I talk to it in Tamil, does it send voice notes, can I reply with a voice note, which languages do you support, what languages can you speak, which language can I use with you, do you speak Hindi, can I talk in Marathi]
-  en: "Owner messages go out in 31 languages; 26 of them are drafts a native speaker has not checked yet. Alerts have a voice note in 29, and you can answer with a voice note. This chat answers in English, Hindi, Hinglish and Marathi."
-  hi: "मालिक को संदेश 31 भाषाओं में जाते हैं; इनमें 26 ड्राफ़्ट हैं जिन्हें मातृभाषी ने अभी नहीं जाँचा। 29 भाषाओं में अलर्ट के साथ वॉइस नोट होता है, और आप बोलकर जवाब दे सकते हैं। यह चैट अंग्रेज़ी, हिंदी, हिंग्लिश और मराठी में जवाब देती है।"
-  hi_latn: "Malik ko message 31 bhashaon mein jaate hain; inmein 26 draft hain jinhe native speaker ne abhi nahi jaancha. 29 bhashaon mein alert ke saath voice note hota hai, aur aap bolkar jawaab de sakte hain. Yeh chat English, Hindi, Hinglish aur Marathi mein jawaab deti hai."
-  mr: "मालकाला संदेश 31 भाषांत जातात; त्यातील 26 मसुदे आहेत जे मातृभाषकाने अजून तपासलेले नाहीत. 29 भाषांत अलर्टसोबत व्हॉइस नोट असते, आणि तुम्ही बोलून उत्तर देऊ शकता. ही चॅट इंग्रजी, हिंदी, हिंग्लिश आणि मराठीत उत्तर देते."
+  en: "All 31: you can type or speak your question in any of them, here and on WhatsApp, and owner messages go out in them too. Most of them are drafts that no native speaker has checked yet. Alerts have a voice note in 29; Khasi and Mizo have none."
+  hi: "सभी 31: आप इनमें से किसी भी भाषा में लिखकर या बोलकर सवाल पूछ सकते हैं, यहाँ भी और WhatsApp पर भी, और मालिक को संदेश भी इन्हीं में जाते हैं। इनमें से ज़्यादातर ड्राफ़्ट हैं जिन्हें किसी मातृभाषी ने अभी नहीं जाँचा। 29 भाषाओं में अलर्ट के साथ वॉइस नोट होता है; खासी और मिज़ो में नहीं।"
+  hi_latn: "Sabhi 31: aap inmein se kisi bhi bhasha mein likhkar ya bolkar sawaal pooch sakte hain, yahan bhi aur WhatsApp par bhi, aur malik ko message bhi inhi mein jaate hain. Inmein se zyadatar draft hain jinhe kisi native speaker ne abhi nahi jaancha. 29 bhashaon mein alert ke saath voice note hota hai; Khasi aur Mizo mein nahi."
+  mr: "सर्व 31: यांपैकी कोणत्याही भाषेत तुम्ही लिहून किंवा बोलून प्रश्न विचारू शकता, इथेही आणि WhatsApp वरही, आणि मालकाला संदेशही याच भाषांत जातात. त्यातील बहुतेक मसुदे आहेत जे कोणत्याही मातृभाषकाने अजून तपासलेले नाहीत. 29 भाषांत अलर्टसोबत व्हॉइस नोट असते; खासी आणि मिझोमध्ये नाही."
 - id: privacy
   cite: [kb/ask/about_dhadkan.md#privacy-of-the-recordings]
   ask: [is my data private, do you store my recordings, who can hear the recordings, is my factory data shared, is my recording sent to the cloud, do you upload the sound to the internet, who can hear my factory's recordings, where is my data stored, do you record our conversations, is my data safe, do you share my data, do you send my audio to anyone, where do my recordings go]
@@ -457,10 +457,10 @@
 - id: false_alarms
   cite: [kb/ask/results_and_limits.md#false-alarms]
   ask: [how many false alarms does it give, does it flag healthy machines, how accurate is dhadkan, how good is the detection, what is your false alarm rate, how often are you wrong, how many faults do you miss, what is the accuracy, detection rate]
-  en: "It depends on the recordings. On 12 machines no model had trained on, 0% of healthy days were flagged and 67.5% of the faulty days were caught. On 15 newer sets of recordings it flagged 24% of healthy days, and 39% when speed, load or background had changed. None of this was measured in a real shed."
-  hi: "यह रिकॉर्डिंग पर निर्भर है। जिन 12 मशीनों पर मॉडल नहीं सिखाया गया था, वहाँ स्वस्थ दिनों में 0% पर अलार्म आया और ख़राब दिनों में से 67.5% पकड़े गए। 15 नए रिकॉर्डिंग सेट पर 24% स्वस्थ दिनों पर ग़लत अलार्म आया, और रफ़्तार, लोड या आसपास का शोर बदलने पर 39% पर। यह असली शेड में नहीं नापा गया।"
-  hi_latn: "Yeh recording par nirbhar hai. Jin 12 machines par model nahi sikhaya gaya tha, wahan healthy dinon mein 0% par alarm aaya aur kharab dinon mein se 67.5% pakde gaye. 15 naye recording set par 24% healthy dinon par galat alarm aaya, aur raftaar, load ya aaspaas ka shor badalne par 39% par. Yeh asli shed mein nahi naapa gaya."
-  mr: "हे रेकॉर्डिंगवर अवलंबून आहे. ज्या 12 मशीनवर मॉडेल शिकवले नव्हते, तिथे निरोगी दिवसांपैकी 0% दिवशी अलार्म आला आणि बिघाडाच्या दिवसांपैकी 67.5% पकडले. 15 नवीन रेकॉर्डिंग संचांवर 24% निरोगी दिवशी चुकीचा अलार्म आला, आणि वेग, लोड किंवा आजूबाजूचा आवाज बदलल्यावर 39% दिवशी. हे खऱ्या शेडमध्ये मोजलेले नाही."
+  en: "It depends on the recordings. On 12 machines no model had trained on, 0.4% of healthy days were flagged and 49.5% of the faulty days were caught, most of them on loudness changes under 1 dB. On 15 newer sets of recordings it flagged 24% of healthy days, and 39% when speed, load or background had changed. None of this was measured in a real shed."
+  hi: "यह रिकॉर्डिंग पर निर्भर है। जिन 12 मशीनों पर मॉडल नहीं सिखाया गया था, वहाँ स्वस्थ दिनों में 0.4% पर अलार्म आया और ख़राब दिनों में से 49.5% पकड़े गए, ज़्यादातर 1 dB से कम के आवाज़ के फ़र्क पर। 15 नए रिकॉर्डिंग सेट पर 24% स्वस्थ दिनों पर ग़लत अलार्म आया, और रफ़्तार, लोड या आसपास का शोर बदलने पर 39% पर। यह असली शेड में नहीं नापा गया।"
+  hi_latn: "Yeh recording par nirbhar hai. Jin 12 machines par model nahi sikhaya gaya tha, wahan healthy dinon mein 0.4% par alarm aaya aur kharab dinon mein se 49.5% pakde gaye, zyadatar 1 dB se kam ke awaaz ke fark par. 15 naye recording set par 24% healthy dinon par galat alarm aaya, aur raftaar, load ya aaspaas ka shor badalne par 39% par. Yeh asli shed mein nahi naapa gaya."
+  mr: "हे रेकॉर्डिंगवर अवलंबून आहे. ज्या 12 मशीनवर मॉडेल शिकवले नव्हते, तिथे निरोगी दिवसांपैकी 0.4% दिवशी अलार्म आला आणि बिघाडाच्या दिवसांपैकी 49.5% पकडले, बहुतेक 1 dB पेक्षा कमी आवाजाच्या फरकावर. 15 नवीन रेकॉर्डिंग संचांवर 24% निरोगी दिवशी चुकीचा अलार्म आला, आणि वेग, लोड किंवा आजूबाजूचा आवाज बदलल्यावर 39% दिवशी. हे खऱ्या शेडमध्ये मोजलेले नाही."
 - id: compressor
   cite: [kb/ask/results_and_limits.md#air-compressors]
   ask: [does it work on an air compressor, can dhadkan listen to a compressor, how good is it on compressors, did you test it on a compressor, compressor results]
@@ -478,10 +478,10 @@
 - id: benchmark
   cite: [kb/ask/results_and_limits.md#the-benchmark-score]
   ask: [what is dhadkan's benchmark score, how does it compare with the dcase baseline, does it beat the winner, what is the auc, did you beat the DCASE baseline, what is your AUC score, are you state of the art]
-  en: "On the DCASE 2020 benchmark our model averages 94.7 AUC, against 75.5 for the official baseline and 95.5 for the 2020 winner. That holds only for machines it trained on; on 12 new ones it scores 81.8. This model is not in the live app."
-  hi: "DCASE 2020 बेंचमार्क पर हमारे मॉडल का औसत 94.7 AUC है; आधिकारिक बेसलाइन 75.5 और 2020 का विजेता 95.5। यह सिर्फ़ उन मशीनों के लिए है जिन पर वह सीखा; 12 नई मशीनों पर 81.8। यह मॉडल लाइव ऐप में नहीं है।"
-  hi_latn: "DCASE 2020 benchmark par hamare model ka average 94.7 AUC hai; official baseline 75.5 aur 2020 ka winner 95.5. Yeh sirf un machines ke liye hai jin par woh seekha; 12 nayi machines par 81.8. Yeh model live app mein nahi hai."
-  mr: "DCASE 2020 बेंचमार्कवर आमच्या मॉडेलची सरासरी 94.7 AUC आहे; अधिकृत बेसलाइन 75.5 आणि 2020 चा विजेता 95.5. हे फक्त ज्या मशीनवर ते शिकले त्यांच्यासाठी; 12 नवीन मशीनवर 81.8. हे मॉडेल लाइव्ह ॲपमध्ये नाही."
+  en: "On the DCASE 2020 benchmark our model averages 94.8 AUC over 3 training runs, against 75.5 for the official baseline and 95.5 for the 2020 winner. That holds only for machines it trained on; on 12 it had never heard it averages 79.0. This model is not in the live app."
+  hi: "DCASE 2020 बेंचमार्क पर हमारे मॉडल का औसत 3 बार की ट्रेनिंग में 94.8 AUC है; आधिकारिक बेसलाइन 75.5 और 2020 का विजेता 95.5। यह सिर्फ़ उन मशीनों के लिए है जिन पर वह सीखा; जिन 12 मशीनों को उसने कभी नहीं सुना, उन पर औसत 79.0। यह मॉडल लाइव ऐप में नहीं है।"
+  hi_latn: "DCASE 2020 benchmark par hamare model ka average 3 baar ki training mein 94.8 AUC hai; official baseline 75.5 aur 2020 ka winner 95.5. Yeh sirf un machines ke liye hai jin par woh seekha; jin 12 machines ko usne kabhi nahi suna, un par average 79.0. Yeh model live app mein nahi hai."
+  mr: "DCASE 2020 बेंचमार्कवर आमच्या मॉडेलची सरासरी 3 वेळच्या ट्रेनिंगमध्ये 94.8 AUC आहे; अधिकृत बेसलाइन 75.5 आणि 2020 चा विजेता 95.5. हे फक्त ज्या मशीनवर ते शिकले त्यांच्यासाठी; ज्या 12 मशीन त्याने कधीच ऐकल्या नव्हत्या त्यांवर सरासरी 79.0. हे मॉडेल लाइव्ह ॲपमध्ये नाही."
 - id: agent_tested
   cite: [kb/ask/results_and_limits.md#how-the-agent-was-tested]
   ask: [how was the agent tested, how good is the ai agent, granite test score, how many tests did the agent pass, did you test the agent]

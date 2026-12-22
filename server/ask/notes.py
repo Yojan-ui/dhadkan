@@ -8,7 +8,7 @@ from server import diagnosis, kb
 
 from . import langs, search
 
-_SLOT = re.compile(r"\{(price|hours|part|unit)\.(\w+)\}")
+_SLOT = re.compile(r"\{(price|rate|hours|part)\.(\w+)\}")
 
 
 @cache
@@ -24,14 +24,14 @@ def _fill(m: re.Match[str], lang: str) -> str:
         return fix["part"][lang]
     if what == "hours":
         return span(fix["labour_hours"])
-    if what == "unit":
-        return fix["price_unit"]
+    if what == "rate":  # ₹ for each HP; the words around it are in the card's own language
+        return rs(fix["price_inr_per_hp"])
     return rs(*fix["price_inr"]) if fix.get("price_inr") else kb.price_text(fix)
 
 
 def card_text(cid: str, lang: str) -> tuple[str, list[str]]:
     c = search.cards()[cid]
-    text = c.get(lang) if lang in langs.BASE else (langs.file(lang).get("cards") or {}).get(cid)
+    text = c.get(lang) if lang in langs.BASE else langs.cards(lang).get(cid)
     if not text:
         raise langs.Missing(cid, lang)
     t = _SLOT.sub(lambda m: _fill(m, lang), text)

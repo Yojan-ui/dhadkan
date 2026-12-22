@@ -2,6 +2,7 @@
 
 kb/ask/langs/<lang>.yaml holds one language: `say` (the sentences live.py fills with figures), `buttons`, `words`
 (concept of kb/ask/lexicon.yaml -> how people say it) and `grammar` (small words, days, numbers, kinds of machine).
+kb/ask/cards/<lang>.yaml holds the general answers of kb/ask/cards.yaml in nine of them.
 English, Hindi, Hinglish and Marathi stay in say.yaml, suggest.yaml and lexicon.yaml; the rest are DRAFTS that no
 native speaker has read yet.
 
@@ -21,6 +22,7 @@ from server import diagnosis, regional
 from server.config import ROOT
 
 DIR = ROOT / "kb" / "ask" / "langs"
+CARDS = ROOT / "kb" / "ask" / "cards"
 BASE = ("en", "hi", "hi_latn", "mr")  # complete, and what the classifier was trained on
 ALL = tuple(diagnosis.LANGS)
 DEVANAGARI = frozenset(("hi", "mr", "ne", "sa", "kok", "mai", "doi", "brx", "bho", "raj", "hne", "bgc"))
@@ -55,6 +57,13 @@ class Missing(KeyError):
 @cache
 def file(lang: str) -> dict[str, Any]:
     p = DIR / f"{lang}.yaml"
+    return read_yaml(p) if p.exists() else {}
+
+
+@cache
+def cards(lang: str) -> dict[str, str]:
+    """The general answers written in this language, or {}: only nine languages have them."""
+    p = CARDS / f"{lang}.yaml"
     return read_yaml(p) if p.exists() else {}
 
 
@@ -130,9 +139,16 @@ _LOAN = [(c, re.compile(rx)) for c, rx in {
 }.items()]  # fmt: skip
 
 
+# Dhadkan's own name as owners may write it
+_DHADKAN = ("தட்கன", "தடக்கன", "ధడ్కన", "ధడకన", "ধড়কন", "ধড়কন", "ধৰকন", "ಧಡ್ಕನ", "ಧಡಕನ", "ധഡ്കന", "ധഡ്കൻ", "ਧੜਕਨ", "ଧଡ଼କନ", "ଧଡକନ", "ધડકન", "ધડ્કન", "دھڑکن", "ڌڙڪن",
+            "ᱫᱷᱟᱲᱠᱟᱱ", "ꯙꯗꯀꯟ")  # fmt: skip
+
+
 @cache
 def loan(word: str) -> str | None:
     """The concept of an English word written in an Indian script, or None: பேரிங் -> bearing, ਵਾਰੰਟੀ -> warranty."""
+    if fold(word).startswith(tuple(fold(n) for n in _DHADKAN)):
+        return "dhadkan"
     r = latin(word)
     if len(r) < 3:
         return None
