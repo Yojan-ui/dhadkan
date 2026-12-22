@@ -1691,12 +1691,33 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         factory: str | None = Field(default=None, max_length=4)
         lang: str | None = Field(default=None, pattern="^(" + "|".join(diagnosis.LANGS) + ")$")
 
-    @app.post("/api/agent/chat")
+    # it can act (send the owner a question, log a decision), so it is the owner's; visitors have /api/agent/ask
+    @app.post("/api/agent/chat", dependencies=[Depends(auth.owner)])
     async def agent_chat(body: ChatIn) -> dict[str, Any]:
         """The owner's question in their language -> the agent's reply and its tool timeline."""
         from . import owner_agent
 
         return await asyncio.to_thread(owner_agent.chat, live, body.text, body.factory, body.lang)
+
+    class AskIn(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        text: str = Field(min_length=1, max_length=400)
+        lang: str | None = Field(default=None, max_length=8)
+        machine: str | None = Field(default=None, max_length=12)  # the open panel's, or the last answer's
+        topic: str | None = Field(default=None, max_length=40)  # the last answer's topic
+        pick: str | None = Field(default=None, max_length=40)  # the id of a pressed question
+
+    @app.post("/api/agent/ask")
+    async def agent_ask(body: AskIn, request: Request) -> dict[str, Any]:
+        """Ask Dhadkan (server/ask): an answer with what it rests on, or "I don't know". Read-only: it books, sends and
+        writes nothing, so a visitor of the public site may use it; a visitor never sees a policy or phone number.
+        """
+        from .ask import answer
+
+        role = auth.current(request)["role"]
+        ctx = {"machine": body.machine, "topic": body.topic}
+        out = await asyncio.to_thread(answer, live, body.text, body.lang, ctx, role, None, body.pick)
+        return {k: v for k, v in out.items() if k != "trace"}
 
     @app.get("/api/agent/trace")
     def agent_trace(machine: str | None = None, case: str | None = None) -> dict[str, Any]:

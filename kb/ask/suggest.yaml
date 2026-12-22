@@ -1,0 +1,106 @@
+# One short question per topic and answer card, shown as a button: "Did you mean ...?" Pressing it sends the id with
+# the text, so it always gets that answer (tests/test_ask.py checks that every id is here in every language).
+# live topics; {m} is the machine
+why: {en: "Why is {m} on alert?", hi: "{m} अलर्ट पर क्यों है?", hi_latn: "{m} alert par kyun hai?", mr: "{m} अलर्टवर का आहे?"}
+status: {en: "How is {m}?", hi: "{m} कैसी है?", hi_latn: "{m} kaisi hai?", mr: "{m} कशी आहे?"}
+noise: {en: "{m} sounds different. What does it mean?", hi: "{m} की आवाज़ बदली है, इसका क्या मतलब?", hi_latn: "{m} ki awaaz badli hai, iska kya matlab?", mr: "{m} चा आवाज बदलला आहे, याचा अर्थ काय?"}
+time_left: {en: "How many days does {m} have left?", hi: "{m} कितने दिन और चलेगी?", hi_latn: "{m} kitne din aur chalegi?", mr: "{m} अजून किती दिवस चालेल?"}
+run_until: {en: "Can I run {m} till Friday?", hi: "क्या {m} को शुक्रवार तक चला सकते हैं?", hi_latn: "Kya {m} ko Friday tak chala sakte hain?", mr: "{m} शुक्रवारपर्यंत चालवू शकतो का?"}
+cost_fix: {en: "What will {m}'s repair cost?", hi: "{m} की मरम्मत में कितना ख़र्च आएगा?", hi_latn: "{m} ki repair mein kitna kharcha aayega?", mr: "{m} च्या दुरुस्तीला किती खर्च येईल?"}
+cost_wait: {en: "What if I don't repair {m}?", hi: "{m} को ठीक न कराऊँ तो?", hi_latn: "{m} ko theek na karaun to?", mr: "{m} दुरुस्त केली नाही तर?"}
+part: {en: "Which part does {m} need?", hi: "{m} में कौन सा पार्ट लगेगा?", hi_latn: "{m} mein kaunsa part lagega?", mr: "{m} ला कोणता पार्ट लागेल?"}
+duration: {en: "How long will {m}'s repair take?", hi: "{m} की मरम्मत में कितना समय लगेगा?", hi_latn: "{m} ki repair mein kitna time lagega?", mr: "{m} च्या दुरुस्तीला किती वेळ लागेल?"}
+who: {en: "Who can repair {m}?", hi: "{m} को कौन ठीक करेगा?", hi_latn: "{m} ko kaun theek karega?", mr: "{m} कोण दुरुस्त करेल?"}
+visit: {en: "When is the mechanic coming to {m}?", hi: "{m} के लिए मिस्त्री कब आएगा?", hi_latn: "{m} ke liye mistri kab aayega?", mr: "{m} साठी मिस्त्री कधी येणार?"}
+warranty: {en: "Is {m}'s repair under warranty?", hi: "क्या {m} की मरम्मत वारंटी में है?", hi_latn: "Kya {m} ki repair warranty mein hai?", mr: "{m} ची दुरुस्ती वॉरंटीत आहे का?"}
+claim_how: {en: "How do I claim for {m}?", hi: "{m} का क्लेम कैसे करूँ?", hi_latn: "{m} ka claim kaise karun?", mr: "{m} चा क्लेम कसा करू?"}
+cause: {en: "What caused {m}'s fault?", hi: "{m} में खराबी किस वजह से आई?", hi_latn: "{m} mein kharabi kis wajah se aayi?", mr: "{m} मध्ये बिघाड कशामुळे झाला?"}
+trend: {en: "Is {m} getting worse?", hi: "क्या {m} की हालत बिगड़ रही है?", hi_latn: "Kya {m} ki haalat bigad rahi hai?", mr: "{m} ची स्थिती बिघडत आहे का?"}
+last_repair: {en: "When was {m} last repaired?", hi: "{m} पिछली बार कब ठीक हुई?", hi_latn: "{m} pichhli baar kab theek hui?", mr: "{m} मागच्या वेळी कधी दुरुस्त झाली?"}
+cascade: {en: "What else stops if {m} stops?", hi: "{m} रुकी तो और क्या रुकेगा?", hi_latn: "{m} ruki to aur kya rukega?", mr: "{m} थांबली तर आणखी काय थांबेल?"}
+do_now: {en: "What should I do about {m} now?", hi: "{m} के लिए अभी क्या करूँ?", hi_latn: "{m} ke liye abhi kya karun?", mr: "{m} साठी आत्ता काय करू?"}
+confidence: {en: "How sure are you about {m}?", hi: "{m} के बारे में कितना पक्का है?", hi_latn: "{m} ke baare mein kitna pakka hai?", mr: "{m} बद्दल किती खात्री आहे?"}
+repairable: {en: "Can {m} be repaired?", hi: "क्या {m} ठीक हो सकती है?", hi_latn: "Kya {m} theek ho sakti hai?", mr: "{m} दुरुस्त होऊ शकते का?"}
+handcheck: {en: "How do I check {m} myself?", hi: "{m} को मैं ख़ुद कैसे जाँचूँ?", hi_latn: "{m} ko main khud kaise check karun?", mr: "{m} मी स्वतः कशी तपासू?"}
+risk_money: {en: "How much money is at risk on {m}?", hi: "{m} पर कितना पैसा दाँव पर है?", hi_latn: "{m} par kitna paisa risk mein hai?", mr: "{m} वर किती पैसे धोक्यात आहेत?"}
+book: {en: "Book a mechanic for {m}", hi: "{m} के लिए मिस्त्री बुक करो", hi_latn: "{m} ke liye mistri book karo", mr: "{m} साठी मिस्त्री बुक करा"}
+place: {en: "Where is {m}?", hi: "{m} कहाँ है?", hi_latn: "{m} kahan hai?", mr: "{m} कुठे आहे?"}
+stop_it: {en: "Can you stop {m}?", hi: "क्या आप {m} बंद कर सकते हैं?", hi_latn: "Kya aap {m} band kar sakte hain?", mr: "तुम्ही {m} बंद करू शकता का?"}
+worst: {en: "Which machine should I fix first?", hi: "पहले कौन सी मशीन ठीक कराऊँ?", hi_latn: "Pehle kaunsi machine theek karaun?", mr: "आधी कोणती मशीन दुरुस्त करू?"}
+alerts: {en: "Which machines need attention?", hi: "किन मशीनों पर ध्यान देना है?", hi_latn: "Kin machines par dhyan dena hai?", mr: "कोणत्या मशीनकडे लक्ष द्यायचे?"}
+money_total: {en: "How much money is at risk in total?", hi: "कुल कितना पैसा दाँव पर है?", hi_latn: "Kul kitna paisa risk mein hai?", mr: "एकूण किती पैसे धोक्यात आहेत?"}
+route: {en: "Where is the mechanic going next?", hi: "मिस्त्री आगे कहाँ जाएगा?", hi_latn: "Mistri aage kahan jayega?", mr: "मिस्त्री पुढे कुठे जाणार?"}
+machines: {en: "Which machines are here?", hi: "यहाँ कौन सी मशीनें हैं?", hi_latn: "Yahan kaunsi machines hain?", mr: "इथे कोणत्या मशीन आहेत?"}
+phone_no: {en: "Can I get a phone number?", hi: "क्या फ़ोन नंबर मिल सकता है?", hi_latn: "Kya phone number mil sakta hai?", mr: "फोन नंबर मिळेल का?"}
+# answer cards
+bearing_signs: {en: "How do I know a bearing is worn?", hi: "बेयरिंग घिसा है, कैसे पता चलेगा?", hi_latn: "Bearing ghisa hai, kaise pata chalega?", mr: "बेअरिंग झिजले आहे हे कसे कळेल?"}
+bearing_check: {en: "How do I check a bearing by hand?", hi: "बेयरिंग हाथ से कैसे जाँचें?", hi_latn: "Bearing haath se kaise check karein?", mr: "बेअरिंग हाताने कसे तपासायचे?"}
+bearing_causes: {en: "Why do bearings fail?", hi: "बेयरिंग ख़राब क्यों होते हैं?", hi_latn: "Bearing kharab kyun hote hain?", mr: "बेअरिंग खराब का होतात?"}
+bearing_fit: {en: "How is a bearing replaced?", hi: "बेयरिंग कैसे बदला जाता है?", hi_latn: "Bearing kaise badla jaata hai?", mr: "बेअरिंग कसे बदलतात?"}
+bearing_which_number: {en: "Which bearing number do I need?", hi: "कौन से नंबर का बेयरिंग चाहिए?", hi_latn: "Kaunse number ka bearing chahiye?", mr: "कोणत्या नंबरचे बेअरिंग हवे?"}
+bearing_price: {en: "How much does a bearing cost?", hi: "बेयरिंग कितने का आता है?", hi_latn: "Bearing kitne ka aata hai?", mr: "बेअरिंग किती रुपयांना मिळते?"}
+bearing_ignored: {en: "What if a worn bearing is ignored?", hi: "घिसा बेयरिंग न बदलें तो?", hi_latn: "Ghisa bearing na badlein to?", mr: "झिजलेले बेअरिंग बदलले नाही तर?"}
+bearing_prevent: {en: "How do I make bearings last longer?", hi: "बेयरिंग ज़्यादा कैसे चलें?", hi_latn: "Bearing zyada kaise chalein?", mr: "बेअरिंग जास्त कसे टिकतील?"}
+grease_how_much: {en: "How much grease does a bearing need?", hi: "बेयरिंग में कितना ग्रीस डालें?", hi_latn: "Bearing mein kitna grease daalein?", mr: "बेअरिंगमध्ये किती ग्रीस घालावे?"}
+grease_how_often: {en: "How often should I grease a motor?", hi: "मोटर में ग्रीस कितने समय में डालें?", hi_latn: "Motor mein grease kitne samay mein daalein?", mr: "मोटरला ग्रीस किती दिवसांनी घालावे?"}
+grease_mix: {en: "Can I mix two kinds of grease?", hi: "क्या दो तरह का ग्रीस मिला सकते हैं?", hi_latn: "Kya do tarah ka grease mila sakte hain?", mr: "दोन प्रकारचे ग्रीस मिसळता येते का?"}
+bearing_hot: {en: "What if a bearing runs hot?", hi: "बेयरिंग गरम हो तो क्या करें?", hi_latn: "Bearing garam ho to kya karein?", mr: "बेअरिंग गरम होत असेल तर?"}
+belt_signs: {en: "Why does my belt squeal?", hi: "बेल्ट ची-ची क्यों करता है?", hi_latn: "Belt chee-chee kyun karta hai?", mr: "बेल्ट ची-ची का करतो?"}
+belt_tension: {en: "How tight should a belt be?", hi: "बेल्ट कितना टाइट हो?", hi_latn: "Belt kitna tight ho?", mr: "बेल्ट किती घट्ट असावा?"}
+belt_all: {en: "Should I replace all belts together?", hi: "क्या सारे बेल्ट साथ बदलें?", hi_latn: "Kya saare belt saath badlein?", mr: "सगळे बेल्ट एकत्र बदलावेत का?"}
+belt_price: {en: "How much does a belt cost?", hi: "बेल्ट कितने का है?", hi_latn: "Belt kitne ka hai?", mr: "बेल्ट किती रुपयांचा आहे?"}
+belt_care: {en: "How do I look after belts?", hi: "बेल्ट की देखभाल कैसे करें?", hi_latn: "Belt ki dekhbhal kaise karein?", mr: "बेल्टची काळजी कशी घ्यावी?"}
+pump_gravel: {en: "Why does my pump sound like gravel?", hi: "पंप से कंकड़ जैसी आवाज़ क्यों?", hi_latn: "Pump se kankar jaisi awaaz kyun?", mr: "पंपातून खड्यांसारखा आवाज का?"}
+pump_check: {en: "What do I check on a noisy pump?", hi: "आवाज़ करते पंप में क्या जाँचें?", hi_latn: "Awaaz karte pump mein kya check karein?", mr: "आवाज करणाऱ्या पंपात काय तपासावे?"}
+pump_dry: {en: "Can a pump run dry?", hi: "क्या पंप सूखा चल सकता है?", hi_latn: "Kya pump sookha chal sakta hai?", mr: "पंप कोरडा चालवता येतो का?"}
+pump_seal: {en: "My pump seal is leaking. What now?", hi: "पंप की सील लीक है, क्या करें?", hi_latn: "Pump ki seal leak hai, kya karein?", mr: "पंपाची सील गळते, काय करू?"}
+fan_shakes: {en: "Why does my blower shake?", hi: "ब्लोअर क्यों हिलता है?", hi_latn: "Blower kyun hilta hai?", mr: "ब्लोअर का हलतो?"}
+fan_fix: {en: "How do I stop a fan from shaking?", hi: "पंखे का हिलना कैसे रोकें?", hi_latn: "Pankhe ka hilna kaise rokein?", mr: "पंख्याचे हलणे कसे थांबवावे?"}
+fan_check: {en: "How do I check a fan by hand?", hi: "पंखे को हाथ से कैसे जाँचें?", hi_latn: "Pankhe ko haath se kaise check karein?", mr: "पंखा हाताने कसा तपासावा?"}
+balance_price: {en: "What does fan balancing cost?", hi: "पंखा बैलेंस कराने का ख़र्च?", hi_latn: "Pankha balance karane ka kharcha?", mr: "पंखा बॅलन्स करण्याचा खर्च?"}
+align_signs: {en: "How do I know the shafts are out of line?", hi: "शाफ़्ट सीध में नहीं, कैसे पता चले?", hi_latn: "Shaft seedh mein nahi, kaise pata chale?", mr: "शाफ्ट सरळ नाही हे कसे कळेल?"}
+align_fix: {en: "How is a shaft aligned?", hi: "शाफ़्ट सीध में कैसे करते हैं?", hi_latn: "Shaft seedh mein kaise karte hain?", mr: "शाफ्ट सरळ कसा करतात?"}
+align_check: {en: "How do I check the coupling by hand?", hi: "कपलिंग हाथ से कैसे जाँचें?", hi_latn: "Coupling haath se kaise check karein?", mr: "कपलिंग हाताने कसे तपासावे?"}
+loose_signs: {en: "The machine rattles. Is something loose?", hi: "मशीन खड़खड़ाती है, कुछ ढीला है?", hi_latn: "Machine khadkhadati hai, kuch dheela hai?", mr: "मशीन खडखडते, काही सैल आहे का?"}
+motor_signs: {en: "Why does my motor overheat or trip?", hi: "मोटर गरम या ट्रिप क्यों होती है?", hi_latn: "Motor garam ya trip kyun hoti hai?", mr: "मोटर गरम किंवा ट्रिप का होते?"}
+motor_check: {en: "What do I check on a hot motor?", hi: "गरम मोटर में क्या जाँचें?", hi_latn: "Garam motor mein kya check karein?", mr: "गरम मोटरमध्ये काय तपासावे?"}
+rewind_price: {en: "What does motor rewinding cost?", hi: "मोटर रीवाइंडिंग का ख़र्च?", hi_latn: "Motor rewinding ka kharcha?", mr: "मोटर रिवाइंडिंगचा खर्च?"}
+rewind_warranty: {en: "Is there a warranty on rewinding?", hi: "रीवाइंडिंग पर वारंटी मिलती है?", hi_latn: "Rewinding par warranty milti hai?", mr: "रिवाइंडिंगवर वॉरंटी मिळते का?"}
+voltage_unbalance: {en: "How much voltage unbalance is safe?", hi: "वोल्टेज का कितना असंतुलन ठीक है?", hi_latn: "Voltage ka kitna unbalance theek hai?", mr: "व्होल्टेजचे किती असंतुलन चालते?"}
+motor_prevent: {en: "How do I keep a motor from burning?", hi: "मोटर को जलने से कैसे बचाएँ?", hi_latn: "Motor ko jalne se kaise bachayein?", mr: "मोटर जळण्यापासून कशी वाचवावी?"}
+loom_clean: {en: "How often should a loom be cleaned?", hi: "लूम कितनी बार साफ़ करें?", hi_latn: "Loom kitni baar saaf karein?", mr: "लूम किती वेळा साफ करावा?"}
+gear_sound: {en: "Why does my gearbox sound different?", hi: "गियरबॉक्स की आवाज़ क्यों बदली?", hi_latn: "Gearbox ki awaaz kyun badli?", mr: "गिअरबॉक्सचा आवाज का बदलला?"}
+safe_check: {en: "How do I check a machine safely?", hi: "मशीन सुरक्षित तरीके से कैसे जाँचें?", hi_latn: "Machine surakshit tareeke se kaise check karein?", mr: "मशीन सुरक्षितपणे कशी तपासावी?"}
+sound_guide: {en: "What does each sound mean?", hi: "किस आवाज़ का क्या मतलब है?", hi_latn: "Kis awaaz ka kya matlab hai?", mr: "कोणत्या आवाजाचा काय अर्थ?"}
+what_is_dhadkan: {en: "What is Dhadkan?", hi: "धड़कन क्या है?", hi_latn: "Dhadkan kya hai?", mr: "धडकन काय आहे?"}
+can_it_stop: {en: "Can Dhadkan stop my machine?", hi: "क्या धड़कन मेरी मशीन रोक सकता है?", hi_latn: "Kya Dhadkan meri machine rok sakta hai?", mr: "धडकन माझी मशीन थांबवू शकते का?"}
+how_it_learns: {en: "How does Dhadkan learn what is normal?", hi: "धड़कन सामान्य आवाज़ कैसे सीखता है?", hi_latn: "Dhadkan normal awaaz kaise seekhta hai?", mr: "धडकन नेहमीचा आवाज कसा शिकते?"}
+colours: {en: "What do the colours mean?", hi: "रंगों का क्या मतलब है?", hi_latn: "Rangon ka kya matlab hai?", mr: "रंगांचा अर्थ काय?"}
+phone_check: {en: "How do I check a machine with my phone?", hi: "फ़ोन से मशीन कैसे जाँचें?", hi_latn: "Phone se machine kaise check karein?", mr: "फोनने मशीन कशी तपासावी?"}
+sensors: {en: "Do I need a sensor?", hi: "क्या सेंसर लगाना ज़रूरी है?", hi_latn: "Kya sensor lagana zaroori hai?", mr: "सेन्सर लावणे गरजेचे आहे का?"}
+how_names_fault: {en: "How does it know which fault it is?", hi: "खराबी का नाम कैसे पता चलता है?", hi_latn: "Kharabi ka naam kaise pata chalta hai?", mr: "बिघाडाचे नाव कसे कळते?"}
+covers: {en: "Which faults and machines does it cover?", hi: "कौन सी मशीनें और खराबियाँ पहचानता है?", hi_latn: "Kaunsi machines aur kharabiyan pehchanta hai?", mr: "कोणत्या मशीन आणि बिघाड ओळखते?"}
+replies: {en: "What do replies 1, 2, 3 and 4 do?", hi: "जवाब 1, 2, 3, 4 से क्या होता है?", hi_latn: "Jawaab 1, 2, 3, 4 se kya hota hai?", mr: "उत्तर 1, 2, 3, 4 ने काय होते?"}
+money_rule: {en: "Can Dhadkan spend money without asking?", hi: "क्या धड़कन बिना पूछे पैसे ख़र्च करता है?", hi_latn: "Kya Dhadkan bina pooche paise kharch karta hai?", mr: "धडकन न विचारता पैसे खर्च करते का?"}
+price_source: {en: "Where do the prices come from?", hi: "दाम कहाँ से आते हैं?", hi_latn: "Daam kahan se aate hain?", mr: "किमती कुठून येतात?"}
+after_repair: {en: "How is a repair checked afterwards?", hi: "मरम्मत के बाद जाँच कैसे होती है?", hi_latn: "Repair ke baad check kaise hota hai?", mr: "दुरुस्तीनंतर तपासणी कशी होते?"}
+offline: {en: "Does it work without internet?", hi: "क्या यह बिना इंटरनेट चलता है?", hi_latn: "Kya yeh bina internet chalta hai?", mr: "हे इंटरनेटशिवाय चालते का?"}
+languages: {en: "Which languages does it speak?", hi: "यह कौन सी भाषाएँ बोलता है?", hi_latn: "Yeh kaunsi bhashayein bolta hai?", mr: "ते कोणत्या भाषा बोलते?"}
+privacy: {en: "Where do my recordings go?", hi: "मेरी रिकॉर्डिंग कहाँ जाती है?", hi_latn: "Meri recording kahan jaati hai?", mr: "माझे रेकॉर्डिंग कुठे जाते?"}
+papers_how: {en: "How do I add a warranty paper?", hi: "वारंटी का काग़ज़ कैसे जोड़ूँ?", hi_latn: "Warranty ka kagaz kaise jodun?", mr: "वॉरंटीचा कागद कसा जोडू?"}
+which_ai: {en: "Which AI model is used?", hi: "कौन सा AI मॉडल है?", hi_latn: "Kaunsa AI model hai?", mr: "कोणते AI मॉडेल आहे?"}
+no_hallucination: {en: "Can I trust these answers?", hi: "क्या इन जवाबों पर भरोसा करूँ?", hi_latn: "Kya in jawaabon par bharosa karun?", mr: "या उत्तरांवर विश्वास ठेवू का?"}
+who_built: {en: "Who built Dhadkan?", hi: "धड़कन किसने बनाया?", hi_latn: "Dhadkan kisne banaya?", mr: "धडकन कोणी बनवले?"}
+dhadkan_price: {en: "What does Dhadkan cost?", hi: "धड़कन का दाम क्या है?", hi_latn: "Dhadkan ka daam kya hai?", mr: "धडकनची किंमत काय?"}
+not_measured: {en: "What does Dhadkan not measure?", hi: "धड़कन क्या नहीं नापता?", hi_latn: "Dhadkan kya nahi naapta?", mr: "धडकन काय मोजत नाही?"}
+getting_started: {en: "How do I start using Dhadkan?", hi: "धड़कन शुरू कैसे करूँ?", hi_latn: "Dhadkan shuru kaise karun?", mr: "धडकन कसे सुरू करू?"}
+real_or_sim: {en: "What here is real and what is demo?", hi: "यहाँ क्या असली है और क्या डेमो?", hi_latn: "Yahan kya asli hai aur kya demo?", mr: "इथे काय खरे आणि काय डेमो?"}
+field_tested: {en: "Has it been tested in a real factory?", hi: "क्या असली फ़ैक्ट्री में जाँचा गया है?", hi_latn: "Kya asli factory mein test hua hai?", mr: "खऱ्या कारखान्यात चाचणी झाली का?"}
+how_early: {en: "How early does it warn?", hi: "कितने दिन पहले बताता है?", hi_latn: "Kitne din pehle batata hai?", mr: "किती दिवस आधी सांगते?"}
+exact_date: {en: "Can it tell the exact breakdown date?", hi: "क्या टूटने की पक्की तारीख़ बता सकता है?", hi_latn: "Kya tootne ki pakki taareekh bata sakta hai?", mr: "तुटण्याची नेमकी तारीख सांगू शकते का?"}
+false_alarms: {en: "How often is it wrong?", hi: "यह कितनी बार ग़लत होता है?", hi_latn: "Yeh kitni baar galat hota hai?", mr: "ते किती वेळा चुकते?"}
+compressor: {en: "Does it work on an air compressor?", hi: "क्या एयर कंप्रेसर पर चलता है?", hi_latn: "Kya air compressor par chalta hai?", mr: "एअर कंप्रेसरवर चालते का?"}
+noisy_shed: {en: "Does it work in a noisy shed?", hi: "क्या शोर वाले शेड में चलता है?", hi_latn: "Kya shor wale shed mein chalta hai?", mr: "गोंगाटाच्या शेडमध्ये चालते का?"}
+benchmark: {en: "What is its benchmark score?", hi: "बेंचमार्क स्कोर क्या है?", hi_latn: "Benchmark score kya hai?", mr: "बेंचमार्क स्कोअर किती?"}
+agent_tested: {en: "How was the agent tested?", hi: "एजेंट को कैसे जाँचा गया?", hi_latn: "Agent ko kaise test kiya?", mr: "एजंटची चाचणी कशी केली?"}
+limits: {en: "What can Dhadkan not do?", hi: "धड़कन क्या नहीं कर सकता?", hi_latn: "Dhadkan kya nahi kar sakta?", mr: "धडकन काय करू शकत नाही?"}

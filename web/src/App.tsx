@@ -17,6 +17,7 @@ import type { View } from "./scene/CameraRig";
 import { saved } from "./saved";
 import { fmtClock, fmtT, inr, twinState, usePhone, useReducedMotion, useTouch } from "./theme";
 import { ApprovalBar } from "./ui/ApprovalBar";
+import { AskPanel, useAsk } from "./ui/Ask";
 import { Attention, sortByAttention } from "./ui/Attention";
 import { DemoMode } from "./ui/DemoMode";
 import { PhonePanel } from "./ui/PhonePanel";
@@ -41,7 +42,7 @@ const SYSTEM = [
   ["keys", "Help"],
 ] as const;
 type SystemTab = (typeof SYSTEM)[number][0];
-type DrawerName = SystemTab | "demo" | "phone" | null;
+type DrawerName = SystemTab | "demo" | "phone" | "ask" | null;
 const isSystem = (d: DrawerName): d is SystemTab => SYSTEM.some(([k]) => k === d);
 
 export default function App() {
@@ -269,6 +270,12 @@ function Main() {
     demo: () => setDrawer((d) => (d === "demo" ? null : "demo")),
   });
 
+  const chat = useAsk(selId);
+  const askAbout = (text: string) => {
+    setDrawer("ask");
+    chat.ask(text);
+  };
+
   // the guide opens by itself on the first visit (not when a phone arrives from the QR to record)
   const guide = useGuide(Boolean(state && meta) && drawer !== "phone");
   const guidePick = useCallback(() => {
@@ -305,6 +312,7 @@ function Main() {
       route={state.route}
       alerts={state.alerts}
       tick={state.tick}
+      onAsk={askAbout}
       hotBands={
         idx === null && ex.data?.status === "ok" ? [ex.data.lo_band ?? 0, ex.data.hi_band ?? 0] : null
       }
@@ -332,6 +340,19 @@ function Main() {
   ) : drawer === "phone" ? (
     <Drawer key="phone" title="Record with phone" onClose={closeDrawer} reduced={reduced}>
       <PhonePanel phone={phone} />
+    </Drawer>
+  ) : drawer === "ask" ? (
+    <Drawer key="ask" title="Ask Dhadkan" onClose={closeDrawer} reduced={reduced}>
+      <AskPanel
+        chat={chat}
+        machine={sel ?? null}
+        nameOf={(id) => machines.find((m) => m.id === id)?.name ?? id}
+        onOpen={(id) => {
+          setView({ kind: "machine", id });
+          setDrawer(null);
+        }}
+        focus={!touch && !phone}
+      />
     </Drawer>
   ) : (
     panel
@@ -597,6 +618,14 @@ function TopBar({
           title="Check a machine's sound with a phone: QR code, upload, verdict on WhatsApp"
         >
           Record with phone
+        </button>
+        <button
+          data-guide="ask"
+          className={`btn ghost ${drawer === "ask" ? "on" : ""}`}
+          onClick={() => toggle("ask")}
+          title="Ask about any machine, cost or repair (A)"
+        >
+          Ask
         </button>
         <button
           data-guide="demo"

@@ -99,6 +99,17 @@ const STEPS: Step[] = [
     ],
   },
   {
+    at: "[data-guide=ask]",
+    en: [
+      "Ask: any question, in your words",
+      "Type in English, Hindi, Hinglish or Marathi: why is Loom 4 red, can it run till Friday, what will it cost. Every answer shows where it came from. When Dhadkan does not know, it says so.",
+    ],
+    hi: [
+      "Ask: अपने शब्दों में कुछ भी पूछें",
+      "हिंदी, हिंग्लिश, मराठी या अंग्रेज़ी में लिखें: लूम 4 लाल क्यों है, शुक्रवार तक चलेगी क्या, खर्च कितना आएगा। हर जवाब के नीचे लिखा होता है कि वह कहाँ से आया। जो नहीं पता, उसके लिए धड़कन साफ़ मना करता है।",
+    ],
+  },
+  {
     at: "[data-guide=demo]",
     en: [
       "Demo mode: see an alert reach WhatsApp",

@@ -30,6 +30,7 @@ learning their normal, so they raise no alarms.*
 [The factory screen](#the-factory-screen) ·
 [Phone as the sensor](#no-hardware-the-owners-phone-is-the-sensor) ·
 [The agent](#the-agent-one-case-from-alarm-to-verified-repair) ·
+[Ask Dhadkan](#ask-dhadkan-a-chat-that-answers-from-evidence) ·
 [How detection works](#how-detection-works) ·
 [Warranty and insurance](#warranty-and-insurance-can-i-claim-this-repair) ·
 [Results](#results) ·
@@ -359,6 +360,24 @@ power-cut aware timing, a daily digest for watch-level alerts, signed (Ed25519) 
 health passport, signed device readings (`make device-key`, per-device HMAC keys), and the ESP32 vibration
 node sketch in `hardware/` (not yet tested on hardware).
 
+## Ask Dhadkan: a chat that answers from evidence
+
+![Ask Dhadkan beside the factory](docs/screenshots/ask/desktop.png)
+
+Press **Ask** (or A), or type on a machine's panel or on WhatsApp: "Loom 4 laal kyun hai?", "can I run it till Friday?",
+"what will the repair cost?". English, Hindi, Marathi and Hinglish.
+
+- Answers about a machine are worked out by code from its own readings. General answers come from 71 checked cards. Each
+  answer opens to show what it rests on, and a figure that is not in that evidence stops the reply.
+- When it is not sure what was asked, it says so and offers "Did you mean ...?" buttons.
+- **Measured once on 115 new questions: 103 right, 9 "not sure" (8 with the right button shown), 3 wrong.** We wrote the
+  questions ourselves; no owner has used it yet.
+- It is read-only: it cannot book, order, approve or stop anything.
+- It runs without a cloud AI: a small sentence transformer and a classifier, 45 MB, 0.1 s per question. Granite, where it
+  runs, answers other questions from the notes, with a source for every sentence; that part is not tested live yet.
+
+How it works, all five test sets and the limits: [docs/ASK.md](docs/ASK.md).
+
 ## How detection works
 
 ```mermaid
@@ -518,6 +537,8 @@ How to read this honestly:
 - **26 of the 31 languages are drafts** awaiting a native speaker; 16 of them borrow the fault names from
   a fallback language, and Manipuri and Santali need a Meitei Mayek / Ol Chiki font on the phone. Spoken alerts exist; only the languages
   in `docs/runs/tts_*.json` were evaluated, on a laptop.
+- **The chat has not met a real owner.** Its test questions were written by us. Its Hindi and Marathi were not read by a
+  native speaker, and its Granite step has only run with stand-in replies ([docs/ASK.md](docs/ASK.md)).
 - **No Android app.** The `.tflite` is exported and timed on a laptop CPU; phone speed and battery are not
   measured. The ESP32 node is written and signs its readings, but is untested on hardware, and its 1 kHz
   sampling cannot feed the CWRU classifier.
@@ -536,12 +557,12 @@ edge/     features, autoencoder + TFLite, train.py, adapt.py, confirm.py (no fal
           faulttype.py (CWRU), ims.py (run-to-failure + demo pack), results.py
 server/   app.py, faults.yaml + diagnosis.py, owner_alerts.py, notify/ (WhatsApp, SMS, queue), maint/ (cases, approval
           gate, fixed plan), planner/ (events, Granite planner, tools, grounding, Guardian, evaluate), modules/ (repair
-          loop, khata), coverage.py (papers), plant.py, prove.py, onboard.py, factory/flow.py, wa_agent.py
+          loop, khata), coverage.py (papers), plant.py, prove.py, onboard.py, factory/flow.py, wa_agent.py, ask/ (the chat)
 web/      React + Vite + react-three-fiber: the factory screen (src/scene), machine panel, command centre, owner and
           mechanic phones, Demo mode, the live recorder
 tools/    wa-web (the built-in WhatsApp link), demo_gif.py, sim_device.py, lyzr_agent.py
 hardware/ esp32_vibration (untested on hardware)
-docs/     RESULTS.md (generated), NOISE.md, FALSE_ALARMS.md, COMPRESSOR.md, BENCHMARK.md, ARCHITECTURE.md, DEMO_AGENT.md, DEMO_WHATSAPP.md, DEMO_LIVE.md, JUDGES.md,
+docs/     RESULTS.md (generated), ASK.md, NOISE.md, FALSE_ALARMS.md, COMPRESSOR.md, BENCHMARK.md, ARCHITECTURE.md, DEMO_AGENT.md, DEMO_WHATSAPP.md, DEMO_LIVE.md, JUDGES.md,
           FIELD_NOTES.md, runs/ (every evaluation record cited anywhere)
 tests/    pytest
 ```

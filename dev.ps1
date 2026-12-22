@@ -10,7 +10,7 @@
 
   Tasks: setup data data-more more-data bearings before-after classifiers false-alarms noise-test which-machine compressor demo-data train results demo demo-ims serve dev
          test lint fmt clean compare rul bench-before bench
-         mill mill-pack eval-agent llm-check kb-build
+         mill mill-pack eval-agent llm-check kb-build ask-build ask-eval
          kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples voice-reply-eval
          tts-eval wa-web lyzr-setup device-key help.  $env:PORT overrides the port (default 8600).
   Exits non-zero when any step fails.
@@ -148,6 +148,12 @@ switch ($Task) {
     "llm-check" { Assert-Venv; Invoke-Native $Py @("-m", "server.llm_check") }
     "lyzr-setup" { Assert-Venv; Invoke-Native $Py (@("-m", "tools.lyzr_agent", "setup") + $Rest) }
     "kb-build" { Assert-Venv; Invoke-Native $Py @("-m", "server.kb", "build") }
+    "ask-build" {
+        Assert-Venv
+        Invoke-Native $Py @("-m", "tools.ask_encoder", "questions")
+        Invoke-Native $Py @("-m", "tools.ask_classifier")
+    }
+    "ask-eval" { Assert-Venv; Invoke-Native $Py (@("-m", "server.ask.evaluate") + $Rest) }
     "demo-agents" { Assert-Venv; Invoke-Native $Py (@("-m", "server.a2a.demo_agents") + $Rest) }
     "tunnel" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.tunnel", "--port", $Port) + $Rest) }
     "device-key" { Assert-Venv; Invoke-Native $Py (@("-m", "server.devicekeys") + $(if ($Rest) { $Rest } else { @("device-1") })) }

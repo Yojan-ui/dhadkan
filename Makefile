@@ -5,7 +5,7 @@ PYTHON  ?= $(shell command -v python3.12 2>/dev/null || command -v python3 2>/de
 PORT    ?= 8600
 WEB_SRC := $(shell find web/src web/index.html web/public -type f 2>/dev/null) web/package.json web/vite.config.ts
 
-.PHONY: setup data data-more more-data bearings before-after classifiers false-alarms noise-test which-machine compressor demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples voice-reply-eval tts-eval wa-web lyzr-setup device-key bench-before bench
+.PHONY: setup data data-more more-data bearings before-after classifiers false-alarms noise-test which-machine compressor demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search ask-build ask-eval demo-agents tunnel live-trial fan-trial voice-models voice-samples voice-reply-eval tts-eval wa-web lyzr-setup device-key bench-before bench
 
 setup:                       ## venv, Python and web dependencies
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 12) else "Python 3.12+ needed: make setup PYTHON=/path/to/python3.12")'
@@ -151,6 +151,13 @@ demo-agents:                 ## two DEMO partner agents over A2A on :8701 (INJEC
 
 kb-build:                    ## embed the knowledge base (kb/*.md, faults.yaml) with granite-embedding
 	$(PY) -m server.kb build
+
+ask-build:                   ## Ask Dhadkan: rebuild its question vectors and classifier after a change in kb/ask (~3 min)
+	$(PY) -m tools.ask_encoder questions
+	$(PY) -m tools.ask_classifier
+
+ask-eval:                    ## Ask Dhadkan: right, silent and wrong answers on every question set (docs/ASK.md)
+	$(PY) -m server.ask.evaluate
 
 kb-search:                   ## search the knowledge base: make kb-search Q="pump gravel noise"
 	$(PY) -m server.kb search "$(Q)"

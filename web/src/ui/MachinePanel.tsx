@@ -16,6 +16,7 @@ import {
   type Twin,
 } from "../theme";
 import { ApprovalCard } from "./ApprovalBar";
+import { AskLine } from "./Ask";
 import { daysShort, shortReason } from "./Attention";
 import { DiagnosisBlock } from "./Diagnosis";
 import { HealthRing, OwnerOnly, ScoreTrace, Spectro2D, Tabs } from "./bits";
@@ -64,6 +65,7 @@ export function MachinePanel({
   hotBands = null,
   alerts,
   tick,
+  onAsk,
 }: {
   m: Machine;
   meta: Meta;
@@ -78,6 +80,8 @@ export function MachinePanel({
   hotBands?: [number, number] | null;
   alerts: Alert[];
   tick: number;
+  /** a question typed here opens the chat with this machine in mind */
+  onAsk: (text: string) => void;
 }) {
   const f = meta.factories.find((x) => x.id === m.factory) as Factory;
   const frame = useFrame()[m.id];
@@ -152,6 +156,8 @@ export function MachinePanel({
       </dl>
 
       {!past && <ApprovalCard machine={m} messages={messages} factories={meta.factories} route={route} />}
+
+      {!past && <AskLine label={`Ask about ${m.name}`} onAsk={onAsk} />}
 
       <Tabs label={`${m.name}: what to show`} tabs={TABS} value={tab} onChange={setTab} />
 
