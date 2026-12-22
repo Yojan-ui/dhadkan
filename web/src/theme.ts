@@ -19,8 +19,6 @@ export const C = {
   accent: "#FE5101",
 };
 
-const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-
 /** How close a machine is to its own alarm level, 0..1 (the ring's fill). */
 export function fill(m: Machine) {
   const r = m.risk3 ?? m.latest?.risk ?? 0;
@@ -178,7 +176,4 @@ export function twinWords(m: Machine): string {
   if (m.status === "early_match") return "matches a known fault";
   if (m.status === "watch") return `watch · ${x}`;
   return `normal · ${x}`;
-}
-export function twinRGB(m: Machine): [number, number, number] {
-  return hex(TWIN_HEX[twinState(m)]) as [number, number, number];
 }

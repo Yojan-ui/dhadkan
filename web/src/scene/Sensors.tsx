@@ -5,7 +5,7 @@
 // One gateway per bay (the shed's phone link to the cluster): green when the link is up, amber and
 // steady amber while it is down and readings wait in the outbox. Blower outlets show airflow while running.
 // Nothing here invents a reading: every state comes from /api/state.
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Factory, Machine, Shape } from "../api";
@@ -21,7 +21,7 @@ const MOUNT: Record<Shape, [number, number, number]> = {
 };
 const GREEN = new THREE.Color("#46C17E"),
   DIM = new THREE.Color("#1F5A3A"),
-  OFF = new THREE.Color("#2A2C30"),
+  OFF = new THREE.Color("#2E2B28"),
   AMBER = new THREE.Color("#E3A23B");
 const AIR = 4; // airflow streaks per blower
 
@@ -43,8 +43,6 @@ export function Sensors({
   const gw = useRef<THREE.InstancedMesh>(null);
   const gwLed = useRef<THREE.InstancedMesh>(null);
   const air = useRef<THREE.InstancedMesh>(null);
-  const seen = useRef<Record<string, number>>({});
-  const flash = useRef<Record<string, number>>({});
   const n = machines.length;
   const nf = factories.length;
   const blowers = machines.filter((m) => m.shape === "motor" && pos[m.id]);
@@ -52,7 +50,7 @@ export function Sensors({
   const box = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
   const dot = useMemo(() => new THREE.SphereGeometry(0.5, 10, 8), []);
   const bodyMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#1B1D21", roughness: 0.4, metalness: 0.5 }),
+    () => new THREE.MeshStandardMaterial({ color: "#1F1D1B", roughness: 0.4, metalness: 0.5 }),
     [],
   );
   const ledMat = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false }), []);
@@ -70,8 +68,12 @@ export function Sensors({
         vertexShader: `attribute float aAlpha; varying float vA; varying vec2 vUv;
           void main(){ vA = aAlpha; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.0); }`,
         fragmentShader: `varying float vA; varying vec2 vUv;
-          void main(){ float edge = sin(vUv.x * 3.14159); float a = vA * edge * 0.35; if (a < 0.01) discard;
-            gl_FragColor = vec4(0.82, 0.85, 0.88, a); }`,
+          void main(){ vec2 p = vUv * 2.0 - 1.0;                  // a soft wisp, no edges
+            float a = vA * 0.16 * exp(-4.0 * dot(p, p)) * (1.0 - smoothstep(0.7, 1.0, length(p)));
+            if (a < 0.003) discard;
+            gl_FragColor = vec4(0.80, 0.74, 0.65, a);
+            #include <colorspace_fragment>
+          }`,
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -89,78 +91,72 @@ export function Sensors({
   const s = useMemo(() => new THREE.Vector3(), []);
   const c = useMemo(() => new THREE.Color(), []);
 
-  useFrame(({ clock, camera }) => {
-    const t = clock.elapsedTime;
-    const now = performance.now() / 1000;
+  // the nodes and gateways stand still: placed once, not every frame
+  useLayoutEffect(() => {
     const b = body.current,
-      l = led.current;
-    if (b && l) {
-      machines.forEach((m, i) => {
-        const p = pos[m.id];
-        if (!p) return;
-        const [mx, my, mz] = MOUNT[m.shape];
-        b.setMatrixAt(
-          i,
-          tmp.compose(v.set(p.x + mx, p.y + my, p.z + mz), q.identity(), s.set(0.1, 0.05, 0.07)),
-        );
-        l.setMatrixAt(
-          i,
-          tmp.compose(v.set(p.x + mx, p.y + my + 0.035, p.z + mz + 0.02), q, s.set(0.035, 0.035, 0.035)),
-        );
-        const tick = m.latest?.tick ?? -1;
-        if (seen.current[m.id] !== undefined && tick > seen.current[m.id]) flash.current[m.id] = now; // new data
-        seen.current[m.id] = tick;
-        const sensor = m.operating?.sensor ?? (m.latest ? "live" : "none");
-        if (sensor === "live") {
-          c.copy(GREEN).multiplyScalar(0.7); // steady green: no flash on each reading (owner asked for no blinking)
-        } else if (sensor === "stale") c.copy(DIM);
-        else c.copy(OFF);
-        l.setColorAt(i, c);
-      });
-      b.count = l.count = n;
-      b.instanceMatrix.needsUpdate = l.instanceMatrix.needsUpdate = true;
-      if (l.instanceColor) l.instanceColor.needsUpdate = true;
-    }
-    const g = gw.current,
+      l = led.current,
+      g = gw.current,
       gl = gwLed.current;
-    if (g && gl) {
-      factories.forEach((_, fi) => {
-        const ctr = shedCenter(fi, nf);
-        const x = ctr.x - SHED.w / 2 + 0.25,
-          z = ctr.z + SHED.d / 2 - 0.12;
-        g.setMatrixAt(fi, tmp.compose(v.set(x, 0.75, z), q.identity(), s.set(0.32, 0.42, 0.12)));
-        gl.setMatrixAt(fi, tmp.compose(v.set(x + 0.08, 0.88, z + 0.07), q, s.set(0.045, 0.045, 0.045)));
-        gl.setColorAt(fi, linkUp ? GREEN : AMBER); // steady amber while the link is down: nothing blinks
-      });
-      g.count = gl.count = nf;
-      g.instanceMatrix.needsUpdate = gl.instanceMatrix.needsUpdate = true;
-      if (gl.instanceColor) gl.instanceColor.needsUpdate = true;
-    }
+    if (!b || !l || !g || !gl) return;
+    q.identity();
+    machines.forEach((m, i) => {
+      const p = pos[m.id];
+      if (!p) return;
+      const [mx, my, mz] = MOUNT[m.shape];
+      b.setMatrixAt(i, tmp.compose(v.set(p.x + mx, p.y + my, p.z + mz), q, s.set(0.1, 0.05, 0.07)));
+      l.setMatrixAt(
+        i,
+        tmp.compose(v.set(p.x + mx, p.y + my + 0.035, p.z + mz + 0.02), q, s.set(0.035, 0.035, 0.035)),
+      );
+    });
+    factories.forEach((_, fi) => {
+      const ctr = shedCenter(fi, nf);
+      const x = ctr.x - SHED.w / 2 + 0.25,
+        z = ctr.z + SHED.d / 2 - 0.12;
+      g.setMatrixAt(fi, tmp.compose(v.set(x, 0.75, z), q, s.set(0.32, 0.42, 0.12)));
+      gl.setMatrixAt(fi, tmp.compose(v.set(x + 0.08, 0.88, z + 0.07), q, s.set(0.045, 0.045, 0.045)));
+    });
+    for (const m of [b, l, g, gl]) m.instanceMatrix.needsUpdate = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos, n, nf]);
+  // the lights change only when the state does: steady, no flash on a reading (the owner asked for no blinking)
+  const lights = machines.map((m) => m.operating?.sensor ?? (m.latest ? "live" : "none")).join();
+  useLayoutEffect(() => {
+    const l = led.current,
+      gl = gwLed.current;
+    if (!l || !gl) return;
+    lights
+      .split(",")
+      .forEach((st, i) =>
+        l.setColorAt(i, st === "live" ? c.copy(GREEN).multiplyScalar(0.7) : st === "stale" ? DIM : OFF),
+      );
+    for (let fi = 0; fi < nf; fi++) gl.setColorAt(fi, linkUp ? GREEN : AMBER);
+    if (l.instanceColor) l.instanceColor.needsUpdate = true;
+    if (gl.instanceColor) gl.instanceColor.needsUpdate = true;
+  }, [lights, linkUp, nf, c]);
+
+  useFrame(({ clock, camera }) => {
     const a = air.current;
-    if (a) {
-      a.visible = !reduced;
-      const al = airGeo.getAttribute("aAlpha") as THREE.InstancedBufferAttribute;
-      q.copy(camera.quaternion); // streaks face the camera
-      blowers.forEach((m, bi) => {
-        const p = pos[m.id];
-        const on = isRunning(m) && m.operating?.sensor !== "lost" ? 1 : 0;
-        for (let j = 0; j < AIR; j++) {
-          const ph = (t * 0.9 + j / AIR + bi * 0.13) % 1;
-          a.setMatrixAt(
-            bi * AIR + j,
-            tmp.compose(
-              v.set(p.x + 0.3 + (j - 1.5) * 0.06, p.y + 1.42 + ph * 0.55, p.z - 0.05),
-              q,
-              s.set(0.05, 0.22, 1),
-            ),
-          );
-          al.setX(bi * AIR + j, on * (1 - ph) * ph * 4);
-        }
-      });
-      a.count = blowers.length * AIR;
-      a.instanceMatrix.needsUpdate = true;
-      al.needsUpdate = true;
-    }
+    if (!a) return;
+    a.visible = !reduced;
+    if (reduced) return;
+    const t = clock.elapsedTime;
+    const al = airGeo.getAttribute("aAlpha") as THREE.InstancedBufferAttribute;
+    q.copy(camera.quaternion); // streaks face the camera
+    blowers.forEach((m, bi) => {
+      const p = pos[m.id];
+      const on = isRunning(m) && m.operating?.sensor !== "lost" ? 1 : 0;
+      for (let j = 0; j < AIR; j++) {
+        const ph = (t * 0.9 + j / AIR + bi * 0.13) % 1;
+        // out of the louvres at the front of the duct
+        v.set(p.x + 0.3 + (j - 1.5) * 0.06, p.y + 1.6 + (j % 2) * 0.12 + ph * 0.3, p.z + 0.2 + ph * 0.45);
+        a.setMatrixAt(bi * AIR + j, tmp.compose(v, q, s.set(0.12 + 0.16 * ph, 0.1 + 0.12 * ph, 1)));
+        al.setX(bi * AIR + j, on * (1 - ph) * ph * 4);
+      }
+    });
+    a.count = blowers.length * AIR;
+    a.instanceMatrix.needsUpdate = true;
+    al.needsUpdate = true;
   });
 
   return (

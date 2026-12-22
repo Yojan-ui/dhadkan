@@ -373,6 +373,14 @@ h3 {
   border-radius: 4px;
   background: #25272b;
 }
+.score-trace {
+  display: block;
+  width: 100%;
+}
+.trend {
+  float: right;
+  margin-left: 8px;
+}
 
 .approval {
   position: absolute;
@@ -630,6 +638,9 @@ select.input {
   border: 1px solid var(--rule);
   border-radius: 6px;
   padding: 8px 10px;
+}
+input[type="range"] {
+  accent-color: var(--ink);
 }
 .tm-range {
   width: 100%;

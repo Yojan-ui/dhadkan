@@ -1,16 +1,17 @@
 // One machine, close up. The same pieces the floor draws (scene/layout.ts SHAPES), one mesh each so a
-// part can be coloured by its health, hovered and pulled apart. Spinners turn at the type's ASSUMED
-// nameplate speed; the whole machine shakes with the live 1 s anomaly score; a part the diagnosis names
-// pulses red, a wear part on a machine at watch glows amber. Nothing here is a measurement of a part:
+// part can be coloured by its health, hovered and pulled apart. Its parts move as on the floor (scene/rig.ts) at
+// the type's ASSUMED nameplate speed; the whole machine shakes with the live 1 s anomaly score; a part the
+// diagnosis names glows red, a wear part on a machine at watch glows amber (steady). Nothing here is a measurement of a part:
 // the colours come from server/machine_twin.py, which maps the one named fault onto the part it lives in.
 import { Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { Canvas, useFrame, useThree, type ThreeElements } from "@react-three/fiber";
+import { cloneElement, useEffect, useMemo, useRef, type ReactElement } from "react";
 import * as THREE from "three";
 import { store, type Machine, type Shape } from "../api";
 import { P } from "../iso/palette";
-import { ACCENT, beltRuns, PAINT, SHAPES, type Paint, type Part, type Spinner } from "../scene/layout";
-import { GEO, SURFACE } from "../scene/geo";
+import { ACCENT, beltLoop, MARK, PAINT, SHAPES, spinPart, type Paint, type Part } from "../scene/layout";
+import { GEO, surfaceOf } from "../scene/geo";
+import { MAX_DT, pose, VIS_SPEED, WRAP, type Motion } from "../scene/rig";
 import { isRunning } from "../theme";
 import { ANATOMY } from "./anatomy";
 
@@ -23,17 +24,40 @@ export interface TwinPart {
   health: Health;
 }
 
-const VIS_SPEED = 0.025; // on-screen turn rate = nameplate rpm x this (same as the floor)
 const H = Math.PI / 2;
-const ALIGN = {
-  x: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -H),
-  y: new THREE.Quaternion(),
-  z: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), H),
-};
 const GLOW: Record<Health, string> = { fault: P.alert, suspect: P.amber, ok: "#000000" };
 
 function paint(part: Part, shape: Shape): string {
   return part.c === "accent" ? ACCENT[shape] : PAINT[part.c];
+}
+
+const _p = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+
+/** The belt's rubber with its printed marks moving round the loop (same marks as on the floor). */
+function beltMat(el: ReactElement<ThreeElements["meshStandardMaterial"]>, travel: { value: number }) {
+  return cloneElement(el, {
+    customProgramCacheKey: () => "dk-belt-close",
+    onBeforeCompile: (sh) => {
+      sh.uniforms.uTravel = travel;
+      sh.vertexShader = sh.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nattribute vec2 aLoop; uniform float uTravel; varying float vMark;",
+        )
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMark = aLoop.x + uTravel;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vMark;")
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+           float bw = fwidth(vMark);
+           float mark = 1.0 - smoothstep(0.08 - bw, 0.08 + bw, abs(fract(vMark) - 0.5));
+           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.52, 0.47), mark * 0.8);`,
+        );
+    },
+  });
 }
 
 interface Props {
@@ -53,7 +77,7 @@ export function MachineModel(props: Props) {
     <Canvas
       resize={{ debounce: { scroll: 50, resize: 150 } }} // resize once, not every frame (a resize clears the canvas)
       dpr={[1, 2]}
-      shadows="soft"
+      shadows="percentage"
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
       camera={{
         position: new THREE.Vector3(3.6, 2.2, 4.0).setLength(props.dist ?? 5.8).toArray(),
@@ -168,28 +192,47 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
     [parts],
   );
   const group = useRef<THREE.Group>(null);
-  const angle = useRef(0);
-  const speed = useRef(isRunning(m) ? 1 : 0);
-  const live = useRef(0);
+  const moving = useRef(new Map<string, THREE.Mesh>());
+  const run = useRef({ angle: 0, stroke: 0, speed: isRunning(m) ? 1 : 0, score: 0, travel: 0 });
+  const belt = def.belts[0];
 
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock }, raw) => {
+    const dt = Math.min(raw, MAX_DT);
     const t = clock.elapsedTime;
-    const run = isRunning(m) ? 1 : 0;
-    speed.current += (run - speed.current) * (1 - Math.exp(-dt * 1.4));
-    const target = store.frame[m.id]?.risk ?? 0;
-    live.current += (target - live.current) * (1 - Math.exp(-dt * 10));
-    angle.current += dt * (rpm ?? 1440) * VIS_SPEED * speed.current * (reduced ? 0.25 : 1);
-    const a = reduced ? 0 : (0.003 + 0.05 * Math.min(1.2, Math.max(0, live.current - 0.75))) * speed.current;
-    if (group.current) {
-      group.current.position.set(
-        a * Math.sin(t * 47) * Math.sin(t * 3.1),
-        a * 0.4 * Math.sin(t * 59),
-        a * Math.sin(t * 53),
-      );
+    const r = run.current;
+    r.speed += ((isRunning(m) ? 1 : 0) - r.speed) * (1 - Math.exp(-dt * 1.4));
+    r.score += ((store.frame[m.id]?.risk ?? 0) - r.score) * (1 - Math.exp(-dt * 1.5)); // slow: no jitter
+    const w = ((rpm ?? 1440) / 60) * 2 * Math.PI * VIS_SPEED * r.speed * (reduced ? 0 : 1);
+    r.angle = (r.angle + w * dt) % WRAP;
+    r.stroke = (r.stroke + w * 1.6 * dt) % WRAP;
+    if (belt) r.travel = (r.travel + (w * dt * def.spin[belt[0]].radius * 0.84) / MARK) % 1;
+    beltTime.value = r.travel;
+    // every moving piece, from where it rests (pulled apart or not) to where it is now
+    for (const { key, part } of movers) {
+      const mesh = moving.current.get(key);
+      if (!mesh) continue;
+      const mo = part.mo as Motion;
+      if (mo.k === "flow") {
+        const s = Math.max(0.0001, r.speed);
+        mesh.scale.set(part.s[0] * s, part.s[1], part.s[2] * s);
+        continue;
+      }
+      _p.fromArray(part.p);
+      _q.setFromEuler(_e.set(...(part.r ?? [0, 0, 0])));
+      pose(mo, r, _p, _q);
+      const [x, y, z] = pull(part.p);
+      mesh.position.set(_p.x + x - part.p[0], _p.y + y - part.p[1], _p.z + z - part.p[2]);
+      mesh.quaternion.copy(_q);
     }
+    // still while healthy; shakes with the live score once it passes about three quarters of the alarm level
+    const a = reduced ? 0 : 0.05 * Math.min(1.2, Math.max(0, r.score - 0.75)) * r.speed;
+    group.current?.position.set(
+      a * Math.sin(t * 47) * Math.sin(t * 3.1),
+      a * 0.4 * Math.sin(t * 59),
+      a * Math.sin(t * 53),
+    );
   });
 
-  const pulse = 1; // steady glow on a faulty part: nothing blinks
   const centre = useMemo(() => new THREE.Vector3(0, 0.5, 0), []);
   const pull = (p: [number, number, number]) => {
     // pulled apart: every piece slides away from the machine's centre, more the further out it sits
@@ -200,17 +243,18 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
       p[2] + d.z * explode * 0.7,
     ] as [number, number, number];
   };
-  const matFor = (id: string | null, base: string, surf: Paint = "body") => {
+  const matFor = (id: string | null, base: string, surf: Paint = "body", moves = false) => {
+    const [rough, metal] = surfaceOf(surf, moves);
     const h = id ? (health[id] ?? "ok") : "ok";
     const hot = id !== null && hovered === id;
-    const glow = h === "fault" ? 0.25 + 0.75 * pulse : h === "suspect" ? 0.35 + 0.15 * pulse : 0;
+    const glow = h === "fault" ? 0.6 : h === "suspect" ? 0.22 : 0; // steady, and the part's own shape still reads
     return (
       <meshStandardMaterial
         color={hot ? "#FFFFFF" : base}
         emissive={h === "ok" ? (hot ? P.cyan : "#000000") : GLOW[h]}
         emissiveIntensity={hot && h === "ok" ? 0.35 : glow}
-        roughness={SURFACE[surf][0]}
-        metalness={SURFACE[surf][1]}
+        roughness={rough}
+        metalness={metal}
         envMapIntensity={0.9}
       />
     );
@@ -223,18 +267,18 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
     onPointerOut: () => onHover(null),
   });
 
-  const pieces: { id: string | null; part: Part; key: string }[] = [
-    ...def.parts.map((part, k) => ({ id: ana.parts[k] ?? null, part, key: `p${k}` })),
-    ...ana.extra.map((x, k) => ({ id: x.id, part: x.part, key: `x${k}` })),
-  ];
-  const belts = def.belts.flatMap(([a, b], k) =>
-    beltRuns(new THREE.Vector3(0, 0, 0), def.spin[a], def.spin[b], new THREE.Vector3(0, 0, 0)).map(
-      (mat, j) => ({
-        mat,
-        key: `b${k}${j}`,
-      }),
-    ),
+  const pieces = useMemo<{ id: string | null; part: Part; key: string }[]>(
+    () => [
+      ...def.parts.map((part, k) => ({ id: ana.parts[k] ?? null, part, key: `p${k}` })),
+      ...ana.extra.map((x, k) => ({ id: x.id, part: x.part, key: `x${k}` })),
+      ...def.spin.map((s, k) => ({ id: ana.spin[k] ?? null, part: spinPart(s), key: `s${k}` })),
+    ],
+    [def, ana],
   );
+  const movers = useMemo(() => pieces.filter((p) => p.part.mo), [pieces]);
+  const beltGeo = useMemo(() => def.belts.map(([a, b]) => beltLoop(def.spin[a], def.spin[b])), [def]);
+  useEffect(() => () => beltGeo.forEach((g) => g.dispose()), [beltGeo]);
+  const beltTime = useMemo(() => ({ value: 0 }), []);
   const labelled = parts.find((p) => p.id === hovered);
   const labelAt = useMemo(() => {
     if (!hovered) return null;
@@ -248,32 +292,24 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
       {pieces.map(({ id, part, key }) => (
         <mesh
           key={key}
-          position={pull(part.p)}
-          rotation={part.r ?? [0, 0, 0]}
+          ref={(o) => {
+            if (part.mo && o) moving.current.set(key, o);
+          }}
+          // a moving piece is placed by the frame loop alone, so a re-render cannot jerk it back to rest
+          {...(part.mo ? {} : { position: pull(part.p), rotation: part.r ?? [0, 0, 0] })}
           scale={part.s}
           castShadow
           receiveShadow
           {...hover(id)}
         >
           <primitive object={GEO[part.g]} attach="geometry" dispose={null} />
-          {matFor(id, paint(part, shape), part.c)}
+          {matFor(id, paint(part, shape), part.c, !!part.mo)}
         </mesh>
       ))}
-      {def.spin.map((s, k) => (
-        <SpinnerMesh
-          key={`s${k}`}
-          s={s}
-          at={pull(s.p)}
-          angleRef={angle}
-          mat={matFor(ana.spin[k] ?? null, s.blades ? "#4A4744" : PAINT.steel, s.blades ? "dark" : "steel")}
-          {...hover(ana.spin[k] ?? null)}
-        />
-      ))}
       {explode < 0.05 &&
-        belts.map(({ mat, key }) => (
-          <mesh key={key} matrix={mat} matrixAutoUpdate={false} {...hover(ana.belt)}>
-            <boxGeometry args={[1, 1, 1]} />
-            {matFor(ana.belt, "#1E1B18", "rubber")}
+        beltGeo.map((g) => (
+          <mesh key={g.uuid} geometry={g} castShadow dispose={null} {...hover(ana.belt)}>
+            {beltMat(matFor(ana.belt, "#1E1B18", "rubber"), beltTime)}
           </mesh>
         ))}
       {labelled && labelAt && (
@@ -291,64 +327,6 @@ function Body({ m, parts, rpm, explode, hovered, onHover, reduced }: Props) {
           </div>
         </Html>
       )}
-    </group>
-  );
-}
-
-/** A pulley (disc + one spoke) or a fan/impeller (hub + pitched blades), turning about its axis. */
-function SpinnerMesh({
-  s,
-  at,
-  angleRef,
-  mat,
-  ...hover
-}: {
-  s: Spinner;
-  at: [number, number, number];
-  angleRef: React.MutableRefObject<number>;
-  mat: React.ReactNode;
-  onPointerOver: (e: { stopPropagation: () => void }) => void;
-  onPointerOut: () => void;
-}) {
-  const inner = useRef<THREE.Group>(null);
-  useFrame(() => {
-    if (inner.current) inner.current.rotation.y = angleRef.current * s.ratio;
-  });
-  const n = s.blades ?? 0;
-  const d = n ? s.radius * 0.55 : s.radius * 2;
-  const w = s.width * (n ? 2.2 : 1);
-  useEffect(() => undefined, []);
-  return (
-    <group position={at} quaternion={ALIGN[s.axis]}>
-      <group ref={inner}>
-        <mesh scale={[d, w, d]} castShadow {...hover}>
-          {n ? (
-            <cylinderGeometry args={[0.5, 0.5, 1, 24]} />
-          ) : (
-            <primitive object={GEO.sheave} attach="geometry" dispose={null} />
-          )}
-          {mat}
-        </mesh>
-        {n === 0 && (
-          <mesh scale={[s.radius * 1.9, s.width + 0.012, 0.035]} {...hover}>
-            <boxGeometry args={[1, 1, 1]} />
-            {mat}
-          </mesh>
-        )}
-        {Array.from({ length: n }, (_, k) => (
-          <group key={k} rotation={[0, (k * 2 * Math.PI) / n, 0]}>
-            <mesh
-              position={[s.radius * 0.5, 0, 0]}
-              rotation={[0.45, 0, 0]}
-              scale={[s.radius * 0.9, s.width * 0.9, s.radius * 0.28]}
-              {...hover}
-            >
-              <boxGeometry args={[1, 1, 1]} />
-              {mat}
-            </mesh>
-          </group>
-        ))}
-      </group>
     </group>
   );
 }

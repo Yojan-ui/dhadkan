@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { OrbitControls as OC } from "three-stdlib";
+import { MAX_DT } from "./rig";
 
 const FLY_S = 1.15;
 const INTRO_S = 3.6; // the first flight: an establishing swoop down onto the estate
@@ -21,21 +22,36 @@ export interface Goal {
   target: THREE.Vector3;
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+const _want = new THREE.Vector3();
 const easeInOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 
-export function CameraRig({ goal, view, reduced }: { goal: Goal; view: View; reduced: boolean }) {
+export function CameraRig({
+  goal,
+  view,
+  reduced,
+  resumed = false,
+}: {
+  goal: Goal;
+  view: View;
+  reduced: boolean;
+  /** the view was rebuilt after the graphics card dropped it: carry on, without the opening swoop */
+  resumed?: boolean;
+}) {
   const { camera, controls } = useThree() as unknown as {
     camera: THREE.PerspectiveCamera;
     controls: OC | null;
   };
-  const fly = useRef<{ t0: number; p0: THREE.Vector3; q0: THREE.Vector3 } | null>(null);
+  const fly = useRef<{ t: number; p0: THREE.Vector3; q0: THREE.Vector3 } | null>(null);
   const user = useRef<{ until: number; active: boolean }>({ until: -1, active: false });
   const phase = useRef(0); // orbit time accumulated while not paused
   const key = useMemo(() => JSON.stringify(view), [view]);
-  const intro = useRef(true);
+  const intro = useRef(!resumed);
   const introFrom = useRef(false);
+  const opened = useRef(key);
 
   useEffect(() => {
+    if (key !== opened.current) intro.current = false; // picked something mid-swoop: go straight there
     fly.current = null; // start a flight on the next frame, from wherever the camera is
     phase.current = 0;
     user.current = { until: -1, active: false };
@@ -57,8 +73,11 @@ export function CameraRig({ goal, view, reduced }: { goal: Goal; view: View; red
     };
   }, [controls]);
 
-  useFrame((_, dt) => {
+  useFrame((_, raw) => {
     if (!controls) return;
+    // flights run on their own clock, in steps no longer than this: a slow frame makes one a little longer
+    // instead of making the camera jump
+    const dt = Math.min(raw, MAX_DT);
     const now = performance.now() / 1000;
     const u = user.current;
     if (u.active || now < u.until) return; // the user is looking around
@@ -72,30 +91,28 @@ export function CameraRig({ goal, view, reduced }: { goal: Goal; view: View; red
       view.kind === "machine"
         ? MACHINE_SWAY * Math.sin((phase.current / MACHINE_PERIOD) * 2 * Math.PI)
         : SWAY * Math.sin((phase.current / SWAY_PERIOD) * 2 * Math.PI);
-    const off = goal.pos
-      .clone()
+    const want = _want
+      .copy(goal.pos)
       .sub(goal.target)
-      .applyAxisAngle(new THREE.Vector3(0, 1, 0), reduced ? 0 : angle);
-    const want = goal.target.clone().add(off);
+      .applyAxisAngle(UP, reduced ? 0 : angle)
+      .add(goal.target);
     if (fly.current === null) {
       if (intro.current && !introFrom.current && !reduced) {
         // start high and off to one side, then swoop down onto the framed view (once: a goal that changes
         // mid-swoop, e.g. the column measuring itself, carries on from where the camera is)
-        const off0 = want
-          .clone()
-          .sub(goal.target)
-          .applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.9);
+        const off0 = want.clone().sub(goal.target).applyAxisAngle(UP, -0.9);
         camera.position
           .copy(goal.target)
           .addScaledVector(off0, 1.55)
           .add(new THREE.Vector3(0, 6, 0));
         introFrom.current = true;
       }
-      fly.current = { t0: now, p0: camera.position.clone(), q0: controls.target.clone() };
+      fly.current = { t: 0, p0: camera.position.clone(), q0: controls.target.clone() };
     }
     const f = fly.current;
     const dur = intro.current ? INTRO_S : FLY_S;
-    const k = Math.min(1, (now - f.t0) / dur);
+    f.t += dt;
+    const k = Math.min(1, f.t / dur);
     const e = reduced ? 1 : easeInOut(k);
     if (k >= 1) intro.current = false;
     camera.position.lerpVectors(f.p0, want, e);

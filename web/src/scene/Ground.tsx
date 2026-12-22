@@ -1,10 +1,11 @@
 // The estate ground: one weathered concrete plane (world-space grime, no grid), and the road in front of the sheds.
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import * as THREE from "three";
 import { ROAD, estateExtent } from "./layout";
 import { machineMaterial } from "./geo";
 
-export function Ground({ n }: { n: number }) {
+/** Memoised: it depends on the number of sheds alone. */
+export const Ground = memo(function Ground({ n }: { n: number }) {
   const ext = estateExtent(n);
   const len = ext.maxX - ext.minX + 14;
   const cx = (ext.maxX + ext.minX) / 2;
@@ -60,4 +61,4 @@ export function Ground({ n }: { n: number }) {
       </instancedMesh>
     </group>
   );
-}
+});

@@ -1,6 +1,6 @@
 // Air in the sheds, for depth only (no data): faint, still cones of light under each high-bay lamp. Additive
 // and very dim, so they never hide a machine or a label. (The drifting dust went: it twinkled.)
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import * as THREE from "three";
 import { SHED, shedCenter } from "./layout";
 
@@ -22,7 +22,7 @@ void main() {
   gl_FragColor = vec4(vec3(1.0, 0.86, 0.66) * a, 1.0);
 }`;
 
-export function Atmosphere({ n, show }: { n: number; show: boolean }) {
+export const Atmosphere = memo(function Atmosphere({ n, show }: { n: number; show: boolean }) {
   const cones = useMemo(() => {
     const out: THREE.Matrix4[] = [];
     const h = SHED.roof - 0.55;
@@ -68,4 +68,4 @@ export function Atmosphere({ n, show }: { n: number; show: boolean }) {
       />
     </group>
   );
-}
+});

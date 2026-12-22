@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { get, type Alert, type Cascade, type Machine } from "../api";
 import { inr, twinWords } from "../theme";
 import { Spectro2D } from "../ui/bits";
+import { TOP } from "./layout";
 import type { TwinPart } from "../machine/MachineModel";
 
 const MachineModel = lazy(() => import("../machine/MachineModel").then((x) => ({ default: x.MachineModel })));
@@ -90,7 +91,7 @@ export function Inside({
               hovered={hover}
               onHover={setHover}
               reduced={reduced}
-              dist={3.4}
+              dist={3.4 * Math.max(1, TOP[m.shape] / 1.15)} // a tall machine from a little further back
             />
           </Suspense>
         ) : (

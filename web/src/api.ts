@@ -370,6 +370,7 @@ class Store {
   frameAt = 0; // performance.now() of the last frame
   slice = 0; // play cursor within the current 10 s reading
   spec: Record<string, number[][]> = {}; // newest last
+  score: Record<string, number[]> = {}; // the live score of the same moments, 1 = the machine's own alarm level
   connected = false;
   private subs = new Set<Fn>();
   private eventSubs = new Set<(e: LiveEvent) => void>();
@@ -427,7 +428,10 @@ class Store {
 
   private setState(s: State) {
     const first = this.state === null;
-    if (s.tick < (this.state?.tick ?? -1) || s.tick < 0) this.spec = {};
+    if (s.tick < (this.state?.tick ?? -1) || s.tick < 0) {
+      this.spec = {};
+      this.score = {};
+    }
     this.state = s;
     const fresh = s.events.filter((e) => e.seq > this.lastSeq);
     if (s.events.length && s.events[s.events.length - 1].seq < this.lastSeq) this.lastSeq = 0; // server reset
@@ -441,13 +445,14 @@ class Store {
     if ((this.spec[id]?.length ?? 0) >= HISTORY) return;
     const r = await fetch(`/api/reading/${id}`);
     if (!r.ok) return;
-    const reading: { spec: number[][] } = await r.json();
+    this.rebuild(id, await r.json());
+  }
+
+  private rebuild(id: string, reading: { spec: number[][]; risk_slices: number[] }) {
     const n = reading.spec.length;
-    const cursor = this.slice;
-    this.spec[id] = Array.from(
-      { length: HISTORY },
-      (_, k) => reading.spec[(((cursor - HISTORY + 1 + k) % n) + n) % n],
-    );
+    const at = Array.from({ length: HISTORY }, (_, k) => (((this.slice - HISTORY + 1 + k) % n) + n) % n);
+    this.spec[id] = at.map((i) => reading.spec[i]);
+    this.score[id] = at.map((i) => reading.risk_slices[i]);
     this.emit();
   }
 
@@ -456,12 +461,7 @@ class Store {
 
   travel(id: string, reading: PastReading) {
     this.past = { id, reading };
-    const n = reading.spec.length;
-    this.spec[id] = Array.from(
-      { length: HISTORY },
-      (_, k) => reading.spec[(((this.slice - HISTORY + 1 + k) % n) + n) % n],
-    );
-    this.emit();
+    this.rebuild(id, reading);
   }
 
   backToLive() {
@@ -469,6 +469,7 @@ class Store {
     const id = this.past.id;
     this.past = null;
     this.spec[id] = [];
+    this.score[id] = [];
     this.prefill(id);
   }
 
@@ -487,6 +488,9 @@ class Store {
       const h = (this.spec[id] ??= []);
       h.push(f.spec);
       if (h.length > HISTORY) h.shift();
+      const r = (this.score[id] ??= []);
+      r.push(f.risk);
+      if (r.length > HISTORY) r.shift();
     }
     this.emit();
   }

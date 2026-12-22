@@ -1,12 +1,12 @@
 // When a fault is confirmed, arcs from that machine to every same-type machine in the
 // other sheds, labelled with the registry's actual cosine vs that machine's flag level.
-// A machine whose pattern matches pulses once. Later early matches draw their own arc.
+// Later early matches draw their own arc.
 import { useEffect, useMemo, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { store, type LiveEvent, type Machine } from "../api";
 import { C } from "../theme";
-import { ease, pulse, useKeyed } from "./fx";
+import { ease, useKeyed } from "./fx";
 import { Label } from "./labels";
 import { TOP } from "./layout";
 
@@ -48,7 +48,6 @@ export function useArcs() {
             text: `${c.match ? "matches" : "no match"} · cos ${c.cosine.toFixed(2)} ${c.match ? ">" : "<"} ${c.level.toFixed(2)}${c.same_model ? " · same model" : ""}`,
           }));
           setArcs((a) => [...a, ...add]);
-          add.forEach((a) => a.match && setTimeout(() => pulse(a.to), (a.born - now + DRAW_S) * 1000));
         }
         if (e.kind === "early_match" && e.source) {
           const a = {
@@ -60,7 +59,6 @@ export function useArcs() {
             text: `early match · cos ${(e.cosine as number).toFixed(2)} > ${(e.level as number).toFixed(2)} · ${e.fault}`,
           };
           setArcs((x) => [...x, a]);
-          setTimeout(() => pulse(a.to), DRAW_S * 1000);
         }
         if (e.kind === "reset") setArcs([]);
       }),
@@ -165,13 +163,28 @@ const DASH_VS = /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const DASH_FS = /* glsl */ `
-uniform vec3 uColor; uniform float uTime; uniform float uDraw; uniform float uOpacity;
+uniform vec3 uColor; uniform float uDraw; uniform float uOpacity;
 varying vec2 vUv;
 void main() {
   if (vUv.x > uDraw) discard;                                   // drawn from source to target
   if (fract(vUv.x * 28.0) > 0.55) discard;                      // still dashes: marching dashes read as flicker
   gl_FragColor = vec4(uColor, uOpacity);
+  #include <colorspace_fragment>
 }`;
+
+export const arcMaterial = (match: boolean) =>
+  new THREE.ShaderMaterial({
+    vertexShader: DASH_VS,
+    fragmentShader: DASH_FS,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    uniforms: {
+      uColor: { value: new THREE.Color(match ? C.accent : C.grey) },
+      uDraw: { value: 0 },
+      uOpacity: { value: 1 },
+    },
+  });
 
 function Arc({
   spec,
@@ -198,23 +211,8 @@ function Arc({
     );
   });
   useEffect(() => () => geo.dispose(), [geo]);
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: DASH_VS,
-        fragmentShader: DASH_FS,
-        transparent: true,
-        depthWrite: false,
-        toneMapped: false,
-        uniforms: {
-          uColor: { value: new THREE.Color(spec.match ? C.accent : C.grey) },
-          uTime: { value: 0 },
-          uDraw: { value: 0 },
-          uOpacity: { value: 1 },
-        },
-      }),
-    [spec.match],
-  );
+  const mat = useMemo(() => arcMaterial(spec.match), [spec.match]);
+  useEffect(() => () => mat.dispose(), [mat]);
   useFrame(() => {
     const t = performance.now() / 1000 - spec.born;
     mat.uniforms.uDraw.value = spec.persistent || reduced ? 1 : ease(t / DRAW_S);
