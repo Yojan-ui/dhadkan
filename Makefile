@@ -5,7 +5,7 @@ PYTHON  ?= $(shell command -v python3.12 2>/dev/null || command -v python3 2>/de
 PORT    ?= 8600
 WEB_SRC := $(shell find web/src web/index.html web/public -type f 2>/dev/null) web/package.json web/vite.config.ts
 
-.PHONY: setup data data-more more-data bearings before-after classifiers false-alarms noise-test which-machine demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples voice-reply-eval tts-eval wa-web lyzr-setup device-key bench-before bench
+.PHONY: setup data data-more more-data bearings before-after classifiers false-alarms noise-test which-machine compressor demo-data train results demo demo-ims serve dev test lint fmt clean compare rul mill mill-pack eval-agent llm-check kb-build kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples voice-reply-eval tts-eval wa-web lyzr-setup device-key bench-before bench
 
 setup:                       ## venv, Python and web dependencies
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 12) else "Python 3.12+ needed: make setup PYTHON=/path/to/python3.12")'
@@ -80,6 +80,9 @@ noise-test:                  ## shed-noise test: false alarms vs steady noise an
 
 which-machine:               ## which machine made the sound: wrong-machine blame before / after edge/attribute.py
 	$(PY) -m edge.attribute
+
+compressor:                  ## the live app's detector on 9 hours of a real compressor (1.1 GB download; docs/COMPRESSOR.md)
+	$(PY) -m edge.compressor --download
 
 bench-before:                ## DCASE 2020 Task 2 official per-ID scores of the existing detectors (docs/BENCHMARK.md)
 	$(PY) -m edge.dcase_official before
