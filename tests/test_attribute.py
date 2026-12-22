@@ -53,9 +53,12 @@ def test_shed_wide_change_names_no_machine():
 
 def test_source_between_two_sensors_is_unsure():
     ev = bump(6)
-    res = A.attribute(now_with({"loom1": ev, "loom2": ev}), normal(), ["loom1"])
+    res = A.attribute(now_with({"loom1": ev, "loom2": ev}), normal(), ["loom1", "loom2"])
     assert res["loom1"]["verdict"] == "unsure"
     assert A.blamed(res) == set()
+    # flagged alone, nobody else can be blamed by mistake: it keeps its alarm
+    alone = A.attribute(now_with({"loom1": ev, "loom2": ev}), normal(), ["loom1"])
+    assert alone["loom1"]["verdict"] == "unsure" and A.blamed(alone) == {"loom1"}
 
 
 def test_everyday_wobble_at_a_neighbour_is_not_a_copy():
@@ -86,7 +89,7 @@ def test_isolation_from_a_machine_switching_on():
 
 
 def test_simulated_shed_gains():
-    g = A.gains(7, 15.0)
+    g = A.gains(A.positions(7, "grid", np.random.default_rng(0)), 15.0)
     assert np.allclose(np.diag(g), 1.0)
     assert 10 * np.log10(g[0, 1]) == pytest.approx(-15.0)
     assert 10 * np.log10(g.min()) >= -(15.0 + A.REVERB_EXTRA_DB) - 1e-9

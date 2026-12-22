@@ -110,3 +110,15 @@ def test_baseline_store_records_agreement_and_states(tmp_path):
     out = st.observe("m1", fault_row(3.0, 7), OK, ts=200_000.0, source="simulated", reading_id="f1")
     assert out["risk"] >= 1.0 and out["agree"] >= 2
     assert st.history("m1")[-1]["agree"] == out["agree"]
+
+
+def test_loudness_only_change_alarms_after_a_streak_of_fresh_readings():
+    # one detector only (agree=1): never confirmed by the cross-check, so the first readings ask to re-record
+    risks, agrees = [0.2, 0.3, 2.0, 2.4], [0, 0, 1, 1]
+    assert CHOSEN.decide(risks, agrees)["decision"] == "rerecord"
+    risks, agrees = [*risks, 2.2, 3.0, 2.6], [*agrees, 1, 1, 1]  # 5 in a row at >= 1.5x
+    d = CHOSEN.decide(risks, agrees)
+    assert d["decision"] == "alarm" and d["single_view"]
+    assert "load or speed" in d["reason"]
+    # one reading below 1.5x in the streak resets it
+    assert CHOSEN.decide([2.0, 2.4, 1.2, 3.0, 2.6], [1] * 5)["decision"] == "rerecord"
