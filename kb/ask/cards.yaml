@@ -1,0 +1,513 @@
+# Checked answers for "Ask Dhadkan" (server/ask). One card = one question people ask, answered from one or two notes.
+#   cite  the note sections the answer comes from; every number in the answer must be in them (tests/test_ask.py)
+#   ask   the question in a few wordings (English; other languages are matched through lexicon.yaml)
+#   {price.x} {hours.x} {part.x} {unit.x} are filled from server/faults.yaml: no ₹ or part number is typed here.
+# Claude wrote every language. English was checked against the notes; Hindi, Hinglish and Marathi are DRAFTS to review.
+
+# ---------------------------------------------------------------- bearings and grease
+- id: bearing_signs
+  cite: [kb/bearing_wear.md#symptoms]
+  ask: [what are the symptoms of a worn bearing, how do I know if a bearing is bad, signs of bearing failure, what does a bad bearing sound like, how to tell a bearing is failing, how do I know my bearing is bad, bearing damage symptoms, signs that a bearing is going bad, how to recognise a damaged bearing]
+  en: "First a faint hiss, rumble or ticking (khat-khat, ghar-ghar) on top of the normal hum. Later the housing runs warmer and you can feel the motor shake. A grinding or screeching sound means it is close to seizing."
+  hi: "पहले सामान्य आवाज़ के ऊपर हल्की खट-खट, घर-घर या सरसराहट आती है। फिर बेयरिंग की जगह ज़्यादा गरम होती है और मोटर में कंपन महसूस होता है। घिसने या चीखने जैसी आवाज़ का मतलब है कि बेयरिंग जाम होने वाला है।"
+  hi_latn: "Pehle normal awaaz ke upar halki khat-khat ya ghar-ghar aati hai. Phir bearing ki jagah zyada garam hoti hai aur motor mein kampan mehsoos hota hai. Ghisne ya cheekhne jaisi awaaz ka matlab hai bearing jaam hone wala hai."
+  mr: "आधी नेहमीच्या आवाजावर हलकी खट-खट किंवा घर-घर येते. मग बेअरिंगची जागा जास्त गरम होते आणि मोटरला कंप जाणवतो. घासल्यासारखा किंवा किंचाळल्यासारखा आवाज म्हणजे बेअरिंग जाम होण्याच्या जवळ आहे."
+- id: bearing_check
+  cite: [kb/bearing_wear.md#hand-check-machine-off, kb/machines_and_safety.md#safe-working-for-hand-checks]
+  ask: [how do I check a bearing by hand, how to inspect a motor bearing myself, check bearing without tools, how to test a bearing without tools, how to inspect the bearing]
+  en: "Switch the machine off and lock the isolator first. Then touch the bearing housing at both ends of the motor: one much hotter than the other points to that bearing. Turn the shaft slowly by hand: roughness, a gritty feel or play means it is worn. Look for leaking or dark, dried grease."
+  hi: "पहले मशीन बंद करके स्विच पर ताला लगाएँ। फिर मोटर के दोनों सिरों पर बेयरिंग की जगह छूकर देखें: एक सिरा दूसरे से बहुत ज़्यादा गरम हो तो वही बेयरिंग शक में है। शाफ़्ट हाथ से धीरे घुमाएँ: खुरदुरा लगे, दाने जैसा लगे या हिले तो बेयरिंग घिसा है। बहता हुआ या काला सूखा ग्रीस भी देखें।"
+  hi_latn: "Pehle machine band karke switch par taala lagayein. Phir motor ke dono siron par bearing ki jagah chhoo kar dekhein: ek sira doosre se bahut zyada garam ho to wahi bearing shak mein hai. Shaft haath se dheere ghumayein: khurdura lage, daane jaisa lage ya hile to bearing ghisa hai. Behta hua ya kaala sookha grease bhi dekhein."
+  mr: "आधी मशीन बंद करून स्विचला कुलूप लावा. मग मोटरच्या दोन्ही टोकांना बेअरिंगची जागा हाताने तपासा: एक टोक दुसऱ्यापेक्षा खूप गरम असेल तर ते बेअरिंग संशयास्पद आहे. शाफ्ट हाताने हळू फिरवा: खरखरीत लागला किंवा हलला तर बेअरिंग झिजले आहे. गळणारे किंवा काळे वाळलेले ग्रीसही बघा."
+- id: bearing_causes
+  cite: [faults.yaml#bearing_wear]
+  ask: [why do bearings fail, what causes bearing wear, why does a bearing wear out early, reason for bearing damage, what damages a bearing, why does the bearing go bad again and again, why did my bearing fail so early]
+  en: "The usual causes are no greasing or the wrong grease, dust or water getting in, hammering the bearing on during fitting, overloading the machine, and a belt or coupling out of line."
+  hi: "आम कारण ये हैं: ग्रीस न देना या ग़लत ग्रीस, धूल या पानी जाना, बेयरिंग को हथौड़े से ठोककर लगाना, मशीन पर ज़्यादा लोड, और बेल्ट या कपलिंग का सीध में न होना।"
+  hi_latn: "Aam kaaran: grease na dena ya galat grease, dhool ya paani jaana, bearing ko hathode se thok kar lagana, machine par zyada load, aur belt ya coupling ka seedh mein na hona."
+  mr: "नेहमीची कारणे: ग्रीस न देणे किंवा चुकीचे ग्रीस, धूळ किंवा पाणी जाणे, बेअरिंग हातोडीने ठोकून बसवणे, मशीनवर जास्त लोड, आणि बेल्ट किंवा कपलिंग सरळ रेषेत नसणे."
+- id: bearing_fit
+  cite: [kb/bearing_wear.md#what-the-mechanic-does]
+  ask: [how is a bearing replaced, how to fit a new bearing, can I hammer a bearing on, how does the mechanic change the bearing, how to change a bearing, can I hammer a bearing in, how to install a bearing]
+  en: "The mechanic pulls the old bearing with a puller and fits a new one of the same number, pressing on the inner ring or heating the bearing. It must never be hammered on the outer ring. The shaft seat and housing are checked too: if they are scored or worn oval, a new bearing will fail again."
+  hi: "मिस्त्री पुराना बेयरिंग पुलर से निकालता है और उसी नंबर का नया लगाता है, अंदर वाली रिंग पर दबाकर या बेयरिंग को गरम करके। बाहर वाली रिंग पर हथौड़ा कभी न मारें। शाफ़्ट और हाउसिंग भी देखी जाती है: वे घिसे हों तो नया बेयरिंग भी फिर ख़राब होगा।"
+  hi_latn: "Mistri purana bearing puller se nikalta hai aur usi number ka naya lagata hai, andar wali ring par daba kar ya bearing ko garam karke. Bahar wali ring par hathoda kabhi na maarein. Shaft aur housing bhi dekhi jaati hai: ve ghise hon to naya bearing bhi phir kharab hoga."
+  mr: "मिस्त्री जुने बेअरिंग पुलरने काढतो आणि त्याच नंबरचे नवीन बसवतो, आतल्या रिंगवर दाब देऊन किंवा बेअरिंग गरम करून. बाहेरच्या रिंगवर हातोडी कधीही मारू नका. शाफ्ट आणि हाउसिंगही तपासतात: ते झिजले असतील तर नवीन बेअरिंगही पुन्हा खराब होईल."
+- id: bearing_which_number
+  cite: [kb/bearing_wear.md#what-the-mechanic-does]
+  ask: [which bearing number do I need, how do I find the bearing size, what size bearing fits my motor, how do I find the bearing number, where is the bearing number written, what size of bearing do I buy]
+  en: "Use the same number as the old bearing. The number is printed on its side."
+  hi: "पुराने बेयरिंग वाला ही नंबर लें। नंबर बेयरिंग के बगल में लिखा होता है।"
+  hi_latn: "Purane bearing wala hi number lein. Number bearing ke bagal mein likha hota hai."
+  mr: "जुन्या बेअरिंगचाच नंबर घ्या. नंबर बेअरिंगच्या बाजूला लिहिलेला असतो."
+- id: bearing_price
+  cite: [faults.yaml#bearing_wear]
+  ask: [how much does a bearing cost, price of a new bearing, bearing price, price of a 6205 bearing, bearing rate, what do bearings cost, 6205 bearing price]
+  en: "{part.bearing_wear}: typically {price.bearing_wear} each, and a motor usually has two. Fitting takes {hours.bearing_wear} hours of labour on top. These are typical listed prices, not a quote."
+  hi: "{part.bearing_wear}: आम तौर पर {price.bearing_wear} प्रति बेयरिंग, और एक मोटर में अक्सर दो होते हैं। लगाने में {hours.bearing_wear} घंटे की मज़दूरी अलग। ये आम दाम हैं, कोटेशन नहीं।"
+  hi_latn: "{part.bearing_wear}: aam taur par {price.bearing_wear} prati bearing, aur ek motor mein aksar do hote hain. Lagane mein {hours.bearing_wear} ghante ki mazdoori alag. Ye aam daam hain, quotation nahi."
+  mr: "{part.bearing_wear}: साधारण {price.bearing_wear} प्रति बेअरिंग, आणि एका मोटरमध्ये सहसा दोन असतात. बसवायला {hours.bearing_wear} तासांची मजुरी वेगळी. ही साधारण किंमत आहे, कोटेशन नाही."
+- id: bearing_ignored
+  cite: [kb/bearing_wear.md#if-it-is-ignored]
+  ask: [what happens if a bad bearing is ignored, can a worn bearing burn the motor, what if I keep running with a bad bearing, what if I do not change a worn bearing, can I keep using a worn bearing, danger of running with a bad bearing]
+  en: "If a bearing runs until it breaks, the rotor can rub the stator, overheat and burn the winding. Then you pay for a rewind instead of a bearing change, with far more downtime."
+  hi: "बेयरिंग टूटने तक चलाया तो रोटर स्टेटर से रगड़ सकता है, मोटर गरम होकर वाइंडिंग जल सकती है। फिर बेयरिंग की जगह रिवाइंडिंग करानी पड़ती है और मशीन बहुत ज़्यादा देर बंद रहती है।"
+  hi_latn: "Bearing tootne tak chalaya to rotor stator se ragad sakta hai, motor garam hokar winding jal sakti hai. Phir bearing ki jagah rewinding karani padti hai aur machine bahut zyada der band rehti hai."
+  mr: "बेअरिंग तुटेपर्यंत चालवले तर रोटर स्टेटरला घासू शकतो, मोटर गरम होऊन वाइंडिंग जळू शकते. मग बेअरिंगऐवजी रिवाइंडिंग करावे लागते आणि मशीन खूप जास्त वेळ बंद राहते."
+- id: bearing_prevent
+  cite: [kb/bearing_wear.md#prevention]
+  ask: [how do I make bearings last longer, how to prevent bearing failure, bearing maintenance, how to increase bearing life, how can I make a bearing last long, how to protect a bearing, how to avoid bearing failure]
+  en: "Grease at the interval the motor maker gives, with the grease they name, and not too much. Keep dust and water out. Check belt tension and coupling alignment after any refit, and do not overload the machine."
+  hi: "मोटर बनाने वाले के बताए समय पर, उसी का बताया ग्रीस दें, और ज़्यादा न दें। धूल और पानी से बचाएँ। मोटर दोबारा लगाने के बाद बेल्ट का कसाव और कपलिंग की सीध देखें, और मशीन पर ज़्यादा लोड न डालें।"
+  hi_latn: "Motor banane wale ke bataye samay par, usi ka bataya grease dein, aur zyada na dein. Dhool aur paani se bachayein. Motor dobara lagane ke baad belt ka kasaav aur coupling ki seedh dekhein, aur machine par zyada load na daalein."
+  mr: "मोटर बनवणाऱ्याने सांगितलेल्या वेळी, त्यानेच सांगितलेले ग्रीस द्या, आणि जास्त देऊ नका. धूळ आणि पाण्यापासून जपा. मोटर पुन्हा बसवल्यावर बेल्टचा ताण आणि कपलिंगची सरळ रेषा तपासा, आणि मशीनवर जास्त लोड टाकू नका."
+- id: grease_how_much
+  cite: [kb/ask/power_and_grease.md#how-much-grease]
+  ask: [how much grease, how much grease should I put in a motor bearing, can too much grease damage a bearing, is over greasing bad, how to grease a motor bearing, is too much grease bad, quantity of grease for a bearing, can I fill the bearing full of grease]
+  en: "Fill the bearing housing only 30% to 50%. Too much grease makes the bearing run hot and can break the seal or get into the winding. Open the drain plug, clean the nipple, and add new grease slowly with a hand gun."
+  hi: "बेयरिंग हाउसिंग को सिर्फ़ 30% से 50% तक भरें। ज़्यादा ग्रीस से बेयरिंग गरम होता है, सील टूट सकती है या ग्रीस वाइंडिंग में जा सकता है। ड्रेन प्लग खोलें, निप्पल साफ़ करें, और हैंड गन से धीरे-धीरे नया ग्रीस डालें।"
+  hi_latn: "Bearing housing ko sirf 30% se 50% tak bharein. Zyada grease se bearing garam hota hai, seal toot sakti hai ya grease winding mein ja sakta hai. Drain plug kholein, nipple saaf karein, aur hand gun se dheere-dheere naya grease daalein."
+  mr: "बेअरिंग हाउसिंग फक्त 30% ते 50% भरा. जास्त ग्रीसमुळे बेअरिंग गरम होते, सील तुटू शकते किंवा ग्रीस वाइंडिंगमध्ये जाऊ शकते. ड्रेन प्लग उघडा, निप्पल स्वच्छ करा, आणि हँड गनने हळूहळू नवीन ग्रीस भरा."
+- id: grease_how_often
+  cite: [kb/ask/power_and_grease.md#how-often-to-grease]
+  ask: [how often should I grease a motor, greasing interval for bearings, when should I grease the bearing again, do sealed bearings need grease, how many months between greasing, when should I grease the bearing, greasing schedule, greasing interval for a motor]
+  en: "Follow the motor maker's interval first. As a general guide, a motor on light to medium duty is greased at least once a year, and more often in hot or dusty places. Bearings sealed on both sides are usually greased for life and are not regreased."
+  hi: "पहले मोटर बनाने वाले का बताया समय मानें। आम तौर पर हल्के से मध्यम काम वाली मोटर में साल में कम से कम एक बार ग्रीस दिया जाता है, गरम या धूल वाली जगह में ज़्यादा बार। दोनों तरफ़ सील वाले बेयरिंग में आम तौर पर दोबारा ग्रीस नहीं देते।"
+  hi_latn: "Pehle motor banane wale ka bataya samay maanein. Aam taur par halke se medium kaam wali motor mein saal mein kam se kam ek baar grease diya jaata hai, garam ya dhool wali jagah mein zyada baar. Dono taraf seal wale bearing mein aam taur par dobara grease nahi dete."
+  mr: "आधी मोटर बनवणाऱ्याने दिलेला कालावधी पाळा. साधारणपणे हलक्या ते मध्यम कामाच्या मोटरला वर्षातून किमान एकदा ग्रीस देतात, गरम किंवा धुळीच्या जागी जास्त वेळा. दोन्ही बाजूंनी सील असलेल्या बेअरिंगला सहसा पुन्हा ग्रीस देत नाहीत."
+- id: grease_mix
+  cite: [kb/ask/power_and_grease.md#mixing-two-greases]
+  ask: [can I mix two types of grease, can I use a different grease brand, is mixing grease okay, is it okay to mix different greases, can I add a different grease, can I use another grease brand on top of the old one, can two greases be put together]
+  en: "No, do not mix two kinds of grease. The mix can turn thin or hard and stop protecting the bearing. If you must change, push out as much old grease as you can and grease again sooner than usual."
+  hi: "नहीं, दो तरह का ग्रीस न मिलाएँ। मिलकर वह पतला या सख़्त हो सकता है और बेयरिंग को बचाना बंद कर देता है। बदलना ही पड़े तो पुराना ग्रीस जितना हो सके निकालें और अगली बार जल्दी ग्रीस दें।"
+  hi_latn: "Nahi, do tarah ka grease na milayein. Milkar woh patla ya sakht ho sakta hai aur bearing ko bachana band kar deta hai. Badalna hi pade to purana grease jitna ho sake nikalein aur agli baar jaldi grease dein."
+  mr: "नाही, दोन प्रकारचे ग्रीस मिसळू नका. मिश्रण पातळ किंवा घट्ट होऊ शकते आणि बेअरिंगचे संरक्षण थांबते. बदलावेच लागले तर जुने ग्रीस शक्य तितके काढा आणि पुढच्या वेळी लवकर ग्रीस द्या."
+- id: bearing_hot
+  cite: [kb/ask/power_and_grease.md#before-greasing-a-hot-bearing]
+  ask: [my bearing is running hot what should I do, bearing overheating, should I grease a hot bearing, why is the bearing hot, bearing gets very hot, what to do with a hot bearing]
+  en: "A hot bearing is not always a dry one, so do not just add grease. First look for poor cooling air, overload, a coupling or belt out of line, or a bearing that is already failing."
+  hi: "गरम बेयरिंग हमेशा सूखा नहीं होता, इसलिए सीधे ग्रीस न डालें। पहले देखें: ठंडी हवा कम तो नहीं, ज़्यादा लोड तो नहीं, कपलिंग या बेल्ट सीध से बाहर तो नहीं, या बेयरिंग पहले से ख़राब तो नहीं हो रहा।"
+  hi_latn: "Garam bearing hamesha sookha nahi hota, isliye seedhe grease na daalein. Pehle dekhein: thandi hawa kam to nahi, zyada load to nahi, coupling ya belt seedh se bahar to nahi, ya bearing pehle se kharab to nahi ho raha."
+  mr: "गरम बेअरिंग नेहमी कोरडे नसते, म्हणून लगेच ग्रीस घालू नका. आधी बघा: थंड हवा कमी आहे का, जास्त लोड आहे का, कपलिंग किंवा बेल्ट सरळ रेषेबाहेर आहे का, किंवा बेअरिंग आधीच खराब होत आहे का."
+# ---------------------------------------------------------------- belts
+- id: belt_signs
+  cite: [kb/belt_slip.md#symptoms]
+  ask: [why does my belt squeal, what are the signs of a slipping belt, belt makes chee chee sound, belt noise at start up, belt squeals when the machine starts, why is my belt slipping, belt makes a screeching noise, belt slips when load comes, how do I know the belt is slipping]
+  en: "The belt is slipping. A slipping V-belt squeals most at start-up or when the load comes on, runs hot, gets shiny on its sides, and leaves black rubber dust under the guard. Cracks across its back mean it is about to break."
+  hi: "बेल्ट फिसल रहा है। फिसलता बेल्ट चालू करते समय या लोड आने पर सबसे ज़्यादा ची-ची करता है, गरम होता है, किनारों से चमकने लगता है और गार्ड के नीचे काली रबर की धूल गिरती है। पीठ पर दरारें हों तो वह टूटने वाला है।"
+  hi_latn: "Belt phisal raha hai. Phisalta belt chalu karte samay ya load aane par sabse zyada chee-chee karta hai, garam hota hai, kinaaron se chamakne lagta hai aur guard ke neeche kaali rubber ki dhool girti hai. Peeth par daraarein hon to woh tootne wala hai."
+  mr: "बेल्ट घसरत आहे. घसरणारा बेल्ट चालू करताना किंवा लोड आल्यावर सर्वात जास्त ची-ची करतो, गरम होतो, कडांनी चमकतो आणि गार्डखाली काळी रबराची धूळ पडते. पाठीवर चिरा असतील तर तो तुटण्याच्या जवळ आहे."
+- id: belt_tension
+  cite: [kb/belt_slip.md#hand-check-machine-off]
+  ask: [how tight should a v-belt be, how do I check belt tension, correct belt tightness, how loose can the belt be, is my belt too loose, correct belt tension]
+  en: "With the machine off and locked out, press the belt in the middle of its longest span. It should move about a finger's thickness, roughly 1 to 2 cm per 100 cm of span. Much more means it is loose."
+  hi: "मशीन बंद करके ताला लगाएँ, फिर बेल्ट को सबसे लंबे हिस्से के बीच में दबाएँ। वह लगभग एक उंगली जितना, यानी 100 सेमी लंबाई पर करीब 1 से 2 सेमी दबना चाहिए। इससे बहुत ज़्यादा दबे तो बेल्ट ढीला है।"
+  hi_latn: "Machine band karke taala lagayein, phir belt ko sabse lambe hisse ke beech mein dabayein. Woh lagbhag ek ungli jitna, yaani 100 cm lambai par kareeb 1 se 2 cm dabna chahiye. Isse bahut zyada dabe to belt dheela hai."
+  mr: "मशीन बंद करून कुलूप लावा, मग बेल्ट सर्वात लांब भागाच्या मध्ये दाबा. तो साधारण एका बोटाइतका, म्हणजे 100 सेमी लांबीला सुमारे 1 ते 2 सेमी दबला पाहिजे. खूप जास्त दबला तर बेल्ट सैल आहे."
+- id: belt_all
+  cite: [kb/belt_slip.md#what-the-mechanic-does]
+  ask: [should I replace all belts together, can I change only one belt, one belt broke should I change the rest, only one belt is broken do I change the others, can I replace just one belt]
+  en: "Replace all the belts on that drive together, as a matched set. A new belt next to old ones carries the whole load. Tension the new belts again after the first day, because they stretch."
+  hi: "उस ड्राइव के सारे बेल्ट एक साथ, एक ही सेट के बदलें। पुराने बेल्टों के साथ एक नया लगाया तो सारा लोड उसी पर आता है। पहले दिन के बाद नए बेल्ट फिर कसें, क्योंकि वे खिंचते हैं।"
+  hi_latn: "Us drive ke saare belt ek saath, ek hi set ke badlein. Purane belton ke saath ek naya lagaya to saara load usi par aata hai. Pehle din ke baad naye belt phir kasein, kyunki ve khinchte hain."
+  mr: "त्या ड्राइव्हचे सर्व बेल्ट एकत्र, एकाच सेटचे बदला. जुन्या बेल्टसोबत एकच नवीन लावला तर सगळा लोड त्याच्यावर येतो. पहिल्या दिवसानंतर नवीन बेल्ट पुन्हा कसा, कारण ते ताणले जातात."
+- id: belt_price
+  cite: [faults.yaml#belt_slip]
+  ask: [how much does a belt cost, price of a new v-belt, belt price, v-belt price, new belt cost, belt rate]
+  en: "{part.belt_slip}: typically {price.belt_slip} per belt, plus {hours.belt_slip} hour of labour. Typical listed prices, not a quote."
+  hi: "{part.belt_slip}: आम तौर पर {price.belt_slip} प्रति बेल्ट, और {hours.belt_slip} घंटे की मज़दूरी। ये आम दाम हैं, कोटेशन नहीं।"
+  hi_latn: "{part.belt_slip}: aam taur par {price.belt_slip} prati belt, aur {hours.belt_slip} ghante ki mazdoori. Ye aam daam hain, quotation nahi."
+  mr: "{part.belt_slip}: साधारण {price.belt_slip} प्रति बेल्ट, आणि {hours.belt_slip} तास मजुरी. ही साधारण किंमत आहे, कोटेशन नाही."
+- id: belt_care
+  cite: [kb/belt_slip.md#prevention]
+  ask: [how to look after belts, how often to check belts, can I put grease on a belt, belt maintenance, how to make belts last longer, can I put oil on the belt]
+  en: "Check the tension every few weeks, keep oil and grease off the belts, and keep the guard on. Use only the belt section the drive was designed for."
+  hi: "हर कुछ हफ़्ते में कसाव देखें, बेल्ट पर तेल या ग्रीस न लगने दें, और गार्ड लगा रखें। वही सेक्शन का बेल्ट लगाएँ जिसके लिए ड्राइव बनी है।"
+  hi_latn: "Har kuch hafte mein kasaav dekhein, belt par tel ya grease na lagne dein, aur guard laga rakhein. Wahi section ka belt lagayein jiske liye drive bani hai."
+  mr: "दर काही आठवड्यांनी ताण तपासा, बेल्टला तेल किंवा ग्रीस लागू देऊ नका, आणि गार्ड लावून ठेवा. ड्राइव्ह ज्या सेक्शनसाठी बनली आहे तोच बेल्ट वापरा."
+# ---------------------------------------------------------------- pumps
+- id: pump_gravel
+  cite: [kb/cavitation.md#symptoms]
+  ask: [my pump sounds like gravel, pump makes a crackling noise, what is cavitation, why does the pump rattle like stones, pump cavitation cause, pump makes a crackling sound, why is my pump noisy, why does cavitation happen, pump is not giving enough water and makes noise]
+  en: "That is how cavitation sounds: the pump is not getting enough water, so bubbles form and burst inside it. Usual causes are a clogged foot valve or strainer, a suction pipe too long or thin, a low water level, an air leak on the suction side, or a delivery valve opened too far."
+  hi: "कैविटेशन की आवाज़ ऐसी ही होती है: पंप को पूरा पानी नहीं मिल रहा, इसलिए अंदर बुलबुले बनकर फूटते हैं। आम कारण: फुट वाल्व या जाली में कचरा, सक्शन पाइप बहुत लंबा या पतला, पानी का स्तर कम, सक्शन में हवा का रिसाव, या डिलीवरी वाल्व बहुत ज़्यादा खुला।"
+  hi_latn: "Cavitation ki awaaz aisi hi hoti hai: pump ko poora paani nahi mil raha, isliye andar bulbule bankar phoot-te hain. Aam kaaran: foot valve ya jaali mein kachra, suction pipe bahut lamba ya patla, paani ka level kam, suction mein hawa ka leak, ya delivery valve bahut zyada khula."
+  mr: "कॅव्हिटेशनचा आवाज असाच असतो: पंपाला पुरेसे पाणी मिळत नाही, म्हणून आत बुडबुडे तयार होऊन फुटतात. नेहमीची कारणे: फुट व्हॉल्व्ह किंवा जाळीत कचरा, सक्शन पाइप खूप लांब किंवा बारीक, पाण्याची पातळी कमी, सक्शनमध्ये हवेची गळती, किंवा डिलिव्हरी व्हॉल्व्ह खूप जास्त उघडा."
+- id: pump_check
+  cite: [kb/cavitation.md#hand-check, kb/machines_and_safety.md#safe-working-for-hand-checks]
+  ask: [how do I fix a noisy pump, what should I check on a pump first, how to check pump suction, pump low pressure what to check, pump not giving enough water, pump is noisy what should I clean, how to fix cavitation, how do I clean the pump strainer, what to check on a noisy pump]
+  en: "With the pump off and locked out, clean the strainer and the foot valve, check the water level in the sump, and look for loose joints on the suction pipe. An air leak often shows as a hiss, or as drips when the pump is off."
+  hi: "पंप बंद करके ताला लगाएँ, फिर जाली और फुट वाल्व साफ़ करें, टंकी में पानी का स्तर देखें, और सक्शन पाइप के ढीले जोड़ देखें। हवा का रिसाव अक्सर सी-सी की आवाज़ से, या पंप बंद होने पर टपकने से दिखता है।"
+  hi_latn: "Pump band karke taala lagayein, phir jaali aur foot valve saaf karein, tanki mein paani ka level dekhein, aur suction pipe ke dheele jod dekhein. Hawa ka leak aksar see-see ki awaaz se, ya pump band hone par tapakne se dikhta hai."
+  mr: "पंप बंद करून कुलूप लावा, मग जाळी आणि फुट व्हॉल्व्ह स्वच्छ करा, टाकीतील पाण्याची पातळी बघा, आणि सक्शन पाइपचे सैल जोड तपासा. हवेची गळती सहसा सी-सी आवाजाने, किंवा पंप बंद असताना थेंब पडण्याने दिसते."
+- id: pump_dry
+  cite: [kb/cavitation.md#if-it-is-ignored, kb/cavitation.md#prevention]
+  ask: [can I run a pump dry, what happens if the pump runs without water, is dry running bad for a pump, pump running dry]
+  en: "No. A pump that runs dry can burn its seal within minutes. Keep the water level above the minimum the pump maker gives."
+  hi: "नहीं। बिना पानी के चलने पर पंप की सील कुछ ही मिनटों में जल सकती है। पानी का स्तर पंप बनाने वाले के बताए न्यूनतम से ऊपर रखें।"
+  hi_latn: "Nahi. Bina paani ke chalne par pump ki seal kuch hi minute mein jal sakti hai. Paani ka level pump banane wale ke bataye minimum se upar rakhein."
+  mr: "नाही. पाण्याशिवाय चालवल्यास पंपाची सील काही मिनिटांत जळू शकते. पाण्याची पातळी पंप बनवणाऱ्याने सांगितलेल्या किमान पातळीच्या वर ठेवा."
+- id: pump_seal
+  cite: [kb/cavitation.md#what-the-mechanic-does, faults.yaml#cavitation]
+  ask: [my pump seal is leaking, why does the pump seal leak, cost of a pump seal, replace mechanical seal of pump, water is leaking from the pump, pump leaking from the seal, how to fix a leaking pump, my pump is dripping water from the gland]
+  en: "A leaking mechanical seal is often damaged by running dry or by cavitation, and it is replaced on the same visit. A seal is typically {price.cavitation}, plus {hours.cavitation} hours of labour. Typical listed prices, not a quote."
+  hi: "मैकेनिकल सील अक्सर सूखा चलाने या कैविटेशन से ख़राब होती है, और उसी विज़िट में बदल दी जाती है। सील आम तौर पर {price.cavitation} की आती है, और {hours.cavitation} घंटे की मज़दूरी। ये आम दाम हैं, कोटेशन नहीं।"
+  hi_latn: "Mechanical seal aksar sookha chalane ya cavitation se kharab hoti hai, aur usi visit mein badal di jaati hai. Seal aam taur par {price.cavitation} ki aati hai, aur {hours.cavitation} ghante ki mazdoori. Ye aam daam hain, quotation nahi."
+  mr: "मेकॅनिकल सील सहसा कोरडे चालवल्याने किंवा कॅव्हिटेशनने खराब होते, आणि त्याच भेटीत बदलतात. सील साधारण {price.cavitation} ला येते, आणि {hours.cavitation} तास मजुरी. ही साधारण किंमत आहे, कोटेशन नाही."
+# ---------------------------------------------------------------- fans, imbalance
+- id: fan_shakes
+  cite: [kb/imbalance.md#symptoms]
+  ask: [why does my blower shake, fan is vibrating a lot, why is the fan shaking, what causes imbalance in a fan, blower is shaking a lot, why does the fan vibrate, fan is wobbling, blower vibration reason]
+  en: "Most often the fan is out of balance: dust or flour built up unevenly on the blades, a bent or broken blade, or a lost balance weight. You hear a steady low drone and it shakes once every turn."
+  hi: "ज़्यादातर पंखा असंतुलित होता है: ब्लेड पर धूल या आटा एक तरफ़ जम गया, कोई ब्लेड मुड़ा या टूटा है, या बैलेंस का वज़न गिर गया। लगातार धीमी भारी आवाज़ आती है और हर चक्कर पर झटका लगता है।"
+  hi_latn: "Zyadatar pankha unbalanced hota hai: blade par dhool ya aata ek taraf jam gaya, koi blade muda ya toota hai, ya balance ka wazan gir gaya. Lagataar dheemi bhaari awaaz aati hai aur har chakkar par jhatka lagta hai."
+  mr: "बहुतेक वेळा पंखा असंतुलित असतो: ब्लेडवर धूळ किंवा पीठ एका बाजूला साचले, एखादे ब्लेड वाकले किंवा तुटले, किंवा बॅलन्सचे वजन पडले. सतत हळू जड आवाज येतो आणि प्रत्येक फेरीला झटका बसतो."
+- id: fan_fix
+  cite: [kb/imbalance.md#what-the-mechanic-does, kb/imbalance.md#prevention]
+  ask: [how do I stop the fan from shaking, how to balance a fan, does cleaning the blades help, how to fix blower vibration, how to fix a shaking blower, how to stop blower vibration]
+  en: "First clean the blades, which often removes most of the shaking. Replace a damaged blade. If it still shakes, the rotor is dynamically balanced by adding or removing small weights. Never run a fan with a damaged blade."
+  hi: "पहले ब्लेड साफ़ करें, अक्सर ज़्यादातर कंपन इसी से चला जाता है। ख़राब ब्लेड बदलें। फिर भी हिले तो छोटे वज़न लगाकर या हटाकर डायनेमिक बैलेंसिंग होती है। टूटे ब्लेड के साथ पंखा कभी न चलाएँ।"
+  hi_latn: "Pehle blade saaf karein, aksar zyadatar kampan isi se chala jaata hai. Kharab blade badlein. Phir bhi hile to chhote wazan lagakar ya hatakar dynamic balancing hoti hai. Toote blade ke saath pankha kabhi na chalayein."
+  mr: "आधी ब्लेड स्वच्छ करा, बहुतेक कंप त्यानेच जातो. खराब ब्लेड बदला. तरीही हलले तर छोटी वजने लावून किंवा काढून डायनॅमिक बॅलन्सिंग करतात. तुटलेल्या ब्लेडसह पंखा कधीही चालवू नका."
+- id: balance_price
+  cite: [faults.yaml#imbalance]
+  ask: [how much does fan balancing cost, dynamic balancing price, cost to balance a blower, price of balancing a blower, how much for balancing the fan]
+  en: "Dynamic balancing is typically {price.imbalance} per rotor, and on-site work costs more. It takes {hours.imbalance} hours of labour. Typical listed prices, not a quote."
+  hi: "डायनेमिक बैलेंसिंग आम तौर पर {price.imbalance} प्रति रोटर होती है, फ़ैक्ट्री में आकर करने पर ज़्यादा। इसमें {hours.imbalance} घंटे लगते हैं। ये आम दाम हैं, कोटेशन नहीं।"
+  hi_latn: "Dynamic balancing aam taur par {price.imbalance} prati rotor hoti hai, factory mein aakar karne par zyada. Ismein {hours.imbalance} ghante lagte hain. Ye aam daam hain, quotation nahi."
+  mr: "डायनॅमिक बॅलन्सिंग साधारण {price.imbalance} प्रति रोटर होते, कारखान्यात येऊन केल्यास जास्त. त्याला {hours.imbalance} तास लागतात. ही साधारण किंमत आहे, कोटेशन नाही."
+# ---------------------------------------------------------------- alignment and looseness
+- id: align_signs
+  cite: [kb/misalignment_looseness.md#symptoms-of-misalignment]
+  ask: [what are the signs of misalignment, how do I know the coupling is misaligned, what is misalignment, coupling rubber wears out fast, coupling rubber keeps wearing out, how do I know the shaft is not aligned, symptoms of bad alignment]
+  en: "The motor and machine shafts are not in one line. You hear a strong low tone, the coupling rubber wears and sheds dust, and the bearings on both sides run warm. It often starts right after a motor was refitted or the base bolts settled."
+  hi: "मोटर और मशीन के शाफ़्ट एक सीध में नहीं हैं। भारी धीमी आवाज़ आती है, कपलिंग का रबर घिसकर धूल छोड़ता है, और दोनों तरफ़ के बेयरिंग गरम रहते हैं। यह अक्सर मोटर दोबारा लगाने या बेस के बोल्ट बैठने के बाद शुरू होता है।"
+  hi_latn: "Motor aur machine ke shaft ek seedh mein nahi hain. Bhaari dheemi awaaz aati hai, coupling ka rubber ghiskar dhool chhodta hai, aur dono taraf ke bearing garam rehte hain. Yeh aksar motor dobara lagane ya base ke bolt baithne ke baad shuru hota hai."
+  mr: "मोटर आणि मशीनचे शाफ्ट एका सरळ रेषेत नाहीत. जड हळू आवाज येतो, कपलिंगचे रबर झिजून धूळ पडते, आणि दोन्ही बाजूंची बेअरिंग गरम राहतात. हे सहसा मोटर पुन्हा बसवल्यावर किंवा बेसचे बोल्ट बसल्यावर सुरू होते."
+- id: align_fix
+  cite: [kb/misalignment_looseness.md#what-the-mechanic-does, faults.yaml#misalignment]
+  ask: [how is a shaft aligned, how much does alignment cost, laser alignment price, how to fix misalignment, how to align a motor and pump, who does shaft alignment]
+  en: "The mechanic fixes the bolts, shims any foot that does not sit flat, and aligns the shafts with a dial gauge or a laser tool. Laser alignment is typically {price.misalignment} per job or day; a dial-gauge job costs less. Typical listed prices, not a quote."
+  hi: "मिस्त्री बोल्ट कसता है, जो पैर सपाट नहीं बैठता उसके नीचे शिम लगाता है, और डायल गेज या लेज़र से शाफ़्ट सीध में करता है। लेज़र अलाइनमेंट आम तौर पर {price.misalignment} प्रति काम या दिन होता है; डायल गेज से कम लगता है। ये आम दाम हैं, कोटेशन नहीं।"
+  hi_latn: "Mistri bolt kasta hai, jo pair sapaat nahi baithta uske neeche shim lagata hai, aur dial gauge ya laser se shaft seedh mein karta hai. Laser alignment aam taur par {price.misalignment} prati kaam ya din hota hai; dial gauge se kam lagta hai. Ye aam daam hain, quotation nahi."
+  mr: "मिस्त्री बोल्ट घट्ट करतो, सपाट न बसणाऱ्या पायाखाली शिम लावतो, आणि डायल गेज किंवा लेझरने शाफ्ट सरळ करतो. लेझर अलाइनमेंट साधारण {price.misalignment} प्रति काम किंवा दिवस असते; डायल गेजने कमी लागते. ही साधारण किंमत आहे, कोटेशन नाही."
+- id: loose_signs
+  cite: [kb/misalignment_looseness.md#symptoms-of-looseness, kb/misalignment_looseness.md#hand-check-machine-off]
+  ask: [machine is rattling what could it be, how do I check for loose bolts, signs of loose foundation bolts, what is soft foot, machine knocks at start up, rattling noise from the base, machine base is loose, how to know if a bolt is loose, what is looseness]
+  en: "A rattle that changes when you press on the base, or a knock at start-up, points to loose bolts, a cracked base or a motor foot that does not sit flat. With the machine off and locked out, check every base and motor bolt and look for cracks in the base."
+  hi: "बेस दबाने पर बदलने वाली खड़खड़, या चालू करते समय ठक की आवाज़, ढीले बोल्ट, टूटे बेस या सपाट न बैठे मोटर के पैर की ओर इशारा करती है। मशीन बंद करके ताला लगाएँ, फिर बेस और मोटर का हर बोल्ट देखें और बेस में दरार ढूँढें।"
+  hi_latn: "Base dabane par badalne wali khad-khad, ya chalu karte samay thak ki awaaz, dheele bolt, toote base ya sapaat na baithe motor ke pair ki taraf ishaara karti hai. Machine band karke taala lagayein, phir base aur motor ka har bolt dekhein aur base mein daraar dhoondhein."
+  mr: "बेस दाबल्यावर बदलणारी खडखड, किंवा चालू करताना ठक आवाज, सैल बोल्ट, तडकलेला बेस किंवा सपाट न बसलेला मोटरचा पाय दाखवतो. मशीन बंद करून कुलूप लावा, मग बेस आणि मोटरचा प्रत्येक बोल्ट तपासा आणि बेसमध्ये तडा शोधा."
+# ---------------------------------------------------------------- motor and supply
+- id: motor_signs
+  cite: [kb/motor_winding.md#symptoms]
+  ask: [why does my motor keep tripping, motor smells burnt, why is the motor getting hot, motor humming loudly, what causes a motor to burn, motor winding fault symptoms, motor is humming and not starting, why is my motor overheating, why does a motor burn, motor gets hot and stops]
+  en: "A loud hum with heat, a burnt-varnish smell, or a tripping starter points to the motor winding. Usual causes: one of the three phases lost, low or unbalanced voltage, overload, a blocked cooling fan or dusty fins, water inside, or a failed bearing letting the rotor rub."
+  hi: "तेज़ भनभनाहट के साथ गर्मी, जले वार्निश की बदबू या स्टार्टर का बार-बार ट्रिप होना मोटर की वाइंडिंग की ओर इशारा करता है। आम कारण: तीन में से एक फेज़ चला जाना, कम या असमान वोल्टेज, ज़्यादा लोड, बंद कूलिंग पंखा या धूल भरे फिन, अंदर पानी, या ख़राब बेयरिंग से रोटर का रगड़ना।"
+  hi_latn: "Tez bhanbhanahat ke saath garmi, jale varnish ki badbu ya starter ka baar-baar trip hona motor ki winding ki taraf ishaara karta hai. Aam kaaran: teen mein se ek phase chala jaana, kam ya unbalanced voltage, zyada load, band cooling pankha ya dhool bhare fin, andar paani, ya kharab bearing se rotor ka ragadna."
+  mr: "मोठा गुणगुण आवाज आणि उष्णता, जळक्या वार्निशचा वास किंवा स्टार्टर वारंवार ट्रिप होणे हे मोटरच्या वाइंडिंगकडे बोट दाखवते. नेहमीची कारणे: तीनपैकी एक फेज जाणे, कमी किंवा असमान व्होल्टेज, जास्त लोड, बंद कूलिंग पंखा किंवा धुळीने भरलेले फिन, आत पाणी, किंवा खराब बेअरिंगमुळे रोटर घासणे."
+- id: motor_check
+  cite: [kb/motor_winding.md#hand-check-machine-off]
+  ask: [what can I check on a hot motor myself, how do I check a motor winding, how to test a motor, who should test the motor, what should I check when the motor is hot, motor is overheating what can I check]
+  en: "With the supply off and locked out, look at the cooling fins and fan cover for dust, smell for burnt insulation, and look in the terminal box for loose or burnt connections. Electrical tests, such as a megger test or phase currents, are for a qualified electrician only."
+  hi: "सप्लाई बंद करके ताला लगाएँ, फिर कूलिंग फिन और पंखे के कवर पर धूल देखें, जले इंसुलेशन की बदबू सूँघें, और टर्मिनल बॉक्स में ढीले या जले कनेक्शन देखें। मेगर टेस्ट या फेज़ का करंट जैसी जाँच सिर्फ़ इलेक्ट्रीशियन करे।"
+  hi_latn: "Supply band karke taala lagayein, phir cooling fin aur pankhe ke cover par dhool dekhein, jale insulation ki badbu soonghein, aur terminal box mein dheele ya jale connection dekhein. Megger test ya phase ka current jaisi jaanch sirf electrician kare."
+  mr: "सप्लाय बंद करून कुलूप लावा, मग कूलिंग फिन आणि पंख्याच्या कव्हरवर धूळ बघा, जळक्या इन्सुलेशनचा वास घ्या, आणि टर्मिनल बॉक्समध्ये सैल किंवा जळके कनेक्शन बघा. मेगर टेस्ट किंवा फेज करंटसारख्या चाचण्या फक्त इलेक्ट्रिशियनने कराव्यात."
+- id: rewind_price
+  cite: [faults.yaml#motor_winding]
+  ask: [how much does motor rewinding cost, rewinding price per hp, cost to rewind a burnt motor, can a burnt motor be repaired, how long does rewinding take, my motor is burnt how much will it cost, price to repair a burnt motor, can a burnt motor be rewound, rewinding or a new motor, can I repair a burnt motor]
+  en: "Yes, a burnt winding can be rewound unless the stator core is damaged. Rewinding is typically {price.motor_winding} of the motor and takes {hours.motor_winding} hours of work. Typical listed prices, not a quote."
+  hi: "हाँ, जली वाइंडिंग दोबारा बनाई जा सकती है, बशर्ते स्टेटर कोर ख़राब न हो। रिवाइंडिंग आम तौर पर {price.motor_winding} (मोटर के HP के हिसाब से) पड़ती है और {hours.motor_winding} घंटे का काम है। ये आम दाम हैं, कोटेशन नहीं।"
+  hi_latn: "Haan, jali winding dobara banayi ja sakti hai, agar stator core kharab na ho. Rewinding aam taur par {price.motor_winding} (motor ke HP ke hisaab se) padti hai aur {hours.motor_winding} ghante ka kaam hai. Ye aam daam hain, quotation nahi."
+  mr: "हो, जळालेली वाइंडिंग पुन्हा करता येते, फक्त स्टेटर कोर खराब नसावा. रिवाइंडिंग साधारण {price.motor_winding} (मोटरच्या HP नुसार) पडते आणि {hours.motor_winding} तासांचे काम आहे. ही साधारण किंमत आहे, कोटेशन नाही."
+- id: rewind_warranty
+  cite: [kb/motor_winding.md#warranty, faults.yaml#motor_winding]
+  ask: [is there a warranty on motor rewinding, what voids a rewinding warranty, rewound motor guarantee, how long is the warranty on rewinding, warranty after motor rewinding]
+  en: "One vendor's published policy gives 6 months on a rewind; ask your shop what they give. Shops usually void it if the motor failed again from wrong voltage, a missing phase, phase reversal or mechanical damage. Keep the repair bill."
+  hi: "एक दुकान की छपी नीति में रिवाइंडिंग पर 6 महीने की वारंटी है; अपनी दुकान से पूछें। ग़लत वोल्टेज, एक फेज़ न होने, फेज़ उलटने या चोट लगने से मोटर फिर जले तो वारंटी अक्सर रद्द हो जाती है। मरम्मत का बिल सँभालकर रखें।"
+  hi_latn: "Ek dukaan ki chhapi policy mein rewinding par 6 mahine ki warranty hai; apni dukaan se poochein. Galat voltage, ek phase na hone, phase ulatne ya chot lagne se motor phir jale to warranty aksar radd ho jaati hai. Repair ka bill sambhal kar rakhein."
+  mr: "एका दुकानाच्या छापील धोरणात रिवाइंडिंगवर 6 महिन्यांची वॉरंटी आहे; तुमच्या दुकानाला विचारा. चुकीचे व्होल्टेज, एक फेज नसणे, फेज उलटणे किंवा मार लागल्याने मोटर पुन्हा जळली तर वॉरंटी सहसा रद्द होते. दुरुस्तीचे बिल जपून ठेवा."
+- id: voltage_unbalance
+  cite: [kb/ask/power_and_grease.md#voltage-unbalance]
+  ask: [how much voltage unbalance is allowed, does unbalanced voltage damage a motor, voltage difference between phases, three phase voltage not equal, my voltage is not equal on all phases, does low voltage harm the motor, effect of voltage unbalance on a motor, is uneven voltage a problem, one phase has less voltage than the others]
+  en: "Keep it at 1% or less at the motor terminals. At 2% unbalance a motor can run about 6.4°C hotter, and insulation lasts about half as long for every 10°C extra. Usual causes are lights or welding sets put on one phase, or a loose connection. An electrician should measure all three voltages at the motor."
+  hi: "मोटर के टर्मिनल पर यह 1% या उससे कम होना चाहिए। 2% फ़र्क पर मोटर करीब 6.4°C ज़्यादा गरम चल सकती है, और हर 10°C ज़्यादा गर्मी पर इंसुलेशन की उम्र लगभग आधी हो जाती है। आम कारण: लाइट या वेल्डिंग सेट एक ही फेज़ पर, या ढीला कनेक्शन। इलेक्ट्रीशियन से मोटर पर तीनों वोल्टेज नपवाएँ।"
+  hi_latn: "Motor ke terminal par yeh 1% ya usse kam hona chahiye. 2% farak par motor kareeb 6.4°C zyada garam chal sakti hai, aur har 10°C zyada garmi par insulation ki umar lagbhag aadhi ho jaati hai. Aam kaaran: light ya welding set ek hi phase par, ya dheela connection. Electrician se motor par teeno voltage napwayein."
+  mr: "मोटरच्या टर्मिनलवर हे 1% किंवा कमी असावे. 2% फरकावर मोटर सुमारे 6.4°C जास्त गरम चालू शकते, आणि प्रत्येक 10°C जास्त उष्णतेला इन्सुलेशनचे आयुष्य जवळपास निम्मे होते. नेहमीची कारणे: दिवे किंवा वेल्डिंग सेट एकाच फेजवर, किंवा सैल कनेक्शन. इलेक्ट्रिशियनकडून मोटरवर तिन्ही व्होल्टेज मोजून घ्या."
+- id: motor_prevent
+  cite: [kb/motor_winding.md#prevention]
+  ask: [how do I protect my motor from burning, how to prevent motor burnout, what protects a motor from single phasing, how to stop a motor from burning out, how to keep a motor cool, how to make a motor last longer]
+  en: "Keep the cooling fins and fan clean, fit a proper relay against single-phasing, do not run it above its rated load, and keep water away from the terminal box."
+  hi: "कूलिंग फिन और पंखा साफ़ रखें, एक फेज़ जाने से बचाने वाला सही रिले लगाएँ, तय लोड से ज़्यादा न चलाएँ, और टर्मिनल बॉक्स को पानी से बचाएँ।"
+  hi_latn: "Cooling fin aur pankha saaf rakhein, ek phase jaane se bachane wala sahi relay lagayein, tay load se zyada na chalayein, aur terminal box ko paani se bachayein."
+  mr: "कूलिंग फिन आणि पंखा स्वच्छ ठेवा, एक फेज जाण्यापासून वाचवणारा योग्य रिले लावा, ठरलेल्या लोडपेक्षा जास्त चालवू नका, आणि टर्मिनल बॉक्स पाण्यापासून दूर ठेवा."
+# ---------------------------------------------------------------- looms, gears, safety, sounds
+- id: loom_clean
+  cite: [kb/ask/looms_and_gears.md#daily-cleaning-of-a-loom]
+  ask: [how often should I clean my loom, how to clean a loom, lint and dust on a powerloom, how to clean the loom, loom cleaning schedule, how often to remove lint]
+  en: "Clean it every shift with the loom stopped: wipe or brush off the lint and dust and blow it out of the corners. Dust that gets into a bearing can stop its balls from rolling."
+  hi: "हर शिफ़्ट में, लूम बंद करके साफ़ करें: रेशे और धूल ब्रश या कपड़े से हटाएँ और कोनों से हवा मारकर निकालें। बेयरिंग में गई धूल उसकी गोलियों को घूमने से रोक सकती है।"
+  hi_latn: "Har shift mein, loom band karke saaf karein: reshe aur dhool brush ya kapde se hatayein aur konon se hawa maarkar nikalein. Bearing mein gayi dhool uski goliyon ko ghoomne se rok sakti hai."
+  mr: "प्रत्येक शिफ्टला, लूम बंद करून स्वच्छ करा: तंतू आणि धूळ ब्रश किंवा कापडाने काढा आणि कोपऱ्यांतून हवेने उडवा. बेअरिंगमध्ये गेलेली धूळ त्याच्या गोळ्यांना फिरण्यापासून रोखू शकते."
+- id: gear_sound
+  cite: [kb/machines_and_safety.md#gearboxes-and-looms]
+  ask: [why does my gearbox sound different, gear noise after oil change, is a change in gear sound normal, gearbox oil, gearbox is making noise, gearbox sounds different after an oil change, gear noise is rising]
+  en: "A change in gear tone right after an oil change or a load change is normal. A steady rise over days is not: it points to wear or poor lubrication. Keep the oil at the level and grade the maker gives."
+  hi: "तेल बदलने या लोड बदलने के तुरंत बाद गियर की आवाज़ बदलना सामान्य है। कई दिनों तक लगातार बढ़ना सामान्य नहीं: यह घिसाव या कम चिकनाई की निशानी है। तेल का स्तर और ग्रेड बनाने वाले के कहे अनुसार रखें।"
+  hi_latn: "Tel badalne ya load badalne ke turant baad gear ki awaaz badalna normal hai. Kai dinon tak lagataar badhna normal nahi: yeh ghisaav ya kam chiknai ki nishani hai. Tel ka level aur grade banane wale ke kahe anusaar rakhein."
+  mr: "तेल किंवा लोड बदलल्यावर लगेच गिअरचा आवाज बदलणे सामान्य आहे. अनेक दिवस सतत वाढणे सामान्य नाही: ते झीज किंवा कमी वंगणाचे लक्षण आहे. तेलाची पातळी आणि ग्रेड बनवणाऱ्याच्या सांगण्याप्रमाणे ठेवा."
+- id: safe_check
+  cite: [kb/machines_and_safety.md#safe-working-for-hand-checks]
+  ask: [how do I check a machine safely, safety steps before touching the machine, what is lockout, what precautions before inspecting a machine, is it safe to open the machine while it is running, can I touch the machine when it is running, what precautions before touching the machine, safety steps before opening a machine, how do I work safely on a machine, how to lock out a machine, what should I do before I put my hand in the machine, is it safe to put my hand inside]
+  en: "Switch the machine off at its isolator, lock or tag the isolator so nobody turns it on, and wait until everything has stopped moving. Only a trained person removes belt or coupling guards, and puts them back before starting. Touch hot surfaces with the back of the hand first."
+  hi: "मशीन को आइसोलेटर से बंद करें, उस पर ताला या टैग लगाएँ ताकि कोई चालू न करे, और सब कुछ रुकने तक इंतज़ार करें। बेल्ट या कपलिंग का गार्ड सिर्फ़ सीखा हुआ आदमी खोले और चालू करने से पहले वापस लगाए। गरम जगह को पहले हाथ के पिछले हिस्से से छुएँ।"
+  hi_latn: "Machine ko isolator se band karein, us par taala ya tag lagayein taaki koi chalu na kare, aur sab kuch rukne tak intezaar karein. Belt ya coupling ka guard sirf seekha hua aadmi khole aur chalu karne se pehle wapas lagaye. Garam jagah ko pehle haath ke pichhle hisse se chhuein."
+  mr: "मशीन आयसोलेटरवरून बंद करा, कोणी चालू करू नये म्हणून त्याला कुलूप किंवा टॅग लावा, आणि सगळे थांबेपर्यंत वाट बघा. बेल्ट किंवा कपलिंगचा गार्ड फक्त प्रशिक्षित माणसाने काढावा आणि चालू करण्यापूर्वी परत लावावा. गरम भागाला आधी हाताच्या मागच्या बाजूने स्पर्श करा."
+- id: sound_guide
+  cite: [kb/ask/small_faults.md#sound-to-likely-cause]
+  ask: [what does khat khat sound mean, what does a knocking sound mean, what does each sound mean, machine makes a whistle sound, ghar ghar sound from machine, what does a squeal mean, which sound means which fault, what does a grinding sound mean, which fault makes a clicking sound, list of sounds and faults, what is the meaning of this sound]
+  en: "Khat-khat or ghar-ghar: a worn bearing. A squeal or whistle at start-up: a slipping belt. A crackle like gravel in a pump: starved suction. A rattle that changes when you press the base: loose bolts. A low drone with shaking: imbalance. A sound only points to a cause; a mechanic confirms it."
+  hi: "खट-खट या घर-घर: घिसा बेयरिंग। चालू करते समय ची-ची या सीटी: फिसलता बेल्ट। पंप में कंकड़ जैसी आवाज़: सक्शन में पानी कम। बेस दबाने पर बदलने वाली खड़खड़: ढीले बोल्ट। हिलने के साथ धीमी भारी आवाज़: असंतुलन। आवाज़ सिर्फ़ इशारा है; पक्का मिस्त्री करेगा।"
+  hi_latn: "Khat-khat ya ghar-ghar: ghisa bearing. Chalu karte samay chee-chee ya seeti: phisalta belt. Pump mein kankar jaisi awaaz: suction mein paani kam. Base dabane par badalne wali khad-khad: dheele bolt. Hilne ke saath dheemi bhaari awaaz: imbalance. Awaaz sirf ishaara hai; pakka mistri karega."
+  mr: "खट-खट किंवा घर-घर: झिजलेले बेअरिंग. चालू करताना ची-ची किंवा शिट्टी: घसरणारा बेल्ट. पंपात खड्यांसारखा आवाज: सक्शनला पाणी कमी. बेस दाबल्यावर बदलणारी खडखड: सैल बोल्ट. हलण्यासोबत हळू जड आवाज: असंतुलन. आवाज फक्त इशारा आहे; खात्री मिस्त्री करेल."
+# ---------------------------------------------------------------- about Dhadkan
+- id: what_is_dhadkan
+  cite: [kb/ask/about_dhadkan.md#what-dhadkan-does]
+  ask: [what is dhadkan, what does this app do, how does dhadkan work, tell me about dhadkan, what is this website, explain dhadkan in simple words, why should I use dhadkan]
+  en: "Dhadkan listens to each machine in a small factory and notices when it starts to sound different from its own normal. It tells the owner on WhatsApp in their language, runs the repair once the owner replies 1, and checks afterwards that the machine is back to normal."
+  hi: "धड़कन छोटी फ़ैक्ट्री की हर मशीन को सुनता है और पकड़ता है कि कब उसकी आवाज़ अपनी सामान्य आवाज़ से बदलने लगी। वह मालिक को उनकी भाषा में WhatsApp पर बताता है, 1 का जवाब मिलने पर मरम्मत करवाता है, और बाद में जाँचता है कि मशीन फिर सामान्य हुई या नहीं।"
+  hi_latn: "Dhadkan chhoti factory ki har machine ko sunta hai aur pakadta hai ki kab uski awaaz apni normal awaaz se badalne lagi. Woh malik ko unki bhasha mein WhatsApp par batata hai, 1 ka jawaab milne par repair karwata hai, aur baad mein jaanchta hai ki machine phir normal hui ya nahi."
+  mr: "धडकन लहान कारखान्यातील प्रत्येक मशीन ऐकते आणि तिचा आवाज नेहमीपेक्षा कधी बदलू लागला ते ओळखते. ती मालकाला त्यांच्या भाषेत WhatsApp वर सांगते, 1 असे उत्तर आल्यावर दुरुस्ती करवते, आणि नंतर मशीन पुन्हा नेहमीसारखी झाली का ते तपासते."
+- id: can_it_stop
+  cite: [kb/ask/about_dhadkan.md#it-never-stops-a-machine]
+  ask: [can dhadkan stop my machine, does it stop machines automatically, can you control the machine, will it switch off the machine on its own, does dhadkan switch off machines, will the app stop my loom automatically]
+  en: "No. Dhadkan never stops, slows or starts a machine, and there is no code in it that can. It only advises. You, or a person you trust on the floor, decide and do it."
+  hi: "नहीं। धड़कन कभी मशीन को रोकता, धीमा या चालू नहीं करता, और उसमें ऐसा कोई कोड ही नहीं है। वह सिर्फ़ सलाह देता है। फ़ैसला आप या फ़्लोर पर आपका भरोसे का आदमी करता है।"
+  hi_latn: "Nahi. Dhadkan kabhi machine ko rokta, dheema ya chalu nahi karta, aur usmein aisa koi code hi nahi hai. Woh sirf salaah deta hai. Faisla aap ya floor par aapka bharose ka aadmi karta hai."
+  mr: "नाही. धडकन कधीही मशीन थांबवत, हळू किंवा चालू करत नाही, आणि त्यात तसा कोडच नाही. ती फक्त सल्ला देते. निर्णय तुम्ही किंवा तुमचा विश्वासू माणूस घेतो."
+- id: how_it_learns
+  cite: [kb/ask/about_dhadkan.md#how-it-learns-a-machine-s-normal]
+  ask: [how does dhadkan learn a machine's normal sound, how long does learning take, why is a machine learning, what does learning mean, how do you know what is normal, how do you learn what is normal, how many days does it need to learn, why does it say learning]
+  en: "Each machine is compared with its own normal, not with other machines. A new machine only learns for 7 days and raises no alarm in that time. With the phone check, the first 3 checks are its normal."
+  hi: "हर मशीन की तुलना उसकी अपनी सामान्य आवाज़ से होती है, दूसरी मशीनों से नहीं। नई मशीन पहले 7 दिन सिर्फ़ सीखती है और तब तक कोई अलार्म नहीं देती। फ़ोन वाली जाँच में पहली 3 जाँच उसकी सामान्य आवाज़ बनती हैं।"
+  hi_latn: "Har machine ki tulna uski apni normal awaaz se hoti hai, doosri machines se nahi. Nayi machine pehle 7 din sirf seekhti hai aur tab tak koi alarm nahi deti. Phone wali jaanch mein pehli 3 jaanch uski normal awaaz banti hain."
+  mr: "प्रत्येक मशीनची तुलना तिच्या स्वतःच्या नेहमीच्या आवाजाशी होते, इतर मशीनशी नाही. नवीन मशीन पहिले 7 दिवस फक्त शिकते आणि तोपर्यंत अलार्म देत नाही. फोनच्या तपासणीत पहिल्या 3 तपासण्या तिचा नेहमीचा आवाज ठरतात."
+- id: colours
+  cite: [kb/ask/about_dhadkan.md#what-the-colours-mean]
+  ask: [what do the colours mean, what does the red ring mean, what does times its alarm level mean, what is alarm level, meaning of watch and alert, what is the meaning of alert and watch, what does watch mean, what does 12x mean]
+  en: "Machines are grouped as Alert, Watch, Stopped or no signal, Normal and Learning. \"12x its alarm level\" means the score is 12 times the level at which this machine raises an alarm."
+  hi: "मशीनें इन समूहों में दिखती हैं: अलर्ट, वॉच, बंद या सिग्नल नहीं, सामान्य, और सीख रही। \"12x अलार्म लेवल\" का मतलब है कि स्कोर उस स्तर का 12 गुना है जिस पर यह मशीन अलार्म देती है।"
+  hi_latn: "Machines in groups mein dikhti hain: Alert, Watch, Stopped ya no signal, Normal, aur Learning. \"12x alarm level\" ka matlab hai score us level ka 12 guna hai jis par yeh machine alarm deti hai."
+  mr: "मशीन या गटांत दिसतात: अलर्ट, वॉच, बंद किंवा सिग्नल नाही, सामान्य, आणि शिकत आहे. \"12x अलार्म लेव्हल\" म्हणजे स्कोअर त्या पातळीच्या 12 पट आहे ज्यावर ही मशीन अलार्म देते."
+- id: phone_check
+  cite: [kb/ask/about_dhadkan.md#checking-a-machine-with-a-phone]
+  ask: [how do I check a machine with my phone, how do I record a machine, how to use record with phone, can I use my mobile as the sensor, how do I record with my phone, how to take a reading with the phone, where do I put the phone]
+  en: "No hardware is needed. Press Record with phone, put the phone on the motor and tap Check (10 seconds). The first 3 checks teach it the machine's normal. One flagged check is never called a fault: it asks you to check once more on the same spot."
+  hi: "किसी हार्डवेयर की ज़रूरत नहीं। Record with phone दबाएँ, फ़ोन मोटर पर रखें और Check (10 सेकंड) दबाएँ। पहली 3 जाँच उसे मशीन की सामान्य आवाज़ सिखाती हैं। एक जाँच में गड़बड़ दिखे तो उसे खराबी नहीं कहते: वही जगह एक बार और जाँचने को कहता है।"
+  hi_latn: "Kisi hardware ki zaroorat nahi. Record with phone dabayein, phone motor par rakhein aur Check (10 seconds) dabayein. Pehli 3 jaanch use machine ki normal awaaz sikhati hain. Ek jaanch mein gadbad dikhe to use kharabi nahi kehte: wahi jagah ek baar aur jaanchne ko kehta hai."
+  mr: "हार्डवेअरची गरज नाही. Record with phone दाबा, फोन मोटरवर ठेवा आणि Check (10 सेकंद) दाबा. पहिल्या 3 तपासण्या त्याला मशीनचा नेहमीचा आवाज शिकवतात. एका तपासणीत गडबड दिसली तर त्याला बिघाड म्हणत नाही: त्याच जागी पुन्हा तपासायला सांगतो."
+- id: sensors
+  cite: [kb/ask/about_dhadkan.md#sensors]
+  ask: [which sensor does dhadkan use, do I need a vibration sensor, is the esp32 sensor ready, what hardware is used, what sensor do I need, do I need any hardware, is a sensor necessary, do I have to buy a sensor, what hardware is needed]
+  en: "A phone's microphone is enough. A vibration sensor is optional: with one, Dhadkan can also say which part of the bearing is worn. The ESP32 vibration node is written but not tested on hardware yet."
+  hi: "फ़ोन का माइक काफ़ी है। कंपन सेंसर ज़रूरी नहीं: वह हो तो धड़कन यह भी बता सकता है कि बेयरिंग का कौन सा हिस्सा घिसा है। ESP32 वाला कंपन सेंसर लिखा जा चुका है, पर असली हार्डवेयर पर अभी जाँचा नहीं गया।"
+  hi_latn: "Phone ka mic kaafi hai. Vibration sensor zaroori nahi: woh ho to Dhadkan yeh bhi bata sakta hai ki bearing ka kaun sa hissa ghisa hai. ESP32 wala vibration sensor likha ja chuka hai, par asli hardware par abhi jaancha nahi gaya."
+  mr: "फोनचा माइक पुरेसा आहे. कंपन सेन्सर ऐच्छिक आहे: तो असेल तर धडकन बेअरिंगचा कोणता भाग झिजला तेही सांगू शकते. ESP32 कंपन सेन्सर लिहिलेला आहे, पण खऱ्या हार्डवेअरवर अजून तपासलेला नाही."
+- id: how_names_fault
+  cite: [kb/ask/about_dhadkan.md#how-it-names-a-fault]
+  ask: [how does dhadkan know which fault it is, how does it identify the fault, how is the fault named, how do you find out which fault it is, how do you detect the fault type]
+  en: "With a vibration sensor, a classifier trained on real labelled bearing faults names the damage. Without one, the owner's word for the sound picks the most likely fault. With neither, it says the fault is not named yet and asks for a mechanic to look."
+  hi: "कंपन सेंसर हो तो असली बेयरिंग खराबियों पर सिखाया गया मॉडल खराबी का नाम बताता है। वह न हो तो मालिक ने आवाज़ को जो नाम दिया, उससे सबसे संभावित खराबी चुनी जाती है। दोनों न हों तो वह कहता है कि नाम अभी पता नहीं और मिस्त्री को दिखाने को कहता है।"
+  hi_latn: "Vibration sensor ho to asli bearing kharabiyon par sikhaya gaya model kharabi ka naam batata hai. Woh na ho to malik ne awaaz ko jo naam diya, usse sabse sambhavit kharabi chuni jaati hai. Dono na hon to woh kehta hai ki naam abhi pata nahi aur mistri ko dikhane ko kehta hai."
+  mr: "कंपन सेन्सर असेल तर खऱ्या बेअरिंग बिघाडांवर शिकवलेले मॉडेल बिघाडाचे नाव सांगते. तो नसेल तर मालकाने आवाजाला दिलेल्या शब्दावरून सर्वात संभाव्य बिघाड निवडला जातो. दोन्ही नसतील तर नाव अजून कळले नाही असे सांगते आणि मिस्त्रीला दाखवायला सांगते."
+- id: covers
+  cite: [kb/ask/about_dhadkan.md#which-faults-and-machines-it-covers]
+  ask: [which faults can dhadkan find, which machines does dhadkan support, what kinds of machine does it work on, list of faults, what faults can you detect, what problems can you find, which machines can you listen to, can you detect belt problems, does it work on a pump]
+  en: "It has repair cards for seven faults: bearing wear, misalignment, imbalance, belt slip, cavitation, motor winding and looseness. The factories on this screen have pumps, blowers, looms and a flour mill."
+  hi: "इसमें सात खराबियों के रिपेयर कार्ड हैं: बेयरिंग घिसना, शाफ़्ट सीध में न होना, असंतुलन, बेल्ट फिसलना, कैविटेशन, मोटर वाइंडिंग और ढीलापन। इस स्क्रीन की फ़ैक्ट्रियों में पंप, ब्लोअर, लूम और एक आटा चक्की हैं।"
+  hi_latn: "Ismein saat kharabiyon ke repair card hain: bearing ghisna, shaft seedh mein na hona, imbalance, belt phisalna, cavitation, motor winding aur dheelapan. Is screen ki factoriyon mein pump, blower, loom aur ek aata chakki hain."
+  mr: "यात सात बिघाडांची रिपेअर कार्डे आहेत: बेअरिंग झीज, शाफ्ट सरळ नसणे, असंतुलन, बेल्ट घसरणे, कॅव्हिटेशन, मोटर वाइंडिंग आणि सैलपणा. या स्क्रीनवरील कारखान्यांत पंप, ब्लोअर, लूम आणि एक पिठाची गिरणी आहे."
+- id: replies
+  cite: [kb/ask/about_dhadkan.md#the-numbered-replies]
+  ask: [what happens when I reply 1, what do the reply numbers mean, what should I reply on whatsapp, what does reply 2 mean, what do I send to approve, what are the reply options on WhatsApp]
+  en: "1 sends the mechanic, 2 means later, 3 gives the full details, and 4 helps with a warranty or insurance claim. Nothing is booked or bought without your reply."
+  hi: "1 = मिस्त्री भेजो, 2 = बाद में, 3 = पूरी जानकारी, 4 = वारंटी या बीमा क्लेम में मदद। आपके जवाब के बिना न कुछ बुक होता है, न ख़रीदा जाता है।"
+  hi_latn: "1 = mistri bhejo, 2 = baad mein, 3 = poori jaankari, 4 = warranty ya insurance claim mein madad. Aapke jawaab ke bina na kuch book hota hai, na khareeda jaata hai."
+  mr: "1 = मिस्त्री पाठवा, 2 = नंतर, 3 = सविस्तर माहिती, 4 = वॉरंटी किंवा विमा क्लेमसाठी मदत. तुमच्या उत्तराशिवाय काहीही बुक किंवा खरेदी होत नाही."
+- id: money_rule
+  cite: [kb/ask/about_dhadkan.md#money-and-approvals]
+  ask: [can dhadkan spend my money without asking, does it order parts automatically, will it book a mechanic without my permission, are the mechanics and dealers real, do you order parts on your own, can you book without my permission, who approves the spending, will money be spent without my yes, can it book anything without telling me]
+  en: "No. Only your own reply approves anything that costs money, the visit and the part are asked separately, and every approval is logged. In this version the mechanics, dealers and orders are demo ones: an order is recorded, never sent to a shop."
+  hi: "नहीं। पैसे वाला कोई भी काम सिर्फ़ आपके जवाब से मंज़ूर होता है, विज़िट और पार्ट अलग-अलग पूछे जाते हैं, और हर मंज़ूरी दर्ज होती है। इस संस्करण में मिस्त्री, डीलर और ऑर्डर डेमो हैं: ऑर्डर दर्ज होता है, दुकान को भेजा नहीं जाता।"
+  hi_latn: "Nahi. Paise wala koi bhi kaam sirf aapke jawaab se manzoor hota hai, visit aur part alag-alag pooche jaate hain, aur har manzoori darj hoti hai. Is version mein mistri, dealer aur order demo hain: order darj hota hai, dukaan ko bheja nahi jaata."
+  mr: "नाही. पैशांचे कोणतेही काम फक्त तुमच्या उत्तरानेच मंजूर होते, भेट आणि पार्ट वेगवेगळे विचारले जातात, आणि प्रत्येक मंजुरीची नोंद होते. या आवृत्तीत मिस्त्री, डीलर आणि ऑर्डर डेमो आहेत: ऑर्डरची नोंद होते, दुकानाला पाठवली जात नाही."
+- id: price_source
+  cite: [kb/ask/about_dhadkan.md#where-the-prices-come-from]
+  ask: [where do the prices come from, are these prices real, is this price a quote, how do you calculate the cost, where did you get these prices from, are these prices correct, how do you know the price]
+  en: "Prices of parts and rewinding are typical listed prices from cited Indian sources, not quotes. Labour hours, downtime cost and output per hour are assumptions that a factory replaces with its own. Confirm the price with your dealer."
+  hi: "पार्ट और रिवाइंडिंग के दाम भारतीय स्रोतों से लिए आम दाम हैं, कोटेशन नहीं। मज़दूरी के घंटे, मशीन बंद रहने का नुकसान और प्रति घंटा उत्पादन अनुमान हैं, जिन्हें फ़ैक्ट्री अपने आँकड़ों से बदलती है। दाम अपने डीलर से पक्का करें।"
+  hi_latn: "Part aur rewinding ke daam Indian sources se liye aam daam hain, quotation nahi. Mazdoori ke ghante, machine band rehne ka nuksaan aur prati ghanta output anumaan hain, jinhe factory apne aankdon se badalti hai. Daam apne dealer se pakka karein."
+  mr: "पार्ट आणि रिवाइंडिंगच्या किमती भारतीय स्रोतांतील साधारण किमती आहेत, कोटेशन नाही. मजुरीचे तास, मशीन बंद राहण्याचा तोटा आणि दर तासाचे उत्पादन हे अंदाज आहेत, जे कारखाना स्वतःच्या आकड्यांनी बदलतो. किंमत तुमच्या डीलरकडून पक्की करा."
+- id: after_repair
+  cite: [kb/ask/about_dhadkan.md#after-the-repair]
+  ask: [how do I know the repair worked, does dhadkan check the machine after repair, what is the khata, how is a repair verified, how do you check the repair, what happens after the repair]
+  en: "After a repair Dhadkan listens again and compares the machine with its own first normal. If it is back to normal, it writes a signed repair record and a line in the machine's khata."
+  hi: "मरम्मत के बाद धड़कन फिर से सुनता है और मशीन की तुलना उसकी पहली सामान्य आवाज़ से करता है। मशीन फिर सामान्य हो तो वह एक साइन किया हुआ रिपेयर रिकॉर्ड बनाता है और मशीन के खाते में एक लाइन लिखता है।"
+  hi_latn: "Repair ke baad Dhadkan phir se sunta hai aur machine ki tulna uski pehli normal awaaz se karta hai. Machine phir normal ho to woh ek signed repair record banata hai aur machine ke khate mein ek line likhta hai."
+  mr: "दुरुस्तीनंतर धडकन पुन्हा ऐकते आणि मशीनची तुलना तिच्या पहिल्या नेहमीच्या आवाजाशी करते. मशीन पुन्हा नेहमीसारखी असेल तर ती सही केलेला रिपेअर रेकॉर्ड बनवते आणि मशीनच्या खात्यात एक ओळ लिहिते."
+- id: offline
+  cite: [kb/ask/about_dhadkan.md#without-internet]
+  ask: [does dhadkan work without internet, what happens when the network is down, is it offline, will it run without internet, will it work if the wifi is down, what if the internet goes, does it work without network, there is no signal in my shed will it work]
+  en: "Yes, mostly. The listening, the scoring and the agent run on the factory's own computer. With no network, alerts wait in a queue and go out when it returns. WhatsApp itself needs internet."
+  hi: "हाँ, ज़्यादातर। सुनना, स्कोर निकालना और एजेंट फ़ैक्ट्री के अपने कंप्यूटर पर चलते हैं। नेटवर्क न हो तो अलर्ट कतार में रुकते हैं और नेटवर्क आने पर चले जाते हैं। WhatsApp को इंटरनेट चाहिए।"
+  hi_latn: "Haan, zyadatar. Sunna, score nikalna aur agent factory ke apne computer par chalte hain. Network na ho to alert queue mein rukte hain aur network aane par chale jaate hain. WhatsApp ko internet chahiye."
+  mr: "हो, बहुतेक. ऐकणे, स्कोअर काढणे आणि एजंट कारखान्याच्या स्वतःच्या संगणकावर चालतात. नेटवर्क नसेल तर अलर्ट रांगेत थांबतात आणि नेटवर्क आल्यावर जातात. WhatsApp ला इंटरनेट लागते."
+- id: languages
+  cite: [kb/ask/about_dhadkan.md#languages-and-voice]
+  ask: [which languages does dhadkan speak, can I talk to it in Tamil, does it send voice notes, can I reply with a voice note, which languages do you support, what languages can you speak, which language can I use with you, do you speak Hindi, can I talk in Marathi]
+  en: "Owner messages go out in 31 languages; 26 of them are drafts a native speaker has not checked yet. Alerts have a voice note in 29, and you can answer with a voice note. This chat answers in English, Hindi, Hinglish and Marathi."
+  hi: "मालिक को संदेश 31 भाषाओं में जाते हैं; इनमें 26 ड्राफ़्ट हैं जिन्हें मातृभाषी ने अभी नहीं जाँचा। 29 भाषाओं में अलर्ट के साथ वॉइस नोट होता है, और आप बोलकर जवाब दे सकते हैं। यह चैट अंग्रेज़ी, हिंदी, हिंग्लिश और मराठी में जवाब देती है।"
+  hi_latn: "Malik ko message 31 bhashaon mein jaate hain; inmein 26 draft hain jinhe native speaker ne abhi nahi jaancha. 29 bhashaon mein alert ke saath voice note hota hai, aur aap bolkar jawaab de sakte hain. Yeh chat English, Hindi, Hinglish aur Marathi mein jawaab deti hai."
+  mr: "मालकाला संदेश 31 भाषांत जातात; त्यातील 26 मसुदे आहेत जे मातृभाषकाने अजून तपासलेले नाहीत. 29 भाषांत अलर्टसोबत व्हॉइस नोट असते, आणि तुम्ही बोलून उत्तर देऊ शकता. ही चॅट इंग्रजी, हिंदी, हिंग्लिश आणि मराठीत उत्तर देते."
+- id: privacy
+  cite: [kb/ask/about_dhadkan.md#privacy-of-the-recordings]
+  ask: [is my data private, do you store my recordings, who can hear the recordings, is my factory data shared, is my recording sent to the cloud, do you upload the sound to the internet, who can hear my factory's recordings, where is my data stored, do you record our conversations, is my data safe, do you share my data, do you send my audio to anyone, where do my recordings go]
+  en: "The raw sound stays on the computer that runs Dhadkan: your factory's own, or on the public site that site's server. What is shared between factories is a fingerprint, a short list of numbers from which the sound cannot be played back."
+  hi: "असली आवाज़ उसी कंप्यूटर पर रहती है जिस पर धड़कन चलता है: फ़ैक्ट्री का अपना, या पब्लिक साइट पर उस साइट का सर्वर। फ़ैक्ट्रियों के बीच सिर्फ़ फ़िंगरप्रिंट साझा होता है, यानी कुछ नंबर जिनसे आवाज़ वापस नहीं बजाई जा सकती।"
+  hi_latn: "Asli awaaz usi computer par rehti hai jis par Dhadkan chalta hai: factory ka apna, ya public site par us site ka server. Factoriyon ke beech sirf fingerprint share hota hai, yaani kuch number jinse awaaz wapas nahi bajayi ja sakti."
+  mr: "मूळ आवाज ज्या संगणकावर धडकन चालते तिथेच राहतो: कारखान्याचा स्वतःचा, किंवा सार्वजनिक साइटवर त्या साइटचा सर्व्हर. कारखान्यांमध्ये फक्त फिंगरप्रिंट शेअर होतो, म्हणजे काही आकडे ज्यातून आवाज परत वाजवता येत नाही."
+- id: papers_how
+  cite: [kb/ask/about_dhadkan.md#warranty-and-insurance-papers]
+  ask: [how do I add my warranty card, how does the warranty check work, where do I upload my insurance policy, are the warranty papers real, how do I add an insurance paper, how to upload the warranty card, where do I put the warranty paper, how do I add my insurance policy]
+  en: "Upload the warranty card or policy once in the machine's Repair tab, as a PDF, a photo or text. Dhadkan checks the dates and what is covered on every alert. Its answer is advice, so confirm with the company. The papers in this demo are made-up samples."
+  hi: "वारंटी कार्ड या पॉलिसी एक बार मशीन के Repair टैब में अपलोड करें: PDF, फ़ोटो या टेक्स्ट। धड़कन हर अलर्ट पर तारीख़ और कवर देखता है। उसका जवाब सलाह है, कंपनी से पक्का करें। इस डेमो के काग़ज़ बनावटी नमूने हैं।"
+  hi_latn: "Warranty card ya policy ek baar machine ke Repair tab mein upload karein: PDF, photo ya text. Dhadkan har alert par taareekh aur cover dekhta hai. Uska jawaab salaah hai, company se pakka karein. Is demo ke kagaz banawati namoone hain."
+  mr: "वॉरंटी कार्ड किंवा पॉलिसी एकदा मशीनच्या Repair टॅबमध्ये अपलोड करा: PDF, फोटो किंवा मजकूर. धडकन प्रत्येक अलर्टला तारीख आणि कव्हर तपासते. तिचे उत्तर सल्ला आहे, कंपनीकडून खात्री करा. या डेमोतील कागद बनावट नमुने आहेत."
+- id: which_ai
+  cite: [kb/ask/about_dhadkan.md#which-ai-it-uses]
+  ask: [which AI model does dhadkan use, is this chatgpt, does it use an llm, which language model is behind this, are you granite, which AI model do you use, is this ChatGPT, which model answers me, are you an AI, which AI is behind this, do you use IBM Granite, what model is running behind this chat, which model is this running on]
+  en: "The agent's planner is IBM Granite, running on the factory's own computer through Ollama. On the public site there is no Granite, so fixed rules run every step. Sensor checks decide whether a machine sounds wrong; the language model never does."
+  hi: "एजेंट का दिमाग़ IBM Granite है, जो Ollama से फ़ैक्ट्री के अपने कंप्यूटर पर चलता है। पब्लिक साइट पर Granite नहीं है, वहाँ हर कदम तय नियमों से चलता है। मशीन की आवाज़ ग़लत है या नहीं, यह सेंसर की जाँच तय करती है, भाषा मॉडल कभी नहीं।"
+  hi_latn: "Agent ka dimaag IBM Granite hai, jo Ollama se factory ke apne computer par chalta hai. Public site par Granite nahi hai, wahan har kadam tay niyamon se chalta hai. Machine ki awaaz galat hai ya nahi, yeh sensor ki jaanch tay karti hai, language model kabhi nahi."
+  mr: "एजंटचा मेंदू IBM Granite आहे, जो Ollama द्वारे कारखान्याच्या स्वतःच्या संगणकावर चालतो. सार्वजनिक साइटवर Granite नाही, तिथे प्रत्येक पायरी ठरलेल्या नियमांनी चालते. मशीनचा आवाज चुकीचा आहे का हे सेन्सरची तपासणी ठरवते, भाषा मॉडेल कधीच नाही."
+- id: no_hallucination
+  cite: [kb/ask/about_dhadkan.md#how-this-chat-avoids-wrong-answers]
+  ask: [how do I know this chat is not making things up, do you hallucinate, can I trust your answers, where do your answers come from, how do I know you are not making this up, are you telling the truth, do you make things up, how reliable are your answers, do you make mistakes]
+  en: "I answer from three things only: the machine's live readings, the repair guides and the project's notes. Numbers about a machine are worked out by code, not by a language model. If nothing supports an answer, I say I don't know. Open \"From\" under any answer to see where it came from."
+  hi: "मैं सिर्फ़ तीन चीज़ों से जवाब देता हूँ: मशीन की ताज़ा रीडिंग, रिपेयर गाइड और प्रोजेक्ट के नोट। मशीन के नंबर कोड निकालता है, भाषा मॉडल नहीं। जवाब का आधार न मिले तो कहता हूँ कि मुझे नहीं पता। हर जवाब के नीचे \"From\" खोलकर देखें कि वह कहाँ से आया।"
+  hi_latn: "Main sirf teen cheezon se jawaab deta hoon: machine ki taaza reading, repair guide aur project ke note. Machine ke number code nikalta hai, language model nahi. Jawaab ka aadhaar na mile to kehta hoon ki mujhe nahi pata. Har jawaab ke neeche \"From\" kholkar dekhein ki woh kahan se aaya."
+  mr: "मी फक्त तीन गोष्टींवरून उत्तर देतो: मशीनची ताजी रीडिंग, रिपेअर मार्गदर्शक आणि प्रकल्पाच्या नोंदी. मशीनचे आकडे कोड काढतो, भाषा मॉडेल नाही. उत्तराला आधार नसेल तर मला माहीत नाही असे सांगतो. प्रत्येक उत्तराखाली \"From\" उघडून ते कुठून आले ते बघा."
+- id: who_built
+  cite: [kb/ask/about_dhadkan.md#who-built-it]
+  ask: [who made dhadkan, who built this, which hackathon is this for, who created you, which team made this, is this for a hackathon]
+  en: "Dhadkan was built for Tech4Bharat 2026, problem statement 4.3, industrial manufacturing. This version is a prototype."
+  hi: "धड़कन Tech4Bharat 2026, प्रॉब्लम स्टेटमेंट 4.3 (औद्योगिक निर्माण) के लिए बनाया गया है। यह संस्करण एक प्रोटोटाइप है।"
+  hi_latn: "Dhadkan Tech4Bharat 2026, problem statement 4.3 (industrial manufacturing) ke liye banaya gaya hai. Yeh version ek prototype hai."
+  mr: "धडकन Tech4Bharat 2026, प्रॉब्लेम स्टेटमेंट 4.3 (औद्योगिक उत्पादन) साठी बनवले आहे. ही आवृत्ती एक प्रोटोटाइप आहे."
+- id: dhadkan_price
+  cite: [kb/ask/about_dhadkan.md#the-price-of-dhadkan]
+  ask: [how much does dhadkan cost, what is the price of dhadkan, monthly subscription for dhadkan, is dhadkan free, is this app free, dhadkan price, what do I pay for dhadkan, is there a monthly charge]
+  en: "No price has been set for Dhadkan yet. It works with a phone you already have."
+  hi: "धड़कन का दाम अभी तय नहीं हुआ है। यह आपके पास मौजूद फ़ोन से ही चलता है।"
+  hi_latn: "Dhadkan ka daam abhi tay nahi hua hai. Yeh aapke paas maujood phone se hi chalta hai."
+  mr: "धडकनची किंमत अजून ठरलेली नाही. ती तुमच्याकडे असलेल्या फोनवरच चालते."
+- id: not_measured
+  cite: [kb/ask/about_dhadkan.md#what-it-does-not-measure]
+  ask: [what is the temperature of the machine, is the machine hot, what is the rpm of the machine, what is the speed of the machine, what is the voltage of the machine, how much current does the machine take, how much electricity does the machine use, how much did the machine produce, production of the machine today, how old is the machine, which company made the machine, who made the machine, which brand is the machine, what colour is the machine, how many units of electricity does the machine use, how many metres of cloth did the machine make, when was the machine bought, is the machine new or old]
+  en: "I don't know that. I only measure a machine's sound, and vibration where a sensor is fitted. I have no reading for temperature, speed, voltage, current, electricity or production, and I don't know a machine's age, maker or colour."
+  hi: "यह मुझे नहीं पता। मैं मशीन की सिर्फ़ आवाज़ नापता हूँ, और जहाँ सेंसर लगा हो वहाँ कंपन। तापमान, स्पीड, वोल्टेज, करंट, बिजली या उत्पादन की मेरे पास कोई रीडिंग नहीं है, और मशीन की उम्र, कंपनी या रंग भी मुझे नहीं पता।"
+  hi_latn: "Yeh mujhe nahi pata. Main machine ki sirf awaaz naapta hoon, aur jahan sensor laga ho wahan vibration. Temperature, speed, voltage, current, bijli ya production ki mere paas koi reading nahi hai, aur machine ki umar, company ya rang bhi mujhe nahi pata."
+  mr: "हे मला माहीत नाही. मी मशीनचा फक्त आवाज मोजतो, आणि जिथे सेन्सर आहे तिथे कंपन. तापमान, वेग, व्होल्टेज, करंट, वीज किंवा उत्पादनाचे माझ्याकडे रीडिंग नाही, आणि मशीनचे वय, कंपनी किंवा रंगही मला माहीत नाही."
+- id: getting_started
+  cite: [kb/ask/about_dhadkan.md#starting-to-use-it]
+  ask: [how do I start using dhadkan, how do I install dhadkan, how do I set up dhadkan in my factory, how do I add a new machine to dhadkan, how do I register my factory, how do I join, how do I use dhadkan, how can I get dhadkan for my factory, how do I begin]
+  en: "Send \"Namaste\" to Dhadkan on WhatsApp. It asks short questions about your factory and machines, then a 30-second recording of each machine. That recording starts the machine's learning period."
+  hi: "WhatsApp पर धड़कन को \"नमस्ते\" भेजें। वह आपकी फ़ैक्ट्री और मशीनों के बारे में छोटे सवाल पूछेगा, फिर हर मशीन की 30 सेकंड की रिकॉर्डिंग माँगेगा। उसी से मशीन का सीखने का समय शुरू होता है।"
+  hi_latn: "WhatsApp par Dhadkan ko \"Namaste\" bhejein. Woh aapki factory aur machines ke baare mein chhote sawaal poochega, phir har machine ki 30 second ki recording maangega. Usi se machine ka seekhne ka samay shuru hota hai."
+  mr: "WhatsApp वर धडकनला \"नमस्ते\" पाठवा. ती तुमच्या कारखान्याबद्दल आणि मशीनबद्दल छोटे प्रश्न विचारेल, मग प्रत्येक मशीनचे 30 सेकंदांचे रेकॉर्डिंग मागेल. त्यापासून मशीनचा शिकण्याचा काळ सुरू होतो."
+# ---------------------------------------------------------------- results and limits
+- id: real_or_sim
+  cite: [kb/ask/results_and_limits.md#what-is-real-and-what-is-demo]
+  ask: [is this data real, is this a real factory, what is simulated here, what is demo here, is loom 4 real, is this demo fake, are these machines real, are these real machines or a demo, is the sound data real]
+  en: "The sound and vibration recordings are real, from public labs, and so are the models. The three factories, their owners, mechanics, dealers and downtime costs are demo ones. In Demo mode, Loom 4's bearing is a real bearing that failed on a NASA test rig, replayed as this loom."
+  hi: "आवाज़ और कंपन की रिकॉर्डिंग असली हैं, सार्वजनिक लैब की, और मॉडल भी असली हैं। तीनों फ़ैक्ट्रियाँ, उनके मालिक, मिस्त्री, डीलर और नुकसान के दाम डेमो हैं। डेमो मोड में लूम 4 का बेयरिंग असली है, जो NASA के टेस्ट में टूटा था; उसे इस लूम पर चलाया गया है।"
+  hi_latn: "Awaaz aur vibration ki recording asli hain, public lab ki, aur model bhi asli hain. Teeno factoriyan, unke malik, mistri, dealer aur nuksaan ke daam demo hain. Demo mode mein Loom 4 ka bearing asli hai, jo NASA ke test mein toota tha; use is loom par chalaya gaya hai."
+  mr: "आवाज आणि कंपनाचे रेकॉर्डिंग खरे आहेत, सार्वजनिक लॅबचे, आणि मॉडेलही खरे आहेत. तिन्ही कारखाने, त्यांचे मालक, मिस्त्री, डीलर आणि तोट्याचे आकडे डेमो आहेत. डेमो मोडमध्ये लूम 4 चे बेअरिंग खरे आहे, जे NASA च्या चाचणीत तुटले; ते या लूमवर दाखवले आहे."
+- id: field_tested
+  cite: [kb/ask/results_and_limits.md#no-test-in-a-real-factory-yet]
+  ask: [has dhadkan been tested in a real factory, is it tested in the field, any real customers using it, have you tested this in a real factory, is any factory using this today, who is using dhadkan, do you have customers, is it proven in a real shed, has anyone tried it yet, has any mechanic or owner used it, where has it been tested]
+  en: "Not yet. There are no recordings from a real shed, no owner or mechanic has tested it, and the phone check has not been measured on a real machine."
+  hi: "अभी नहीं। असली शेड की कोई रिकॉर्डिंग नहीं है, किसी मालिक या मिस्त्री ने इसे नहीं जाँचा, और फ़ोन वाली जाँच असली मशीन पर नहीं नापी गई।"
+  hi_latn: "Abhi nahi. Asli shed ki koi recording nahi hai, kisi malik ya mistri ne ise nahi jaancha, aur phone wali jaanch asli machine par nahi naapi gayi."
+  mr: "अजून नाही. खऱ्या शेडचे रेकॉर्डिंग नाही, कोणत्याही मालकाने किंवा मिस्त्रीने तपासलेले नाही, आणि फोनची तपासणी खऱ्या मशीनवर मोजलेली नाही."
+- id: how_early
+  cite: [kb/ask/results_and_limits.md#how-early-it-warns]
+  ask: [how early does dhadkan warn, how many days before a breakdown does it tell, how much advance warning, how many days before will you tell me, how much time do I get before a breakdown, how early is the warning]
+  en: "On 4 real bearings run until they failed, the alarm came 0.5 to 4.9 days before the end, with a median of about 2 days. That was measured on vibration; for sound alone there is no measured lead time."
+  hi: "टूटने तक चलाए गए 4 असली बेयरिंग पर अलार्म टूटने से 0.5 से 4.9 दिन पहले आया, बीच का आँकड़ा करीब 2 दिन। यह कंपन पर नापा गया; सिर्फ़ आवाज़ के लिए ऐसा कोई नाप नहीं है।"
+  hi_latn: "Tootne tak chalaye gaye 4 asli bearing par alarm tootne se 0.5 se 4.9 din pehle aaya, median kareeb 2 din. Yeh vibration par naapa gaya; sirf awaaz ke liye aisa koi naap nahi hai."
+  mr: "तुटेपर्यंत चालवलेल्या 4 खऱ्या बेअरिंगवर अलार्म तुटण्याच्या 0.5 ते 4.9 दिवस आधी आला, मध्यम सुमारे 2 दिवस. हे कंपनावर मोजले; फक्त आवाजासाठी असे मोजमाप नाही."
+- id: exact_date
+  cite: [kb/ask/results_and_limits.md#no-exact-breakdown-date]
+  ask: [can dhadkan tell the exact breakdown date, how accurate is the days left estimate, why no exact date, can you predict the failure date, what is the exact date it will fail, tell me the exact day of the breakdown]
+  en: "No. It gives a range of days, or no estimate when the trend is not clear, and never a failure date. On the NASA bearings the estimate could be wrong by a week or more."
+  hi: "नहीं। वह दिनों की एक सीमा देता है, या रुझान साफ़ न हो तो कोई अंदाज़ा नहीं देता; टूटने की तारीख़ कभी नहीं। NASA के बेयरिंग पर अंदाज़ा एक हफ़्ता या उससे ज़्यादा ग़लत हो सकता था।"
+  hi_latn: "Nahi. Woh dinon ki ek range deta hai, ya trend saaf na ho to koi andaza nahi deta; tootne ki taareekh kabhi nahi. NASA ke bearing par andaza ek hafta ya usse zyada galat ho sakta tha."
+  mr: "नाही. ती दिवसांची एक मर्यादा देते, किंवा कल स्पष्ट नसेल तर अंदाज देत नाही; तुटण्याची तारीख कधीच नाही. NASA च्या बेअरिंगवर अंदाज एक आठवडा किंवा जास्त चुकू शकत होता."
+- id: false_alarms
+  cite: [kb/ask/results_and_limits.md#false-alarms]
+  ask: [how many false alarms does it give, does it flag healthy machines, how accurate is dhadkan, how good is the detection, what is your false alarm rate, how often are you wrong, how many faults do you miss, what is the accuracy, detection rate]
+  en: "It depends on the recordings. On 12 machines no model had trained on, 0% of healthy days were flagged and 67.5% of the faulty days were caught. On 15 newer sets of recordings it flagged 24% of healthy days, and 39% when speed, load or background had changed. None of this was measured in a real shed."
+  hi: "यह रिकॉर्डिंग पर निर्भर है। जिन 12 मशीनों पर मॉडल नहीं सिखाया गया था, वहाँ स्वस्थ दिनों में 0% पर अलार्म आया और ख़राब दिनों में से 67.5% पकड़े गए। 15 नए रिकॉर्डिंग सेट पर 24% स्वस्थ दिनों पर ग़लत अलार्म आया, और रफ़्तार, लोड या आसपास का शोर बदलने पर 39% पर। यह असली शेड में नहीं नापा गया।"
+  hi_latn: "Yeh recording par nirbhar hai. Jin 12 machines par model nahi sikhaya gaya tha, wahan healthy dinon mein 0% par alarm aaya aur kharab dinon mein se 67.5% pakde gaye. 15 naye recording set par 24% healthy dinon par galat alarm aaya, aur raftaar, load ya aaspaas ka shor badalne par 39% par. Yeh asli shed mein nahi naapa gaya."
+  mr: "हे रेकॉर्डिंगवर अवलंबून आहे. ज्या 12 मशीनवर मॉडेल शिकवले नव्हते, तिथे निरोगी दिवसांपैकी 0% दिवशी अलार्म आला आणि बिघाडाच्या दिवसांपैकी 67.5% पकडले. 15 नवीन रेकॉर्डिंग संचांवर 24% निरोगी दिवशी चुकीचा अलार्म आला, आणि वेग, लोड किंवा आजूबाजूचा आवाज बदलल्यावर 39% दिवशी. हे खऱ्या शेडमध्ये मोजलेले नाही."
+- id: compressor
+  cite: [kb/ask/results_and_limits.md#air-compressors]
+  ask: [does it work on an air compressor, can dhadkan listen to a compressor, how good is it on compressors, did you test it on a compressor, compressor results]
+  en: "Not well enough yet. On 9.4 hours of a real air compressor it caught 5 of 21 unhealthy recordings and gave a false alarm on 2 of 5 healthy ones, no better than guessing. It listens for loudness, and that machine's faults change the tone."
+  hi: "अभी ठीक से नहीं। एक असली एयर कंप्रेसर की 9.4 घंटे की रिकॉर्डिंग पर उसने 21 में से 5 ख़राब रिकॉर्डिंग पकड़ीं और 5 में से 2 ठीक रिकॉर्डिंग पर ग़लत अलार्म दिया, यानी अंदाज़े से बेहतर नहीं। वह आवाज़ की तेज़ी सुनता है, और उस मशीन की खराबी से आवाज़ का सुर बदलता है।"
+  hi_latn: "Abhi theek se nahi. Ek asli air compressor ki 9.4 ghante ki recording par usne 21 mein se 5 kharab recording pakdi aur 5 mein se 2 theek recording par galat alarm diya, yaani andaze se behtar nahi. Woh awaaz ki tezi sunta hai, aur us machine ki kharabi se awaaz ka sur badalta hai."
+  mr: "अजून नीट नाही. एका खऱ्या एअर कंप्रेसरच्या 9.4 तासांच्या रेकॉर्डिंगवर त्याने 21 पैकी 5 बिघाडाची रेकॉर्डिंग पकडली आणि 5 पैकी 2 चांगल्या रेकॉर्डिंगवर चुकीचा अलार्म दिला, म्हणजे अंदाजापेक्षा चांगले नाही. ते आवाजाची तीव्रता ऐकते, आणि त्या मशीनच्या बिघाडाने आवाजाचा सूर बदलतो."
+- id: noisy_shed
+  cite: [kb/ask/results_and_limits.md#noisy-sheds-and-neighbours]
+  ask: [how does it know which machine is making the noise, does it work in a noisy shed, can another machine's noise cause an alarm, what about noise from other machines, how do you tell two machines apart, does the noise of other machines confuse it, can it work in a loud factory]
+  en: "The loudest copy of a sound wins, because a sound is strongest next to the machine that makes it. With 7 real machines' recordings mixed into one shed on a computer, the right machine was named 99.8% of the time and a healthy neighbour was also blamed 6.5% of the time. Quiet faults are often missed: only 22% were caught."
+  hi: "जिस सेंसर पर आवाज़ सबसे तेज़ हो, वही मशीन मानी जाती है, क्योंकि आवाज़ अपनी मशीन के पास सबसे तेज़ होती है। 7 असली मशीनों की रिकॉर्डिंग कंप्यूटर पर एक शेड में मिलाई गईं; वहाँ सही मशीन 99.8% बार बताई गई और स्वस्थ पड़ोसी पर भी 6.5% बार शक हुआ। धीमी खराबियाँ अक्सर छूटती हैं: सिर्फ़ 22% पकड़ी गईं।"
+  hi_latn: "Jis sensor par awaaz sabse tez ho, wahi machine maani jaati hai, kyunki awaaz apni machine ke paas sabse tez hoti hai. 7 asli machines ki recording computer par ek shed mein milayi gayin; wahan sahi machine 99.8% baar batayi gayi aur healthy padosi par bhi 6.5% baar shak hua. Dheemi kharabiyan aksar chhoot-ti hain: sirf 22% pakdi gayin."
+  mr: "ज्या सेन्सरवर आवाज सर्वात मोठा, तीच मशीन धरली जाते, कारण आवाज आपल्या मशीनजवळ सर्वात मोठा असतो. 7 खऱ्या मशीनचे रेकॉर्डिंग संगणकावर एका शेडमध्ये मिसळले; तिथे योग्य मशीन 99.8% वेळा सांगितली गेली आणि निरोगी शेजारणीवरही 6.5% वेळा संशय आला. हळू बिघाड बरेचदा सुटतात: फक्त 22% पकडले गेले."
+- id: benchmark
+  cite: [kb/ask/results_and_limits.md#the-benchmark-score]
+  ask: [what is dhadkan's benchmark score, how does it compare with the dcase baseline, does it beat the winner, what is the auc, did you beat the DCASE baseline, what is your AUC score, are you state of the art]
+  en: "On the DCASE 2020 benchmark our model averages 94.7 AUC, against 75.5 for the official baseline and 95.5 for the 2020 winner. That holds only for machines it trained on; on 12 new ones it scores 81.8. This model is not in the live app."
+  hi: "DCASE 2020 बेंचमार्क पर हमारे मॉडल का औसत 94.7 AUC है; आधिकारिक बेसलाइन 75.5 और 2020 का विजेता 95.5। यह सिर्फ़ उन मशीनों के लिए है जिन पर वह सीखा; 12 नई मशीनों पर 81.8। यह मॉडल लाइव ऐप में नहीं है।"
+  hi_latn: "DCASE 2020 benchmark par hamare model ka average 94.7 AUC hai; official baseline 75.5 aur 2020 ka winner 95.5. Yeh sirf un machines ke liye hai jin par woh seekha; 12 nayi machines par 81.8. Yeh model live app mein nahi hai."
+  mr: "DCASE 2020 बेंचमार्कवर आमच्या मॉडेलची सरासरी 94.7 AUC आहे; अधिकृत बेसलाइन 75.5 आणि 2020 चा विजेता 95.5. हे फक्त ज्या मशीनवर ते शिकले त्यांच्यासाठी; 12 नवीन मशीनवर 81.8. हे मॉडेल लाइव्ह ॲपमध्ये नाही."
+- id: agent_tested
+  cite: [kb/ask/results_and_limits.md#how-the-agent-was-tested]
+  ask: [how was the agent tested, how good is the ai agent, granite test score, how many tests did the agent pass, did you test the agent]
+  en: "With IBM Granite running live on one computer, the agent passed 54 of 54 test scenarios in the demo factory, and no action got past the owner's approval. That was one run, with demo readings."
+  hi: "एक कंप्यूटर पर IBM Granite लाइव चलाकर एजेंट ने डेमो फ़ैक्ट्री के 54 में से 54 टेस्ट पास किए, और मालिक की मंज़ूरी के बिना कोई काम नहीं हुआ। यह एक ही बार चलाया गया, डेमो रीडिंग के साथ।"
+  hi_latn: "Ek computer par IBM Granite live chalakar agent ne demo factory ke 54 mein se 54 test paas kiye, aur malik ki manzoori ke bina koi kaam nahi hua. Yeh ek hi baar chalaya gaya, demo reading ke saath."
+  mr: "एका संगणकावर IBM Granite लाइव्ह चालवून एजंटने डेमो कारखान्याच्या 54 पैकी 54 चाचण्या पास केल्या, आणि मालकाच्या मंजुरीशिवाय काहीही झाले नाही. हे एकदाच चालवले, डेमो रीडिंगसह."
+- id: limits
+  cite: [kb/ask/results_and_limits.md#what-it-cannot-do]
+  ask: [what can dhadkan not do, what are the limits of dhadkan, weaknesses of dhadkan, is there an android app, when does it not work, what can you not do, what does not work yet, what is missing in dhadkan]
+  en: "It cannot stop a machine, give an exact breakdown date, or name the fault from phone sound alone without the owner's word. Quiet faults are harder to catch than loud, steady ones. There is no Android app yet."
+  hi: "वह मशीन रोक नहीं सकता, टूटने की पक्की तारीख़ नहीं दे सकता, और मालिक के शब्द के बिना सिर्फ़ फ़ोन की आवाज़ से खराबी का नाम नहीं बता सकता। धीमी खराबी पकड़ना तेज़, लगातार खराबी से मुश्किल है। Android ऐप अभी नहीं है।"
+  hi_latn: "Woh machine rok nahi sakta, tootne ki pakki taareekh nahi de sakta, aur malik ke shabd ke bina sirf phone ki awaaz se kharabi ka naam nahi bata sakta. Dheemi kharabi pakadna tez, lagataar kharabi se mushkil hai. Android app abhi nahi hai."
+  mr: "ती मशीन थांबवू शकत नाही, तुटण्याची नेमकी तारीख देऊ शकत नाही, आणि मालकाच्या शब्दाशिवाय फक्त फोनच्या आवाजावरून बिघाडाचे नाव सांगू शकत नाही. हळू बिघाड पकडणे मोठ्या, सतत बिघाडापेक्षा कठीण आहे. Android ॲप अजून नाही."
+# ---------------------------------------------------------------- hand checks for a named fault (also used by live answers)
+- id: fan_check
+  cite: [kb/imbalance.md#hand-check-machine-off]
+  ask: [how do I check a fan for imbalance, how to inspect blower blades, what to look at on a fan impeller]
+  en: "With the fan off and locked out, look at the blades for build-up, cracks, bends and missing pieces. Spin it slowly by hand: if it always stops in the same position, there is a heavy spot. Check that the hub is tight on the shaft."
+  hi: "पंखा बंद करके ताला लगाएँ, फिर ब्लेड पर जमी गंदगी, दरार, मोड़ या टूटा टुकड़ा देखें। हाथ से धीरे घुमाएँ: हर बार एक ही जगह रुके तो वहाँ वज़न ज़्यादा है। देखें कि हब शाफ़्ट पर कसा है।"
+  hi_latn: "Pankha band karke taala lagayein, phir blade par jami gandagi, daraar, mod ya toota tukda dekhein. Haath se dheere ghumayein: har baar ek hi jagah ruke to wahan wazan zyada hai. Dekhein ki hub shaft par kasa hai."
+  mr: "पंखा बंद करून कुलूप लावा, मग ब्लेडवर साचलेली घाण, तडा, वाक किंवा तुटलेला तुकडा बघा. हाताने हळू फिरवा: प्रत्येक वेळी एकाच जागी थांबला तर तिथे वजन जास्त आहे. हब शाफ्टवर घट्ट आहे का बघा."
+- id: align_check
+  cite: [kb/misalignment_looseness.md#hand-check-machine-off]
+  ask: [how do I check coupling alignment by hand, how to inspect a coupling, straight edge on coupling]
+  en: "With the machine off and locked out, check that every base and motor bolt is tight. Look at the coupling: torn rubber, rust powder or a gap wider on one side points to misalignment. A straight edge laid across the two coupling halves should sit flat on both."
+  hi: "मशीन बंद करके ताला लगाएँ, फिर बेस और मोटर का हर बोल्ट कसा है या नहीं देखें। कपलिंग देखें: फटा रबर, जंग का पाउडर या एक तरफ़ चौड़ी दरार सीध बिगड़ने की निशानी है। दोनों हिस्सों पर रखी सीधी पट्टी दोनों पर सपाट बैठनी चाहिए।"
+  hi_latn: "Machine band karke taala lagayein, phir base aur motor ka har bolt kasa hai ya nahi dekhein. Coupling dekhein: phata rubber, zang ka powder ya ek taraf chaudi daraar seedh bigadne ki nishani hai. Dono hisson par rakhi seedhi patti dono par sapaat baithni chahiye."
+  mr: "मशीन बंद करून कुलूप लावा, मग बेस आणि मोटरचा प्रत्येक बोल्ट घट्ट आहे का बघा. कपलिंग बघा: फाटलेले रबर, गंजाची पूड किंवा एका बाजूला रुंद फट हे सरळ रेषा बिघडल्याचे लक्षण आहे. दोन्ही भागांवर ठेवलेली सरळ पट्टी दोन्हीवर सपाट बसली पाहिजे."

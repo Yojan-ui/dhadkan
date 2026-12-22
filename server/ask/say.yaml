@@ -1,0 +1,535 @@
+# Every sentence "Ask Dhadkan" can say about a live machine (server/ask/live.py fills in the figures).
+# Written by Claude: English is the reference; Hindi, Hinglish and Marathi are DRAFTS for a native speaker to review.
+# No ₹ amount or part number is typed here; they come from server/faults.yaml and the cost profile.
+
+alert_now:
+  en: "{m} is on alert: its sound is {x} times its alarm level."
+  hi: "{m} अलर्ट पर है: उसकी आवाज़ अलार्म लेवल की {x} गुना है।"
+  hi_latn: "{m} alert par hai: uski awaaz alarm level ki {x} guna hai."
+  mr: "{m} अलर्टवर आहे: आवाज अलार्म लेव्हलच्या {x} पट आहे."
+watch_now:
+  en: "{m} is on watch: its sound has moved away from its normal ({x} times its alarm level). It is not a confirmed fault."
+  hi: "{m} पर नज़र रखी जा रही है: उसकी आवाज़ सामान्य से हटी है (अलार्म लेवल की {x} गुना)। खराबी अभी पक्की नहीं है।"
+  hi_latn: "{m} par nazar rakhi ja rahi hai: uski awaaz normal se hati hai (alarm level ki {x} guna). Kharabi abhi pakki nahi hai."
+  mr: "{m} वर लक्ष ठेवले जात आहे: आवाज नेहमीपेक्षा बदलला आहे (अलार्म लेव्हलच्या {x} पट). बिघाड अजून नक्की नाही."
+ok_now:
+  en: "{m} sounds normal: {x} times its alarm level, and an alarm starts at 1.0."
+  hi: "{m} की आवाज़ सामान्य है: अलार्म लेवल की {x} गुना, और अलार्म 1.0 पर आता है।"
+  hi_latn: "{m} ki awaaz normal hai: alarm level ki {x} guna, aur alarm 1.0 par aata hai."
+  mr: "{m} चा आवाज नेहमीसारखा आहे: अलार्म लेव्हलच्या {x} पट, आणि अलार्म 1.0 ला येतो."
+learning:
+  en: "{m} is still learning its normal sound (day {d} of {of}), so I can't say yet if anything is wrong."
+  hi: "{m} अभी अपनी सामान्य आवाज़ सीख रही है ({of} में से दिन {d}), इसलिए खराबी है या नहीं, अभी नहीं कह सकता।"
+  hi_latn: "{m} abhi apni normal awaaz seekh rahi hai ({of} mein se din {d}), isliye kharabi hai ya nahi, abhi nahi keh sakta."
+  mr: "{m} अजून तिचा नेहमीचा आवाज शिकत आहे ({of} पैकी दिवस {d}), म्हणून बिघाड आहे का ते अजून सांगता येत नाही."
+no_data:
+  en: "I have no readings from {m} yet, so I can't say how it is. Press Record with phone and check it for 10 seconds."
+  hi: "{m} की कोई रीडिंग अभी मेरे पास नहीं है, इसलिए हाल नहीं बता सकता। Record with phone दबाकर 10 सेकंड जाँचें।"
+  hi_latn: "{m} ki koi reading abhi mere paas nahi hai, isliye haal nahi bata sakta. Record with phone dabakar 10 second jaanchein."
+  mr: "{m} चे कोणतेही रीडिंग अजून माझ्याकडे नाही, म्हणून स्थिती सांगता येत नाही. Record with phone दाबून 10 सेकंद तपासा."
+stopped:
+  en: "{m} is stopped right now, so there is nothing to listen to. What I say below is from its last readings."
+  hi: "{m} अभी बंद है, इसलिए सुनने को कुछ नहीं है। नीचे की बात उसकी पिछली रीडिंग से है।"
+  hi_latn: "{m} abhi band hai, isliye sunne ko kuch nahi hai. Neeche ki baat uski pichhli reading se hai."
+  mr: "{m} सध्या बंद आहे, म्हणून ऐकण्यासारखे काही नाही. खालील माहिती तिच्या मागच्या रीडिंगवरून आहे."
+muted:
+  en: "{m}'s sensor is not sending right now. What I say below is from its last readings."
+  hi: "{m} का सेंसर अभी कुछ नहीं भेज रहा। नीचे की बात उसकी पिछली रीडिंग से है।"
+  hi_latn: "{m} ka sensor abhi kuch nahi bhej raha. Neeche ki baat uski pichhli reading se hai."
+  mr: "{m} चा सेन्सर सध्या काही पाठवत नाही. खालील माहिती तिच्या मागच्या रीडिंगवरून आहे."
+rising:
+  en: "It has been rising for {n} days."
+  hi: "यह {n} दिन से बढ़ रही है।"
+  hi_latn: "Yeh {n} din se badh rahi hai."
+  mr: "तो {n} दिवसांपासून वाढत आहे."
+not_red:
+  en: "{m} is not on alert."
+  hi: "{m} अलर्ट पर नहीं है।"
+  hi_latn: "{m} alert par nahi hai."
+  mr: "{m} अलर्टवर नाही."
+cause_named:
+  en: "Likely fault: {fault}. {what}"
+  hi: "संभावित खराबी: {fault}। {what}"
+  hi_latn: "Sambhavit kharabi: {fault}. {what}"
+  mr: "संभाव्य बिघाड: {fault}. {what}"
+cause_unnamed:
+  en: "The fault is not named yet, so a mechanic should look at it."
+  hi: "खराबी का नाम अभी पता नहीं है, इसलिए मिस्त्री को दिखाएँ।"
+  hi_latn: "Kharabi ka naam abhi pata nahi hai, isliye mistri ko dikhayein."
+  mr: "बिघाडाचे नाव अजून कळलेले नाही, म्हणून मिस्त्रीला दाखवा."
+no_fault_topic:
+  en: "No fault is named on {m}, so I have no {topic} to give you."
+  hi: "{m} पर कोई खराबी का नाम नहीं आया है, इसलिए {topic} नहीं बता सकता।"
+  hi_latn: "{m} par kisi kharabi ka naam nahi aaya hai, isliye {topic} nahi bata sakta."
+  mr: "{m} वर कोणत्याही बिघाडाचे नाव आलेले नाही, म्हणून {topic} सांगता येत नाही."
+topic.cost: {en: "repair cost", hi: "मरम्मत का ख़र्च", hi_latn: "repair ka kharcha", mr: "दुरुस्तीचा खर्च"}
+topic.part: {en: "spare part", hi: "पार्ट", hi_latn: "part", mr: "पार्ट"}
+topic.duration: {en: "repair time", hi: "मरम्मत का समय", hi_latn: "repair ka samay", mr: "दुरुस्तीचा वेळ"}
+topic.who: {en: "mechanic type", hi: "मिस्त्री का नाम", hi_latn: "mistri ka naam", mr: "मिस्त्रीचे नाव"}
+topic.warranty: {en: "warranty answer for a repair", hi: "मरम्मत की वारंटी का जवाब", hi_latn: "repair ki warranty ka jawaab", mr: "दुरुस्तीच्या वॉरंटीचे उत्तर"}
+topic.cause: {en: "cause", hi: "कारण", hi_latn: "kaaran", mr: "कारण"}
+topic.wait: {en: "cost of waiting", hi: "रुकने का नुकसान", hi_latn: "rukne ka nuksaan", mr: "थांबण्याचा तोटा"}
+
+left_at_level:
+  en: "I can't promise it any more days: the sound is already at the level where I expect the fault to show."
+  hi: "मैं एक दिन का भी भरोसा नहीं दे सकता: आवाज़ उस स्तर पर पहुँच चुकी है जहाँ खराबी सामने आती है।"
+  hi_latn: "Main ek din ka bhi bharosa nahi de sakta: awaaz us level par pahunch chuki hai jahan kharabi saamne aati hai."
+  mr: "मी एका दिवसाचीही खात्री देऊ शकत नाही: आवाज त्या पातळीला पोहोचला आहे जिथे बिघाड दिसतो."
+left_range:
+  en: "At this trend {m} reaches its fault level in about {lo} to {hi} days. That is a range, not a date."
+  hi: "इसी रफ़्तार से {m} करीब {lo} से {hi} दिन में खराबी के स्तर पर पहुँचेगी। यह एक सीमा है, पक्की तारीख़ नहीं।"
+  hi_latn: "Isi raftaar se {m} kareeb {lo} se {hi} din mein kharabi ke level par pahunchegi. Yeh ek range hai, pakki taareekh nahi."
+  mr: "याच वेगाने {m} सुमारे {lo} ते {hi} दिवसांत बिघाडाच्या पातळीला पोहोचेल. ही मर्यादा आहे, नेमकी तारीख नाही."
+left_none:
+  en: "Its trend is not clear enough for a number of days, so I won't guess one."
+  hi: "रुझान इतना साफ़ नहीं है कि दिनों की संख्या बता सकूँ, इसलिए अंदाज़ा नहीं लगाऊँगा।"
+  hi_latn: "Trend itna saaf nahi hai ki dinon ki sankhya bata sakoon, isliye andaza nahi lagaunga."
+  mr: "कल इतका स्पष्ट नाही की दिवसांचा आकडा सांगता येईल, म्हणून अंदाज लावणार नाही."
+until_no:
+  en: "No, I would not plan on running {m} till {day}."
+  hi: "नहीं, {m} को {day} तक चलाने का भरोसा मत कीजिए।"
+  hi_latn: "Nahi, {m} ko {day} tak chalane ka bharosa mat kijiye."
+  mr: "नाही, {m} {day}पर्यंत चालवण्याची खात्री धरू नका."
+until_risky:
+  en: "Risky. {day} is {n} days away, and that falls inside the range."
+  hi: "जोखिम है। {day} में {n} दिन हैं, और वह इसी सीमा के अंदर आता है।"
+  hi_latn: "Risk hai. {day} mein {n} din hain, aur woh isi range ke andar aata hai."
+  mr: "धोका आहे. {day}ला {n} दिवस आहेत, आणि ते याच मर्यादेत येते."
+until_before:
+  en: "Probably, but not guaranteed. {day} is {n} days away, before the range starts."
+  hi: "शायद हाँ, पर गारंटी नहीं। {day} में {n} दिन हैं, यानी सीमा शुरू होने से पहले।"
+  hi_latn: "Shayad haan, par guarantee nahi. {day} mein {n} din hain, yaani range shuru hone se pehle."
+  mr: "कदाचित हो, पण हमी नाही. {day}ला {n} दिवस आहेत, म्हणजे मर्यादा सुरू होण्याआधी."
+until_ok:
+  en: "Nothing in {m}'s sound says you can't run it, and there is no alarm. I can't promise a date."
+  hi: "{m} की आवाज़ में ऐसा कुछ नहीं जिससे चलाना मना हो, और कोई अलार्म नहीं है। तारीख़ का वादा नहीं कर सकता।"
+  hi_latn: "{m} ki awaaz mein aisa kuch nahi jisse chalana mana ho, aur koi alarm nahi hai. Taareekh ka vaada nahi kar sakta."
+  mr: "{m} च्या आवाजात चालवू नये असे काही नाही, आणि अलार्म नाही. तारखेचे वचन देऊ शकत नाही."
+until_alert:
+  en: "I would not keep running {m} without a mechanic's look: it is on alert."
+  hi: "मिस्त्री को दिखाए बिना {m} को चलाते रहना ठीक नहीं: वह अलर्ट पर है।"
+  hi_latn: "Mistri ko dikhaye bina {m} ko chalate rehna theek nahi: woh alert par hai."
+  mr: "मिस्त्रीला दाखवल्याशिवाय {m} चालवत राहणे योग्य नाही: ती अलर्टवर आहे."
+noise_new:
+  en: "If the sound is new, record it again now, because my last reading may be older than the sound."
+  hi: "अगर आवाज़ नई है तो अभी दोबारा रिकॉर्ड करें, क्योंकि मेरी आख़िरी रीडिंग उस आवाज़ से पुरानी हो सकती है।"
+  hi_latn: "Agar awaaz nayi hai to abhi dobara record karein, kyunki meri aakhri reading us awaaz se purani ho sakti hai."
+  mr: "आवाज नवीन असेल तर आत्ता पुन्हा रेकॉर्ड करा, कारण माझे शेवटचे रीडिंग त्या आवाजापेक्षा जुने असू शकते."
+place:
+  en: "{m} is in {factory}'s factory in {area}."
+  hi: "{m} {area} में {factory} की फ़ैक्ट्री में है।"
+  hi_latn: "{m} {area} mein {factory} ki factory mein hai."
+  mr: "{m} {area} येथील {factory} यांच्या कारखान्यात आहे."
+place_hp:
+  en: "Its motor is listed as {hp} hp in this demo factory."
+  hi: "इस डेमो फ़ैक्ट्री की सूची में उसकी मोटर {hp} HP की है।"
+  hi_latn: "Is demo factory ki list mein uski motor {hp} HP ki hai."
+  mr: "या डेमो कारखान्याच्या यादीत तिची मोटर {hp} HP ची आहे."
+no_yes_here:
+  en: "I don't take a yes in this chat, so nothing has been booked. To approve, press Haan on the machine's card or reply 1 on WhatsApp."
+  hi: "इस चैट में मैं हाँ नहीं लेता, इसलिए कुछ बुक नहीं हुआ। मंज़ूरी के लिए मशीन के कार्ड पर हाँ दबाएँ या WhatsApp पर 1 भेजें।"
+  hi_latn: "Is chat mein main haan nahi leta, isliye kuch book nahi hua. Manzoori ke liye machine ke card par Haan dabayein ya WhatsApp par 1 bhejein."
+  mr: "या चॅटमध्ये मी हो घेत नाही, म्हणून काहीही बुक झालेले नाही. मंजुरीसाठी मशीनच्या कार्डवर हो दाबा किंवा WhatsApp वर 1 पाठवा."
+other_part:
+  en: "What I measured on {m} points to {fault}. I have measured nothing about \"{word}\"."
+  hi: "{m} पर जो मैंने नापा, वह {fault} की ओर इशारा करता है। \"{word}\" के बारे में मैंने कुछ नहीं नापा।"
+  hi_latn: "{m} par jo maine naapa, woh {fault} ki taraf ishaara karta hai. \"{word}\" ke baare mein maine kuch nahi naapa."
+  mr: "{m} वर मी जे मोजले ते {fault} कडे निर्देश करते. \"{word}\" बद्दल मी काहीही मोजलेले नाही."
+narrow:
+  en: "What would you like to know about \"{word}\"? Ask it as a question, for example one of these."
+  hi: "\"{word}\" के बारे में क्या जानना है? पूरा सवाल पूछिए, जैसे इनमें से कोई।"
+  hi_latn: "\"{word}\" ke baare mein kya jaanna hai? Poora sawaal poochiye, jaise inmein se koi."
+  mr: "\"{word}\" बद्दल काय जाणून घ्यायचे आहे? पूर्ण प्रश्न विचारा, उदा. यापैकी एक."
+your_call:
+  en: "Whether to stop it is your decision."
+  hi: "बंद करना है या नहीं, यह फ़ैसला आपका है।"
+  hi_latn: "Band karna hai ya nahi, yeh faisla aapka hai."
+  mr: "बंद करायची की नाही, हा निर्णय तुमचा आहे."
+
+cost_fix:
+  en: "Fixing {m} now costs about {price}: {part}, plus {hours} h of labour."
+  hi: "{m} को अभी ठीक कराने में करीब {price} लगेंगे: {part}, और {hours} घंटे की मज़दूरी।"
+  hi_latn: "{m} ko abhi theek karane mein kareeb {price} lagenge: {part}, aur {hours} ghante ki mazdoori."
+  mr: "{m} आत्ता दुरुस्त करायला सुमारे {price} लागतील: {part}, आणि {hours} तास मजुरी."
+cost_total:
+  en: "With the hours the machine stands still it comes to about {total}. Typical prices, not a quote."
+  hi: "मशीन बंद रहने का नुकसान जोड़ें तो करीब {total}। ये आम दाम हैं, कोटेशन नहीं।"
+  hi_latn: "Machine band rehne ka nuksaan jodein to kareeb {total}. Ye aam daam hain, quotation nahi."
+  mr: "मशीन बंद राहण्याचा तोटा धरला तर सुमारे {total}. ही साधारण किंमत आहे, कोटेशन नाही."
+cost_free:
+  en: "The warranty may cover it, so check that first."
+  hi: "यह वारंटी में आ सकता है, इसलिए पहले वह देखें।"
+  hi_latn: "Yeh warranty mein aa sakta hai, isliye pehle woh dekhein."
+  mr: "हे वॉरंटीत येऊ शकते, म्हणून आधी ते बघा."
+cost_wait:
+  en: "If {m} breaks first, it costs about {broken}, against about {total} to fix it now. {ignored}"
+  hi: "{m} पहले टूट गई तो करीब {broken} लगेंगे, जबकि अभी ठीक कराने में करीब {total}। {ignored}"
+  hi_latn: "{m} pehle toot gayi to kareeb {broken} lagenge, jabki abhi theek karane mein kareeb {total}. {ignored}"
+  mr: "{m} आधी बिघडली तर सुमारे {broken} लागतील, तर आत्ता दुरुस्त करायला सुमारे {total}. {ignored}"
+ignored:
+  en: "What can happen: {what}."
+  hi: "क्या हो सकता है: {what}।"
+  hi_latn: "Kya ho sakta hai: {what}."
+  mr: "काय होऊ शकते: {what}."
+assumed:
+  en: "The cost of the machine standing still is an assumed figure for this demo factory."
+  hi: "मशीन बंद रहने का नुकसान इस डेमो फ़ैक्ट्री के लिए माना हुआ आँकड़ा है।"
+  hi_latn: "Machine band rehne ka nuksaan is demo factory ke liye maana hua aankda hai."
+  mr: "मशीन बंद राहण्याचा तोटा हा या डेमो कारखान्यासाठी धरलेला आकडा आहे."
+part:
+  en: "{m} needs: {part}. Typical price {price} ({unit})."
+  hi: "{m} के लिए चाहिए: {part}। आम दाम {price}।"
+  hi_latn: "{m} ke liye chahiye: {part}. Aam daam {price}."
+  mr: "{m} साठी हवे: {part}. साधारण किंमत {price}."
+part_confirm:
+  en: "Match the number printed on the old part before buying."
+  hi: "ख़रीदने से पहले पुराने पार्ट पर लिखा नंबर मिला लें।"
+  hi_latn: "Khareedne se pehle purane part par likha number mila lein."
+  mr: "विकत घेण्यापूर्वी जुन्या पार्टवरील नंबर जुळवून बघा."
+duration:
+  en: "The repair on {m} takes about {hours} h of work once the mechanic and the part are there."
+  hi: "मिस्त्री और पार्ट आ जाने के बाद {m} की मरम्मत में करीब {hours} घंटे लगते हैं।"
+  hi_latn: "Mistri aur part aa jaane ke baad {m} ki repair mein kareeb {hours} ghante lagte hain."
+  mr: "मिस्त्री आणि पार्ट आल्यावर {m} च्या दुरुस्तीला सुमारे {hours} तास लागतात."
+who:
+  en: "For {m} you need a {tech}."
+  hi: "{m} के लिए चाहिए: {tech}।"
+  hi_latn: "{m} ke liye chahiye: {tech}."
+  mr: "{m} साठी हवा: {tech}."
+visit_plan:
+  en: "{tech} is planned for {m} on {day}, around {time}, but it is not booked yet: it waits for your Haan (or 1 on WhatsApp)."
+  hi: "{m} के लिए {tech} का {day} को करीब {time} बजे आना तय किया गया है, पर बुकिंग अभी नहीं हुई: आपके हाँ (या WhatsApp पर 1) का इंतज़ार है।"
+  hi_latn: "{m} ke liye {tech} ka {day} ko kareeb {time} baje aana plan mein hai, par booking abhi nahi hui: aapke Haan (ya WhatsApp par 1) ka intezaar hai."
+  mr: "{m} साठी {tech} {day} रोजी साधारण {time} वाजता येण्याचे ठरवले आहे, पण बुकिंग अजून झालेले नाही: तुमच्या हो (किंवा WhatsApp वर 1) ची वाट आहे."
+visit_open:
+  en: "I have asked you to approve a visit to {m} on {day}. Nothing is booked until you press Haan or reply 1."
+  hi: "मैंने {m} के लिए {day} की विज़िट पर आपकी मंज़ूरी माँगी है। हाँ दबाने या 1 भेजने तक कुछ बुक नहीं होगा।"
+  hi_latn: "Maine {m} ke liye {day} ki visit par aapki manzoori maangi hai. Haan dabane ya 1 bhejne tak kuch book nahi hoga."
+  mr: "मी {m} साठी {day}च्या भेटीची तुमची मंजुरी मागितली आहे. हो दाबेपर्यंत किंवा 1 पाठवेपर्यंत काही बुक होणार नाही."
+visit_late:
+  en: "I asked you to approve a visit to {m} for {day}. That day has passed without an answer, so nothing is booked. Press Haan or reply 1 and I will arrange it."
+  hi: "मैंने {m} के लिए {day} की विज़िट पर आपकी मंज़ूरी माँगी थी। वह दिन बिना जवाब के निकल गया, इसलिए कुछ बुक नहीं है। हाँ दबाएँ या 1 भेजें, फिर मैं इंतज़ाम करूँगा।"
+  hi_latn: "Maine {m} ke liye {day} ki visit par aapki manzoori maangi thi. Woh din bina jawaab ke nikal gaya, isliye kuch book nahi hai. Haan dabayein ya 1 bhejein, phir main intezaam karunga."
+  mr: "मी {m} साठी {day}च्या भेटीची तुमची मंजुरी मागितली होती. तो दिवस उत्तराशिवाय गेला, म्हणून काही बुक नाही. हो दाबा किंवा 1 पाठवा, मग मी व्यवस्था करेन."
+visit_booked:
+  en: "Yes, a mechanic is booked for {m}. The job's status: {status}."
+  hi: "हाँ, {m} के लिए मिस्त्री बुक है। काम की स्थिति: {status}।"
+  hi_latn: "Haan, {m} ke liye mistri book hai. Kaam ki sthiti: {status}."
+  mr: "हो, {m} साठी मिस्त्री बुक आहे. कामाची स्थिती: {status}."
+visit_approved:
+  en: "You approved the visit to {m} on {day}."
+  hi: "आपने {m} के लिए {day} की विज़िट मंज़ूर की है।"
+  hi_latn: "Aapne {m} ke liye {day} ki visit manzoor ki hai."
+  mr: "तुम्ही {m} साठी {day}ची भेट मंजूर केली आहे."
+visit_none:
+  en: "No mechanic visit is booked or asked for on {m}."
+  hi: "{m} के लिए कोई मिस्त्री न बुक है, न पूछा गया है।"
+  hi_latn: "{m} ke liye koi mistri na book hai, na poocha gaya hai."
+  mr: "{m} साठी कोणताही मिस्त्री बुक केलेला किंवा विचारलेला नाही."
+demo_people:
+  en: "The mechanics in this version are demo ones."
+  hi: "इस संस्करण के मिस्त्री डेमो हैं।"
+  hi_latn: "Is version ke mistri demo hain."
+  mr: "या आवृत्तीतील मिस्त्री डेमो आहेत."
+book_card:
+  en: "I don't book from a chat line, because a visit costs money. Press Haan on {m}'s card, or reply 1 on WhatsApp, and I will book it."
+  hi: "चैट की लाइन से मैं बुकिंग नहीं करता, क्योंकि विज़िट में पैसे लगते हैं। {m} के कार्ड पर हाँ दबाएँ, या WhatsApp पर 1 भेजें, फिर मैं बुक कर दूँगा।"
+  hi_latn: "Chat ki line se main booking nahi karta, kyunki visit mein paise lagte hain. {m} ke card par Haan dabayein, ya WhatsApp par 1 bhejein, phir main book kar doonga."
+  mr: "चॅटच्या ओळीवरून मी बुकिंग करत नाही, कारण भेटीला पैसे लागतात. {m} च्या कार्डवर हो दाबा, किंवा WhatsApp वर 1 पाठवा, मग मी बुक करेन."
+book_none:
+  en: "There is no visit waiting for your yes on {m}, so there is nothing to book. I ask for one when its sound raises an alarm."
+  hi: "{m} पर आपकी हाँ के लिए कोई विज़िट रुकी नहीं है, इसलिए बुक करने को कुछ नहीं। आवाज़ अलार्म तक पहुँचने पर मैं पूछूँगा।"
+  hi_latn: "{m} par aapki haan ke liye koi visit ruki nahi hai, isliye book karne ko kuch nahi. Awaaz alarm tak pahunchne par main poochhunga."
+  mr: "{m} साठी तुमच्या होकाराची वाट पाहणारी भेट नाही, म्हणून बुक करण्यासारखे काही नाही. आवाज अलार्मपर्यंत गेल्यावर मी विचारेन."
+
+war_yes:
+  en: "Likely yes. {m}'s {kind} from {provider} covers this ({why}) and is valid until {end}."
+  hi: "ज़्यादा संभावना हाँ की है। {m} की {provider} वाली {kind} में यह आता है ({why}), और वह {end} तक मान्य है।"
+  hi_latn: "Zyada sambhavna haan ki hai. {m} ki {provider} wali {kind} mein yeh aata hai ({why}), aur woh {end} tak valid hai."
+  mr: "बहुधा हो. {m} च्या {provider} च्या {kind}मध्ये हे येते ({why}), आणि ती {end} पर्यंत वैध आहे."
+war_check:
+  en: "Maybe. {m}'s {kind} from {provider} does not say clearly ({why}), so ask the company."
+  hi: "पक्का नहीं। {m} की {provider} वाली {kind} में साफ़ नहीं लिखा ({why}), इसलिए कंपनी से पूछें।"
+  hi_latn: "Pakka nahi. {m} ki {provider} wali {kind} mein saaf nahi likha ({why}), isliye company se poochein."
+  mr: "नक्की नाही. {m} च्या {provider} च्या {kind}मध्ये स्पष्ट लिहिलेले नाही ({why}), म्हणून कंपनीला विचारा."
+war_no:
+  en: "No, the papers I have for {m} do not cover this ({why})."
+  hi: "नहीं, {m} के जो काग़ज़ मेरे पास हैं उनमें यह नहीं आता ({why})।"
+  hi_latn: "Nahi, {m} ke jo kagaz mere paas hain unmein yeh nahi aata ({why})."
+  mr: "नाही, {m} चे जे कागद माझ्याकडे आहेत त्यात हे येत नाही ({why})."
+war_none:
+  en: "I have no warranty card or policy for {m}. Add it in the machine's Repair tab and I can check."
+  hi: "{m} का वारंटी कार्ड या पॉलिसी मेरे पास नहीं है। मशीन के Repair टैब में डालें, फिर मैं देख सकता हूँ।"
+  hi_latn: "{m} ka warranty card ya policy mere paas nahi hai. Machine ke Repair tab mein daalein, phir main dekh sakta hoon."
+  mr: "{m} चे वॉरंटी कार्ड किंवा पॉलिसी माझ्याकडे नाही. मशीनच्या Repair टॅबमध्ये टाका, मग मी बघू शकतो."
+war_force:
+  en: "{m} has a {kind} from {provider}, valid until {end}. Whether it pays depends on the fault, and none is named now."
+  hi: "{m} की {provider} वाली {kind} है, जो {end} तक मान्य है। पैसा मिलेगा या नहीं यह खराबी पर निर्भर है, और अभी कोई खराबी नहीं है।"
+  hi_latn: "{m} ki {provider} wali {kind} hai, jo {end} tak valid hai. Paisa milega ya nahi yeh kharabi par nirbhar hai, aur abhi kisi kharabi ka naam nahi hai."
+  mr: "{m} ची {provider} ची {kind} आहे, जी {end} पर्यंत वैध आहे. पैसे मिळतील का हे बिघाडावर अवलंबून आहे, आणि सध्या कोणताही बिघाड नाही."
+war_open:
+  en: "Don't let anyone open the motor before the company has seen it."
+  hi: "कंपनी के देखने से पहले मोटर किसी को खोलने न दें।"
+  hi_latn: "Company ke dekhne se pehle motor kisi ko kholne na dein."
+  mr: "कंपनीने बघण्याआधी मोटर कोणालाही उघडू देऊ नका."
+war_confirm:
+  en: "Confirm with the company first."
+  hi: "पहले कंपनी से पक्का करें।"
+  hi_latn: "Pehle company se pakka karein."
+  mr: "आधी कंपनीकडून खात्री करा."
+war_sample:
+  en: "(These papers are made-up samples for the demo.)"
+  hi: "(ये काग़ज़ डेमो के लिए बनावटी नमूने हैं।)"
+  hi_latn: "(Ye kagaz demo ke liye banawati namoone hain.)"
+  mr: "(हे कागद डेमोसाठी बनावट नमुने आहेत.)"
+kind.warranty: {en: "warranty", hi: "वारंटी", hi_latn: "warranty", mr: "वॉरंटी"}
+kind.insurance: {en: "insurance policy", hi: "बीमा पॉलिसी", hi_latn: "insurance policy", mr: "विमा पॉलिसी"}
+kind.amc: {en: "service contract", hi: "सर्विस कॉन्ट्रैक्ट", hi_latn: "service contract", mr: "सर्व्हिस कॉन्ट्रॅक्ट"}
+claim_steps:
+  en: "To claim {m}'s {kind}: {steps}"
+  hi: "{m} की {kind} का क्लेम ऐसे करें: {steps}"
+  hi_latn: "{m} ki {kind} ka claim aise karein: {steps}"
+  mr: "{m} च्या {kind} चा क्लेम असा करा: {steps}"
+claim_staff:
+  en: "The claim steps are in the owner's papers, so only the signed-in owner can see them. On WhatsApp the owner replies 4 for claim help."
+  hi: "क्लेम के कदम मालिक के काग़ज़ों में हैं, इसलिए सिर्फ़ साइन-इन मालिक देख सकता है। WhatsApp पर मालिक क्लेम मदद के लिए 4 भेजें।"
+  hi_latn: "Claim ke steps malik ke kagazon mein hain, isliye sirf sign-in malik dekh sakta hai. WhatsApp par malik claim madad ke liye 4 bhejein."
+  mr: "क्लेमच्या पायऱ्या मालकाच्या कागदांत आहेत, म्हणून फक्त साइन-इन मालकच बघू शकतो. WhatsApp वर मालकाने क्लेम मदतीसाठी 4 पाठवावे."
+
+causes:
+  en: "I can hear the fault, not its history. For {fault} the usual causes are: {list}."
+  hi: "मैं खराबी सुन सकता हूँ, उसका इतिहास नहीं। {fault} के आम कारण: {list}।"
+  hi_latn: "Main kharabi sun sakta hoon, uska itihaas nahi. {fault} ke aam kaaran: {list}."
+  mr: "मी बिघाड ऐकू शकतो, त्याचा इतिहास नाही. {fault}, याची नेहमीची कारणे: {list}."
+trend_up:
+  en: "Yes, {m} is getting worse: {a} times its alarm level a day before the last reading, {b} times now."
+  hi: "हाँ, {m} की हालत बिगड़ रही है: आख़िरी रीडिंग से एक दिन पहले अलार्म लेवल की {a} गुना, अब {b} गुना।"
+  hi_latn: "Haan, {m} ki haalat bigad rahi hai: aakhri reading se ek din pehle alarm level ki {a} guna, ab {b} guna."
+  mr: "हो, {m} ची स्थिती बिघडत आहे: शेवटच्या रीडिंगच्या एक दिवस आधी अलार्म लेव्हलच्या {a} पट, आता {b} पट."
+trend_flat:
+  en: "No, {m} is not getting worse: {a} times its alarm level a day before the last reading, {b} times now."
+  hi: "नहीं, {m} की हालत बिगड़ नहीं रही: आख़िरी रीडिंग से एक दिन पहले अलार्म लेवल की {a} गुना, अब {b} गुना।"
+  hi_latn: "Nahi, {m} ki haalat bigad nahi rahi: aakhri reading se ek din pehle alarm level ki {a} guna, ab {b} guna."
+  mr: "नाही, {m} ची स्थिती बिघडत नाही: शेवटच्या रीडिंगच्या एक दिवस आधी अलार्म लेव्हलच्या {a} पट, आता {b} पट."
+trend_few:
+  en: "{m} has too few readings for a trend yet."
+  hi: "{m} की रीडिंग अभी इतनी कम हैं कि रुझान नहीं बता सकता।"
+  hi_latn: "{m} ki reading abhi itni kam hain ki trend nahi bata sakta."
+  mr: "{m} ची रीडिंग अजून इतकी कमी आहेत की कल सांगता येत नाही."
+last_repair:
+  en: "The last repair on record for {m} was on {day}."
+  hi: "{m} की आख़िरी दर्ज मरम्मत {day} को हुई थी।"
+  hi_latn: "{m} ki aakhri darj repair {day} ko hui thi."
+  mr: "{m} ची शेवटची नोंदलेली दुरुस्ती {day} रोजी झाली."
+last_repair_none:
+  en: "I have no repair on record for {m}. Earlier repairs done without Dhadkan are not known to me."
+  hi: "{m} की कोई मरम्मत मेरे पास दर्ज नहीं है। धड़कन के बिना हुई पुरानी मरम्मत मुझे नहीं पता।"
+  hi_latn: "{m} ki koi repair mere paas darj nahi hai. Dhadkan ke bina hui purani repair mujhe nahi pata."
+  mr: "{m} ची कोणतीही दुरुस्ती माझ्याकडे नोंदलेली नाही. धडकनशिवाय झालेली जुनी दुरुस्ती मला माहीत नाही."
+cascade_some:
+  en: "If {m} breaks down, these stop too: {list}. Estimated loss: about {total} over {h} hours."
+  hi: "{m} बिगड़ी तो ये भी रुकेंगी: {list}। अनुमानित नुकसान: {h} घंटे में करीब {total}।"
+  hi_latn: "{m} bigdi to ye bhi rukengi: {list}. Anumaanit nuksaan: {h} ghante mein kareeb {total}."
+  mr: "{m} बिघडली तर या पण थांबतील: {list}. अंदाजे तोटा: {h} तासांत सुमारे {total}."
+cascade_standby:
+  en: "Nothing else stops: {list} can take over from {m}. Its own breakdown is estimated at about {total}."
+  hi: "और कुछ नहीं रुकेगा: {m} की जगह {list} चल सकती है। उसके अपने बिगड़ने का अनुमानित नुकसान करीब {total}।"
+  hi_latn: "Aur kuch nahi rukega: {m} ki jagah {list} chal sakti hai. Uske apne bigadne ka anumaanit nuksaan kareeb {total}."
+  mr: "बाकी काही थांबणार नाही: {m} च्या जागी {list} चालू शकते. तिच्या स्वतःच्या बिघाडाचा अंदाजे तोटा सुमारे {total}."
+cascade_none:
+  en: "No other machine stops with {m}. Its own breakdown is estimated at about {total}."
+  hi: "{m} के साथ कोई और मशीन नहीं रुकती। उसके अपने बिगड़ने का अनुमानित नुकसान करीब {total}।"
+  hi_latn: "{m} ke saath koi aur machine nahi rukti. Uske apne bigadne ka anumaanit nuksaan kareeb {total}."
+  mr: "{m} सोबत दुसरी कोणतीही मशीन थांबत नाही. तिच्या स्वतःच्या बिघाडाचा अंदाजे तोटा सुमारे {total}."
+sim_layout:
+  en: "This is a demo factory, so its layout and costs are demo ones too."
+  hi: "यह डेमो फ़ैक्ट्री है, इसलिए इसका लेआउट और ख़र्च भी डेमो हैं।"
+  hi_latn: "Yeh demo factory hai, isliye iska layout aur kharcha bhi demo hain."
+  mr: "हा डेमो कारखाना आहे, म्हणून त्याची मांडणी आणि खर्चही डेमो आहेत."
+do_stop:
+  en: "Get a mechanic to {m} now, and think about stopping it until then."
+  hi: "{m} को अभी मिस्त्री को दिखाएँ, और तब तक उसे बंद रखने का सोचें।"
+  hi_latn: "{m} ko abhi mistri ko dikhayein, aur tab tak use band rakhne ka sochein."
+  mr: "{m} आत्ता मिस्त्रीला दाखवा, आणि तोपर्यंत ती बंद ठेवण्याचा विचार करा."
+do_soon:
+  en: "Get {m} looked at soon, at a time that suits your work."
+  hi: "{m} को जल्दी मिस्त्री को दिखाएँ, जब काम के हिसाब से ठीक लगे।"
+  hi_latn: "{m} ko jaldi mistri ko dikhayein, jab kaam ke hisaab se theek lage."
+  mr: "{m} लवकर मिस्त्रीला दाखवा, कामाच्या सोयीने."
+do_watch:
+  en: "Nothing urgent on {m}. Keep running it and I will keep listening."
+  hi: "{m} पर कुछ ज़रूरी नहीं। चलाते रहें, मैं सुनता रहूँगा।"
+  hi_latn: "{m} par kuch urgent nahi. Chalate rahein, main sunta rahunga."
+  mr: "{m} वर काही तातडीचे नाही. चालवत राहा, मी ऐकत राहीन."
+do_none:
+  en: "You don't need to do anything on {m} now."
+  hi: "{m} पर अभी कुछ करने की ज़रूरत नहीं है।"
+  hi_latn: "{m} par abhi kuch karne ki zaroorat nahi hai."
+  mr: "{m} वर सध्या काही करण्याची गरज नाही."
+do_replace:
+  en: "{m} has been past its fault level for a while. Ask the mechanic whether to repair or replace."
+  hi: "{m} काफ़ी समय से खराबी के स्तर से ऊपर है। मिस्त्री से पूछें कि ठीक कराएँ या बदलें।"
+  hi_latn: "{m} kaafi samay se kharabi ke level se upar hai. Mistri se poochein ki theek karayein ya badlein."
+  mr: "{m} बराच वेळ बिघाडाच्या पातळीच्या वर आहे. दुरुस्त करायची की बदलायची ते मिस्त्रीला विचारा."
+sure_change:
+  en: "I am sure the sound has changed: it is measured at {x} times {m}'s own alarm level."
+  hi: "आवाज़ बदली है, यह पक्का है: वह {m} के अपने अलार्म लेवल की {x} गुना नापी गई है।"
+  hi_latn: "Awaaz badli hai, yeh pakka hai: woh {m} ke apne alarm level ki {x} guna naapi gayi hai."
+  mr: "आवाज बदलला आहे हे नक्की: तो {m} च्या स्वतःच्या अलार्म लेव्हलच्या {x} पट मोजला आहे."
+sure_fault_cls:
+  en: "The fault name ({fault}) is less certain: a classifier read it from the vibration, and a mechanic should confirm it by hand."
+  hi: "खराबी का नाम ({fault}) उतना पक्का नहीं: उसे कंपन से मॉडल ने बताया है, मिस्त्री हाथ से पक्का करे।"
+  hi_latn: "Kharabi ka naam ({fault}) utna pakka nahi: use vibration se model ne bataya hai, mistri haath se pakka kare."
+  mr: "बिघाडाचे नाव ({fault}) तितके नक्की नाही: ते कंपनावरून मॉडेलने सांगितले आहे, मिस्त्रीने हाताने खात्री करावी."
+sure_fault_owner:
+  en: "The fault name ({fault}) is less certain: it comes from how the sound was described, and a mechanic should confirm it by hand."
+  hi: "खराबी का नाम ({fault}) उतना पक्का नहीं: वह आवाज़ के बारे में बताए गए शब्द से आया है, मिस्त्री हाथ से पक्का करे।"
+  hi_latn: "Kharabi ka naam ({fault}) utna pakka nahi: woh awaaz ke baare mein bataye gaye shabd se aaya hai, mistri haath se pakka kare."
+  mr: "बिघाडाचे नाव ({fault}) तितके नक्की नाही: ते आवाजाच्या वर्णनावरून आले आहे, मिस्त्रीने हाताने खात्री करावी."
+repair_yes:
+  en: "Yes, {m} can be repaired; you don't need a new one, unless {unless}."
+  hi: "हाँ, {m} ठीक हो सकती है, नई लेने की ज़रूरत नहीं।"
+  hi_latn: "Haan, {m} theek ho sakti hai, nayi lene ki zaroorat nahi."
+  mr: "हो, {m} दुरुस्त होऊ शकते, नवीन घेण्याची गरज नाही."
+repair_yes_plain:
+  en: "Yes, {m} can be repaired; you don't need a new one."
+  hi: "हाँ, {m} ठीक हो सकती है, नई लेने की ज़रूरत नहीं।"
+  hi_latn: "Haan, {m} theek ho sakti hai, nayi lene ki zaroorat nahi."
+  mr: "हो, {m} दुरुस्त होऊ शकते, नवीन घेण्याची गरज नाही."
+risk_money:
+  en: "About {total} is at risk on {m} over the next 2 days: the chance of a breakdown times what one would cost. It is an estimate on assumed costs."
+  hi: "अगले 2 दिन में {m} पर करीब {total} जोखिम में हैं: बिगड़ने की संभावना गुणा उसका ख़र्च। यह माने हुए ख़र्च पर अनुमान है।"
+  hi_latn: "Agle 2 din mein {m} par kareeb {total} risk mein hain: bigadne ki sambhavna guna uska kharcha. Yeh maane hue kharche par anumaan hai."
+  mr: "पुढच्या 2 दिवसांत {m} वर सुमारे {total} धोक्यात आहेत: बिघाडाची शक्यता गुणिले त्याचा खर्च. हा धरलेल्या खर्चावरचा अंदाज आहे."
+risk_none:
+  en: "Nothing is counted as at risk on {m} right now."
+  hi: "{m} पर अभी कोई पैसा जोखिम में नहीं गिना गया है।"
+  hi_latn: "{m} par abhi koi paisa risk mein nahi gina gaya hai."
+  mr: "{m} वर सध्या कोणतेही पैसे धोक्यात धरलेले नाहीत."
+
+worst:
+  en: "{m} first."
+  hi: "सबसे पहले {m}।"
+  hi_latn: "Sabse pehle {m}."
+  mr: "सर्वात आधी {m}."
+worst_none:
+  en: "No machine needs attention right now."
+  hi: "अभी किसी मशीन पर ध्यान देने की ज़रूरत नहीं है।"
+  hi_latn: "Abhi kisi machine par dhyan dene ki zaroorat nahi hai."
+  mr: "सध्या कोणत्याही मशीनकडे लक्ष देण्याची गरज नाही."
+fleet_alert:
+  en: "On alert: {list}."
+  hi: "अलर्ट पर: {list}।"
+  hi_latn: "Alert par: {list}."
+  mr: "अलर्टवर: {list}."
+fleet_watch:
+  en: "On watch: {list}."
+  hi: "नज़र में: {list}।"
+  hi_latn: "Watch par: {list}."
+  mr: "लक्ष ठेवलेले: {list}."
+fleet_none:
+  en: "No machine is on alert or on watch."
+  hi: "कोई मशीन अलर्ट या नज़र में नहीं है।"
+  hi_latn: "Koi machine alert ya watch par nahi hai."
+  mr: "कोणतीही मशीन अलर्ट किंवा लक्ष यादीत नाही."
+fleet_rest:
+  en: "Of {n} machines: {ok} normal, {learning} still learning, {none} with no reading."
+  hi: "{n} मशीनों में: {ok} सामान्य, {learning} अभी सीख रही, {none} की रीडिंग नहीं।"
+  hi_latn: "{n} machines mein: {ok} normal, {learning} abhi seekh rahi, {none} ki reading nahi."
+  mr: "{n} मशीनपैकी: {ok} सामान्य, {learning} अजून शिकत आहेत, {none} चे रीडिंग नाही."
+money_total:
+  en: "About {total} is at risk over the next 2 days, on {list}. It is an estimate on assumed costs."
+  hi: "अगले 2 दिन में करीब {total} जोखिम में हैं, {list} पर। यह माने हुए ख़र्च पर अनुमान है।"
+  hi_latn: "Agle 2 din mein kareeb {total} risk mein hain, {list} par. Yeh maane hue kharche par anumaan hai."
+  mr: "पुढच्या 2 दिवसांत सुमारे {total} धोक्यात आहेत, {list} वर. हा धरलेल्या खर्चावरचा अंदाज आहे."
+money_none:
+  en: "Nothing is counted as at risk right now."
+  hi: "अभी कोई पैसा जोखिम में नहीं गिना गया है।"
+  hi_latn: "Abhi koi paisa risk mein nahi gina gaya hai."
+  mr: "सध्या कोणतेही पैसे धोक्यात धरलेले नाहीत."
+route:
+  en: "{tech}'s plan for {day}: {list}."
+  hi: "{day} के लिए {tech} की योजना: {list}।"
+  hi_latn: "{day} ke liye {tech} ka plan: {list}."
+  mr: "{day} साठी {tech} चे नियोजन: {list}."
+route_none:
+  en: "No mechanic stop is planned right now."
+  hi: "अभी किसी मिस्त्री का जाना तय नहीं है।"
+  hi_latn: "Abhi kisi mistri ka jaana tay nahi hai."
+  mr: "सध्या कोणत्याही मिस्त्रीची भेट ठरलेली नाही."
+machines:
+  en: "There are {n} machines in {k} factories. {list}"
+  hi: "{k} फ़ैक्ट्रियों में {n} मशीनें हैं। {list}"
+  hi_latn: "{k} factoriyon mein {n} machines hain. {list}"
+  mr: "{k} कारखान्यांत {n} मशीन आहेत. {list}"
+stop_no:
+  en: "I can't stop or start {m}, and no part of Dhadkan can. If you want it off, switch it off at the machine or tell someone you trust there."
+  hi: "मैं {m} को बंद या चालू नहीं कर सकता, और धड़कन का कोई हिस्सा भी नहीं। बंद करना हो तो मशीन पर ही बंद करें या वहाँ किसी भरोसे के आदमी से कहें।"
+  hi_latn: "Main {m} ko band ya chalu nahi kar sakta, aur Dhadkan ka koi hissa bhi nahi. Band karna ho to machine par hi band karein ya wahan kisi bharose ke aadmi se kahein."
+  mr: "मी {m} बंद किंवा चालू करू शकत नाही, आणि धडकनचा कोणताही भाग करू शकत नाही. बंद करायची असेल तर मशीनवरच बंद करा किंवा तिथल्या विश्वासू माणसाला सांगा."
+the_machine: {en: "a machine", hi: "मशीन", hi_latn: "machine", mr: "मशीन"}
+phone_no:
+  en: "I don't give out phone numbers in this chat."
+  hi: "इस चैट में मैं फ़ोन नंबर नहीं देता।"
+  hi_latn: "Is chat mein main phone number nahi deta."
+  mr: "या चॅटमध्ये मी फोन नंबर देत नाही."
+
+no_machine:
+  en: "There is no {asked} here. I can see: {list}."
+  hi: "यहाँ {asked} नाम की मशीन नहीं है। मेरे पास ये हैं: {list}।"
+  hi_latn: "Yahan {asked} naam ki machine nahi hai. Mere paas ye hain: {list}."
+  mr: "इथे {asked} नावाची मशीन नाही. माझ्याकडे या आहेत: {list}."
+which:
+  en: "Which machine do you mean? {list}"
+  hi: "आप कौन सी मशीन की बात कर रहे हैं? {list}"
+  hi_latn: "Aap kaunsi machine ki baat kar rahe hain? {list}"
+  mr: "तुम्ही कोणत्या मशीनबद्दल विचारत आहात? {list}"
+hello:
+  en: "Hello. Ask me about a machine, its repair, or how Dhadkan works."
+  hi: "नमस्ते। मुझसे किसी मशीन, उसकी मरम्मत, या धड़कन कैसे काम करता है, यह पूछिए।"
+  hi_latn: "Namaste. Mujhse kisi machine, uski repair, ya Dhadkan kaise kaam karta hai, yeh poochiye."
+  mr: "नमस्कार. मला एखाद्या मशीनबद्दल, तिच्या दुरुस्तीबद्दल, किंवा धडकन कसे काम करते ते विचारा."
+thanks:
+  en: "You're welcome."
+  hi: "धन्यवाद।"
+  hi_latn: "Dhanyavaad."
+  mr: "धन्यवाद."
+dont_know:
+  en: "I don't know. I found nothing about this in the machine readings or the repair notes, so I won't guess."
+  hi: "मुझे नहीं पता। मशीन की रीडिंग या रिपेयर नोट में इसके बारे में कुछ नहीं मिला, इसलिए अंदाज़ा नहीं लगाऊँगा।"
+  hi_latn: "Mujhe nahi pata. Machine ki reading ya repair note mein iske baare mein kuch nahi mila, isliye andaza nahi lagaunga."
+  mr: "मला माहीत नाही. मशीनच्या रीडिंगमध्ये किंवा दुरुस्तीच्या नोंदींमध्ये याबद्दल काही सापडले नाही, म्हणून अंदाज लावणार नाही."
+did_you_mean:
+  en: "I am not sure what you are asking, so I won't guess. Did you mean one of these?"
+  hi: "मैं आपका सवाल ठीक से नहीं समझा, इसलिए अंदाज़ा नहीं लगाऊँगा। क्या आप इनमें से कुछ पूछ रहे हैं?"
+  hi_latn: "Main aapka sawaal theek se nahi samjha, isliye andaza nahi lagaunga. Kya aap inmein se kuch pooch rahe hain?"
+  mr: "तुमचा प्रश्न मला नीट समजला नाही, म्हणून अंदाज लावणार नाही. तुम्हाला यापैकी काही विचारायचे आहे का?"
+unknown_word:
+  en: "I don't know. My notes say nothing about \"{word}\", so I won't guess."
+  hi: "मुझे नहीं पता। मेरे नोट में \"{word}\" के बारे में कुछ नहीं है, इसलिए अंदाज़ा नहीं लगाऊँगा।"
+  hi_latn: "Mujhe nahi pata. Mere note mein \"{word}\" ke baare mein kuch nahi hai, isliye andaza nahi lagaunga."
+  mr: "मला माहीत नाही. माझ्या नोंदींमध्ये \"{word}\" बद्दल काही नाही, म्हणून अंदाज लावणार नाही."
+from_notes:
+  en: "From the repair notes: {text}"
+  hi: "रिपेयर नोट से (अंग्रेज़ी में): {text}"
+  hi_latn: "Repair note se (English mein): {text}"
+  mr: "दुरुस्तीच्या नोंदींतून (इंग्रजीत): {text}"
+
+day.0: {en: "Monday", hi: "सोमवार", hi_latn: "Somvaar", mr: "सोमवार"}
+day.1: {en: "Tuesday", hi: "मंगलवार", hi_latn: "Mangalvaar", mr: "मंगळवार"}
+day.2: {en: "Wednesday", hi: "बुधवार", hi_latn: "Budhvaar", mr: "बुधवार"}
+day.3: {en: "Thursday", hi: "गुरुवार", hi_latn: "Guruvaar", mr: "गुरुवार"}
+day.4: {en: "Friday", hi: "शुक्रवार", hi_latn: "Shukravaar", mr: "शुक्रवार"}
+day.5: {en: "Saturday", hi: "शनिवार", hi_latn: "Shanivaar", mr: "शनिवार"}
+day.6: {en: "Sunday", hi: "रविवार", hi_latn: "Ravivaar", mr: "रविवार"}
+day.days: {en: "{n} days from now", hi: "{n} दिन बाद", hi_latn: "{n} din baad", mr: "{n} दिवसांनंतर"}
+day.tomorrow: {en: "tomorrow", hi: "कल", hi_latn: "kal", mr: "उद्या"}
+
+
+causes.bearing_wear: {hi: "ग्रीस न देना या ग़लत ग्रीस, धूल या पानी जाना, बेयरिंग ठोककर लगाना, ज़्यादा लोड, बेल्ट या कपलिंग सीध में न होना", hi_latn: "grease na dena ya galat grease, dhool ya paani jaana, bearing thok kar lagana, zyada load, belt ya coupling seedh mein na hona", mr: "ग्रीस न देणे किंवा चुकीचे ग्रीस, धूळ किंवा पाणी जाणे, बेअरिंग ठोकून बसवणे, जास्त लोड, बेल्ट किंवा कपलिंग सरळ नसणे"}
+causes.misalignment: {hi: "मोटर दोबारा लगाते समय सीध न जाँचना, बेस के बोल्ट ढीले होना या बैठना", hi_latn: "motor dobara lagate samay seedh na jaanchna, base ke bolt dheele hona ya baithna", mr: "मोटर पुन्हा बसवताना सरळ रेषा न तपासणे, बेसचे बोल्ट सैल होणे किंवा बसणे"}
+causes.imbalance: {hi: "पंखे पर धूल या माल जमना, मुड़ा हुआ या मरम्मत किया ब्लेड", hi_latn: "pankhe par dhool ya maal jamna, muda hua ya repair kiya blade", mr: "पंख्यावर धूळ किंवा माल साचणे, वाकलेले किंवा दुरुस्त केलेले ब्लेड"}
+causes.belt_slip: {hi: "बेल्ट बहुत ढीला या बहुत कसा होना, बेल्ट पर तेल या ग्रीस, पुराने और नए बेल्ट साथ लगाना", hi_latn: "belt bahut dheela ya bahut kasa hona, belt par tel ya grease, purane aur naye belt saath lagana", mr: "बेल्ट खूप सैल किंवा खूप घट्ट असणे, बेल्टवर तेल किंवा ग्रीस, जुने आणि नवीन बेल्ट एकत्र लावणे"}
+causes.cavitation: {hi: "पंप सूखा या कम पानी में चलाना, जाली या फुट वाल्व का बंद होना, सक्शन पाइप में हवा जाना", hi_latn: "pump sookha ya kam paani mein chalana, jaali ya foot valve ka band hona, suction pipe mein hawa jaana", mr: "पंप कोरडा किंवा कमी पाण्यात चालवणे, जाळी किंवा फुट व्हॉल्व्ह तुंबणे, सक्शन पाइपमध्ये हवा जाणे"}
+causes.motor_winding: {hi: "वोल्टेज का ऊपर-नीचे होना, एक फेज़ न होना, मशीन पर ज़्यादा लोड", hi_latn: "voltage ka upar-neeche hona, ek phase na hona, machine par zyada load", mr: "व्होल्टेज कमी-जास्त होणे, एक फेज नसणे, मशीनवर जास्त लोड"}
+causes.looseness: {hi: "कंपन से बोल्ट का ढीला होते जाना, कमज़ोर या ऊबड़-खाबड़ फ़र्श", hi_latn: "kampan se bolt ka dheela hote jaana, kamzor ya uneven farsh", mr: "कंपनामुळे बोल्ट सैल होत जाणे, कमकुवत किंवा असमान जमीन"}

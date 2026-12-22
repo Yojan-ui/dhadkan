@@ -475,7 +475,8 @@ class OwnerAlerts:
 
     def on_message(self, phone: str, text: str) -> dict[str, Any] | None:
         """Any text: a mechanic with a job (server/wa_loops.MechanicDesk) first; the owner's commands
-        ("status", "kitna kharcha", "kab aayega mistri", "band karo"); then a reply to an open alert; then
+        ("status", "kitna kharcha", "kab aayega mistri", "band karo") and questions (server/ask); then a reply to an
+        open alert; then
         an answer to one of the planner's questions or measurement requests; otherwise onboarding."""
         brain = getattr(self.live, "brain", None)
         # a module's question or words (server/modules/replies.py): only when there is no doubt
@@ -500,6 +501,8 @@ class OwnerAlerts:
                                    kind="chat")  # fmt: skip
                 self.live.event("owner_command", factory=owner, command=cmd["command"])
                 return cmd
+            if (asked := self._ask(phone, owner, text)) is not None:
+                return asked
         got = self.on_reply(phone, text)
         if got is not None:
             return got
@@ -514,6 +517,22 @@ class OwnerAlerts:
             machine="-", factory="-", severity="info", to=phone, lang=lang, body=q, kind="onboarding"
         )
         return {"onboarding": True, "next": q}
+
+    def _ask(self, phone: str, owner: str, text: str) -> dict[str, Any] | None:
+        """A plain question ("can I run it till Friday?") gets the same answer as on the screen (server/ask), about the
+        machine this owner was last alerted on. It changes nothing: an open alert stays open."""
+        from . import ask
+
+        last = next(
+            (a for a in self.notifier.recent(50) if a["factory"] == owner and a["kind"] == "alert"), None
+        )
+        out = ask.reply_to_owner(self.live, text, owner, last["machine"] if last else None)
+        if out is None:
+            return None
+        self.notifier.send(machine=out["machine"] or "-", factory=owner, severity="info", to=phone, lang=out["lang"],
+                           body=out["reply"], kind="chat")  # fmt: skip
+        self.live.event("owner_question", factory=owner, topic=out["topic"])
+        return {"asked": out["topic"], "reply": out["reply"]}
 
     def decide(self, mid: str, choice: str, lang: str | None = None) -> dict[str, Any]:
         """The owner screen's buttons: the same decision path as a WhatsApp reply (only "book" books, and the

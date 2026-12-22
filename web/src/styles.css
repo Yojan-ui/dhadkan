@@ -2082,12 +2082,8 @@ body:has(.lite) {
   flex-wrap: wrap;
 }
 
-/* tablets and small laptops: narrower list, the machine panel slides over the 3D instead of squeezing it */
-@media (max-width: 1100px) {
-  .app.desk .top {
-    gap: 14px;
-    padding: 0 12px;
-  }
+/* the numbers move closer together before they meet the buttons */
+@media (max-width: 1160px) {
   .kpis {
     gap: 12px;
   }
@@ -2096,6 +2092,13 @@ body:has(.lite) {
   }
   .kpi-num {
     font-size: 20px;
+  }
+}
+/* tablets and small laptops: narrower list, the machine panel slides over the 3D instead of squeezing it */
+@media (max-width: 1100px) {
+  .app.desk .top {
+    gap: 14px;
+    padding: 0 12px;
   }
   .body,
   .body.with-right {
@@ -2121,8 +2124,8 @@ body:has(.lite) {
     width: 340px;
   }
 }
-/* portrait tablets: the top bar takes two rows, numbers above, buttons below */
-@media (max-width: 960px) {
+/* no room for five buttons beside the numbers: the top bar takes two rows, numbers above, buttons below */
+@media (max-width: 1090px) {
   .app.desk .top {
     height: auto;
     flex-wrap: wrap;
@@ -2133,6 +2136,9 @@ body:has(.lite) {
     width: 100%;
     justify-content: flex-end;
   }
+}
+/* portrait tablets */
+@media (max-width: 960px) {
   .body,
   .body.with-right {
     grid-template-columns: 240px 1fr;
@@ -2683,4 +2689,105 @@ summary.agroup-head:hover {
     padding-left: 8px;
     padding-right: 8px;
   }
+}
+
+/* Ask Dhadkan (ui/Ask.tsx) */
+.drawer-body:has(> .ask) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.ask {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ask p {
+  margin: 0;
+}
+.ask-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ask-empty {
+  display: grid;
+  gap: 14px;
+  color: #bdb7ad;
+}
+.ask-turn {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 20px;
+}
+.ask-q {
+  justify-self: end;
+  max-width: 88%;
+  padding: 7px 12px;
+  border-radius: 12px 12px 3px 12px;
+  background: var(--s2);
+  overflow-wrap: anywhere;
+}
+.ask-a {
+  display: grid;
+  gap: 8px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ask-a.unknown > p {
+  color: #bdb7ad;
+}
+.ask .ask-read {
+  color: #a39d93;
+}
+.ask-open {
+  justify-self: start;
+}
+.ask-from {
+  color: #a39d93;
+}
+.ask-from summary {
+  cursor: pointer;
+  padding: 3px 0;
+}
+.ask-from summary:hover {
+  color: var(--ink);
+}
+.ask-from dl {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+.ask-from dt {
+  color: var(--ink);
+}
+.ask-from dd {
+  margin: 0;
+}
+.ask-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ask-more .btn {
+  min-height: 0;
+  padding: 6px 11px;
+  text-align: left;
+  white-space: normal;
+  font-size: 13px;
+}
+.ask-line {
+  display: flex;
+  gap: 6px;
+}
+.ask-line .input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
 }

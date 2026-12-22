@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import type { Meta } from "../api";
 
-type Drawer = "operator" | "eval" | "log";
+type Drawer = "operator" | "eval" | "log" | "ask";
 export interface Keys {
   back: () => void;
   help: () => void;
@@ -27,6 +27,7 @@ export const KEYS: [string, string][] = [
   ["Space", "play / pause the 14 days"],
   ["N", "back to now (live)"],
   ["D", "open Demo mode"],
+  ["A", "ask Dhadkan a question"],
   ["O  E  L", "System: operator, scores, decision log"],
 ];
 
@@ -58,6 +59,7 @@ export function useShortcuts(k: Keys) {
         " ": c.play,
         n: c.live,
         d: c.demo,
+        a: () => c.drawer("ask"),
         o: () => c.drawer("operator"),
         e: () => c.drawer("eval"),
         l: () => c.drawer("log"),
