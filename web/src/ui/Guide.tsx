@@ -19,6 +19,8 @@ interface Step {
   pick?: boolean;
   en: [string, string];
   hi: [string, string];
+  /** other words on a phone, where there is no mouse, no Esc key and no QR code to scan */
+  phoneText?: Record<GuideLang, string>;
 }
 
 const STEPS: Step[] = [
@@ -42,6 +44,10 @@ const STEPS: Step[] = [
       "ऊपर की पट्टी: पूरी फैक्ट्री एक नज़र में",
       "कितनी मशीनें ठीक हैं, कितनी पर नज़र रखनी है, कितनी पर अलर्ट है, अगले 2 दिन में कितने रुपये का जोखिम है, और मैकेनिक अगली बार कहाँ जाएगा।",
     ],
+    phoneText: {
+      en: "How many machines are normal, on watch (getting worse) and on alert (fix soon). A new machine counts as learning until Dhadkan knows its normal sound.",
+      hi: "कितनी मशीनें ठीक हैं, कितनी पर नज़र रखनी है (बिगड़ रही हैं) और कितनी पर अलर्ट है (जल्दी ठीक करें)। नई मशीन तब तक learning में रहती है जब तक धड़कन उसकी सामान्य आवाज़ न सीख ले।",
+    },
   },
   {
     at: ".attention",
@@ -54,6 +60,10 @@ const STEPS: Step[] = [
       "ध्यान चाहिए",
       "अलर्ट वाली मशीनें सबसे ऊपर हैं, फिर नज़र रखने वाली: कारण, बचे हुए दिन और जोखिम की रकम के साथ। किसी पर क्लिक करें तो 3D में वहीं पहुँच जाएँगे। ठीक चल रही मशीनें नीचे Normal में हैं।",
     ],
+    phoneText: {
+      en: "Machines on alert come first, then the ones to watch, each with the reason, days left and money at risk. Tap one to open it. Healthy machines are folded under Normal.",
+      hi: "अलर्ट वाली मशीनें सबसे ऊपर हैं, फिर नज़र रखने वाली: कारण, बचे हुए दिन और जोखिम की रकम के साथ। किसी पर टैप करें तो वह खुलेगी। ठीक चल रही मशीनें नीचे Normal में हैं।",
+    },
   },
   {
     at: ".phone-switch",
@@ -97,16 +107,20 @@ const STEPS: Step[] = [
       "एक मशीन की पूरी जानकारी",
       "सबसे ऊपर जवाब है: क्या खराबी है सीधे शब्दों में, कितने दिन बचे हैं, कितना जोखिम है। नीचे Now में लाइव आवाज़ और क्या बदला, Repair में पुर्ज़ा और खर्च, History में पिछले 14 दिन। Esc या × से बंद करें।",
     ],
+    phoneText: {
+      en: "The answer is on top: what is wrong in plain words, days left, money at risk. Below it, Now has the live sound, Repair the likely part and its cost, History the last 14 days. Tap × to go back to the list.",
+      hi: "सबसे ऊपर जवाब है: क्या खराबी है सीधे शब्दों में, कितने दिन बचे हैं, कितना जोखिम है। नीचे Now में लाइव आवाज़, Repair में पुर्ज़ा और खर्च, History में पिछले 14 दिन। सूची पर लौटने के लिए × दबाएँ।",
+    },
   },
   {
     at: "[data-guide=ask]",
     en: [
       "Ask: any question, in your words",
-      "Type in English, Hindi, Hinglish or Marathi: why is Loom 4 red, can it run till Friday, what will it cost. Every answer shows where it came from. When Dhadkan does not know, it says so.",
+      "Type or speak, in any of 31 languages: why is Loom 4 red, can it run till Friday, what will it cost. Every answer shows where it came from. When Dhadkan does not know, it says so.",
     ],
     hi: [
       "Ask: अपने शब्दों में कुछ भी पूछें",
-      "हिंदी, हिंग्लिश, मराठी या अंग्रेज़ी में लिखें: लूम 4 लाल क्यों है, शुक्रवार तक चलेगी क्या, खर्च कितना आएगा। हर जवाब के नीचे लिखा होता है कि वह कहाँ से आया। जो नहीं पता, उसके लिए धड़कन साफ़ मना करता है।",
+      "31 भाषाओं में से किसी में भी लिखें या बोलें: लूम 4 लाल क्यों है, शुक्रवार तक चलेगी क्या, खर्च कितना आएगा। हर जवाब के नीचे लिखा होता है कि वह कहाँ से आया। जो नहीं पता, उसके लिए धड़कन साफ़ मना करता है।",
     ],
   },
   {
@@ -130,6 +144,10 @@ const STEPS: Step[] = [
       "फ़ोन से रिकॉर्ड करें",
       "सिर्फ़ फ़ोन से किसी भी मशीन की जाँच करें: QR कोड स्कैन करें, फ़ोन को 10 सेकंड मशीन पर रखें, और नतीजा पाएँ। पहली 3 रिकॉर्डिंग से मशीन की सामान्य आवाज़ सीखी जाती है।",
     ],
+    phoneText: {
+      en: "Check any machine with this phone: pick the machine, hold the phone on it for 10 seconds, and get a verdict. The first 3 recordings learn that machine's normal sound.",
+      hi: "इसी फ़ोन से किसी भी मशीन की जाँच करें: मशीन चुनें, फ़ोन को 10 सेकंड मशीन पर रखें, और नतीजा पाएँ। पहली 3 रिकॉर्डिंग से मशीन की सामान्य आवाज़ सीखी जाती है।",
+    },
   },
   {
     at: "[data-guide=system]",
@@ -277,8 +295,9 @@ export function Guide({
     const clampY = (y: number) => Math.min(Math.max(12, y), vh - ch - 12);
     if (!box) return setPos({ left: (vw - cw) / 2, top: Math.max(12, (vh - ch) / 2) });
     if (phone) {
-      // phones: the card sits at the bottom, or at the top when the lit area is low on the screen
-      const low = box.y + box.h / 2 > vh / 2;
+      // phones: the card sits at the bottom, or at the top when the lit area is low on the screen (a list or a panel
+      // fills the screen and starts at its top)
+      const low = box.h < vh / 2 && box.y + box.h / 2 > vh / 2;
       return setPos({ left: (vw - cw) / 2, top: low ? 12 : vh - ch - 12 });
     }
     if (box.y + box.h + gap + ch < vh) return setPos({ left: clampX(box.x), top: box.y + box.h + gap });
@@ -312,7 +331,8 @@ export function Guide({
       /* ignore */
     }
   };
-  const [title, body] = step[lang];
+  const title = step[lang][0];
+  const body = (phone && step.phoneText?.[lang]) || step[lang][1];
   const ui = UI[lang];
 
   return (

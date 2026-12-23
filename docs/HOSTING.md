@@ -64,7 +64,7 @@ stop `make wa-web` on the Mac while Render is linked.
 | Piece | Public demo (free) | Your own computer |
 |---|---|---|
 | Dashboard, 3D, Demo mode, agent (fixed rules plan) | yes | yes |
-| Phone check (Record with phone: learn 3, then a verdict and why) | yes, a phone alone: open the site, tap **Record with phone** | through a tunnel |
+| Phone check (Record with phone: learn 3, then a verdict and why) | yes, a phone alone: open the site, tap **Record** | through a tunnel |
 | WhatsApp verdict of a phone check | no: the verdict shows on screen | yes |
 | Granite planner (Ollama) | no: rules plan runs instead (`DHADKAN_LLM=0`) | yes |
 | WhatsApp link (`tools/wa-web`) | no | yes |
@@ -100,7 +100,7 @@ on the public site (`DHADKAN_PUBLIC=1`); it is not one of the factory tokens.
 
 ## Check a machine with only a phone
 
-Open the site on the phone, tap **Record with phone**, pick a machine slot, put the phone on the machine and tap
+Open the site on the phone, tap **Record**, pick a machine slot, put the phone on the machine and tap
 **Check (10 seconds)**. The first 3 checks learn that sound's normal; every check after that says normal or off,
 and why. Anything with a steady sound works (a car engine at idle too), but the fault classifier only learned
 fans, pumps, valves and slide rails, so for other machines go by "what changed", not the fault guess. Checks live

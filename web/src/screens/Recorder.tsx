@@ -252,7 +252,10 @@ export function RecorderScreen() {
       setMode(m);
       const wakeLock = await keepScreenOn();
       while (!cancelled()) {
-        const x = await mic.current?.clip(CLIP_S, cancelled);
+        const x = await mic.current?.clip(CLIP_S, cancelled).catch(() => {
+          setError(t("micStopped", lang));
+          return null;
+        });
         if (!x || cancelled()) break;
         const out = await send(x, machine);
         if (m === "learn" && out && out.state === "monitoring") break; // learned: switch to Monitor yourself

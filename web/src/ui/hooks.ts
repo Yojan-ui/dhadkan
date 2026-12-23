@@ -39,3 +39,32 @@ export function playClip(url: string, onError: (msg: string) => void, then?: () 
 export function stopClip() {
   current?.pause();
 }
+
+/** Phones lay their keyboard over the page instead of making room for it, so a box at the bottom of the screen is typed
+ * into unseen. While it is up the app takes exactly the part still visible (styles.css, `.kb`). */
+export function useKeyboard(phone: boolean) {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!phone || !vv) return;
+    const root = document.documentElement;
+    let was = false;
+    const fit = () => {
+      const at = document.activeElement;
+      const typing = at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement;
+      const up = typing && vv.scale < 1.05 && root.clientHeight - vv.height > 120;
+      root.classList.toggle("kb", up);
+      root.style.setProperty("--kb-top", `${vv.offsetTop}px`);
+      root.style.setProperty("--kb-height", `${vv.height}px`);
+      if (up && !was) requestAnimationFrame(() => at.scrollIntoView({ block: "nearest" }));
+      was = up;
+    };
+    fit();
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => {
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+      root.classList.remove("kb");
+    };
+  }, [phone]);
+}

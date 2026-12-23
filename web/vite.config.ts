@@ -10,5 +10,6 @@ export default defineConfig({
       "/ws": { target: "ws://127.0.0.1:8600", ws: true },
     },
   },
-  build: { chunkSizeWarningLimit: 1500 },
+  // Old phones too: iPhone 6s (iOS 14/15) and Android 5+ with the last Chrome made for them.
+  build: { chunkSizeWarningLimit: 1500, target: ["es2020", "chrome87", "safari14", "firefox78"] },
 });

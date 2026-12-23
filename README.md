@@ -241,8 +241,8 @@ on the left, the 3D factory in the middle, and the machine's panel on the right 
 ![Three sheds with their machines; Loom 4 in alarm, with the mechanic's visit on the road below](docs/twin/floor.jpg)
 
 - **Top bar.** How many machines are normal, on watch, on alert or still learning, the ₹ at risk in the next
-  2 days, and the mechanic's next stop. Four buttons: **Record with phone**, **Demo mode**, **System** (log, scores,
-  operator controls, help) and **Guide**.
+  2 days, and the mechanic's next stop. Five buttons: **Record with phone**, **Ask**, **Demo mode**, **System** (log,
+  scores, operator controls, help) and **Guide**.
 - **Needs attention.** Machines grouped as Alert, Watch, Stopped or no signal, Normal and Learning. The last two
   stay folded.
 - **The factory.** Three sheds with their machines running. Pulleys, belts and the loom's shuttle move at
@@ -261,7 +261,8 @@ on the left, the 3D factory in the middle, and the machine's panel on the right 
   a pull-apart slider, live sound, what a stop would cost, and the repair loop so far (heard → owner told →
   owner said 1 → mechanic job → verified by sound).
 - **How it works.** An 8-step guided walk. It moves the camera and never sends anything.
-- **On a phone or tablet:** a List / 3D switch, and the panel opens as a bottom sheet.
+- **On a phone or tablet:** any phone from 320 px wide, upright or sideways. The same five buttons (Record, Ask,
+  Demo, System, Guide), a List / 3D switch, and in 3D the panel opens as a bottom sheet.
 
 | Connections | Look inside | On a phone |
 |---|---|---|

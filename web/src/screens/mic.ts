@@ -3,6 +3,9 @@
 // microphone is what each machine's normal is learned from, and it must sound the same every time.
 import { level, resample, SR } from "./recorderCore";
 
+const SILENT_MS = 4000;
+export const MIC_STOPPED = "The microphone stopped sending sound.";
+
 export class Mic {
   ctx: AudioContext | null = null;
   stream: MediaStream | null = null;
@@ -15,6 +18,7 @@ export class Mic {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
     });
     this.ctx = new AudioContext();
+    void this.ctx.resume().catch(() => undefined); // iPhones may hand it over asleep
     const src = this.ctx.createMediaStreamSource(this.stream);
     // ScriptProcessor is old but works on every phone browser; 4096 samples ~ 85 ms at 48 kHz
     this.node = this.ctx.createScriptProcessor(4096, 1, 1);
@@ -32,8 +36,16 @@ export class Mic {
     this.chunks = [];
     const rate = this.ctx.sampleRate;
     const need = Math.round(seconds * rate);
-    while (this.chunks.reduce((n, c) => n + c.length, 0) < need) {
+    let got = 0;
+    let quietSince = Date.now();
+    for (;;) {
+      const now = this.chunks.reduce((n, c) => n + c.length, 0);
+      if (now >= need) break;
       if (cancelled()) return null;
+      if (now > got) quietSince = Date.now();
+      // a call came in, the screen locked, or another app took the microphone: say so instead of waiting for ever
+      else if (Date.now() - quietSince > SILENT_MS) throw new Error(MIC_STOPPED);
+      got = now;
       await new Promise((r) => setTimeout(r, 100));
     }
     const all = new Float32Array(need);

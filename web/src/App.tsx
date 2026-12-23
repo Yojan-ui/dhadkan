@@ -15,15 +15,16 @@ import { get, store, useConnected, useLive, useMeta, type Machine, type PastRead
 import { SceneGuard } from "./scene/SceneGuard";
 import type { View } from "./scene/CameraRig";
 import { saved } from "./saved";
-import { fmtClock, fmtT, inr, twinState, usePhone, useReducedMotion, useTouch } from "./theme";
+import { fmtClock, fmtT, inr, PHONE, twinState, usePhone, useReducedMotion, useTouch } from "./theme";
 import { ApprovalBar } from "./ui/ApprovalBar";
 import { AskPanel, useAsk } from "./ui/Ask";
+import { prime } from "./ui/speech";
 import { Attention, sortByAttention } from "./ui/Attention";
 import { DemoMode } from "./ui/DemoMode";
 import { PhonePanel } from "./ui/PhonePanel";
 import { Tabs } from "./ui/bits";
 import { Drawer, Evaluation, Log, Operator } from "./ui/Drawers";
-import { useExplain, useHistory } from "./ui/hooks";
+import { useExplain, useHistory, useKeyboard } from "./ui/hooks";
 import { MachinePanel, type TM } from "./ui/MachinePanel";
 import { PhoneList } from "./ui/PhoneList";
 import { Guide, useGuide } from "./ui/Guide";
@@ -31,7 +32,7 @@ import { Help, useShortcuts } from "./ui/Shortcuts";
 import { BootSkeleton } from "./ui/Skeleton";
 
 // Desktop starts fetching the 3D code at once, in parallel with the first state; phones never download it.
-const sceneChunk = window.matchMedia("(max-width: 767px)").matches ? null : import("./scene/Scene");
+const sceneChunk = window.matchMedia(PHONE).matches ? null : import("./scene/Scene");
 const Scene = lazy(() => sceneChunk ?? import("./scene/Scene"));
 
 /** The System drawer's tabs: what the agent did, how good the models are, the manual controls, the key. */
@@ -99,6 +100,7 @@ function Main() {
   const phone = usePhone();
   const touch = useTouch();
   const reduced = useReducedMotion();
+  useKeyboard(phone);
   // phones open on the plain list; the light 3D factory is one tap away and only then downloaded
   const [phone3d, setPhone3d] = useState(() => saved("dhadkan.phoneView") === "3d");
   const pickPhoneView = (on: boolean) => {
@@ -318,7 +320,10 @@ function Main() {
       }
     />
   );
-  const toggle = (d: DrawerName) => setDrawer(drawer === d ? null : d);
+  const toggle = (d: DrawerName) => {
+    if (d === "ask" && chat.voice) prime(); // this tap lets an iPhone read the answers aloud later
+    setDrawer(drawer === d ? null : d);
+  };
   const closeDrawer = () => setDrawer(null);
   const right = isSystem(drawer) ? (
     <Drawer
@@ -358,9 +363,15 @@ function Main() {
     panel
   );
 
+  const banner = lost && (
+    <div className="banner" role="status">
+      Lost the connection to the server. Retrying every 1.5 s; the last readings stay on screen.
+    </div>
+  );
+
   if (phone)
     return (
-      <div className={`app is-phone ${phone3d ? "phone-3d" : ""}`}>
+      <div className={`app is-phone ${phone3d ? "phone-3d" : ""} ${right ? "panel-open" : ""}`}>
         <TopBar
           state={state}
           meta={meta}
@@ -386,6 +397,7 @@ function Main() {
             3D factory
           </button>
         </div>
+        {banner}
         {phone3d ? (
           <main className="stage">
             <SceneGuard>
@@ -449,11 +461,7 @@ function Main() {
         toggle={toggle}
         onGuide={guide.show}
       />
-      {lost && (
-        <div className="banner" role="status">
-          Lost the connection to the server. Retrying every 1.5 s; the last readings stay on screen.
-        </div>
-      )}
+      {banner}
       <div className={`body ${right ? "with-right" : ""}`}>
         <Attention
           state={state}
@@ -583,7 +591,7 @@ function TopBar({
           {offline > 0 && (
             <div className="kpi">
               <span className="kpi-num mono muted">{offline}</span>
-              <span className="kpi-label">stopped / no signal</span>
+              <span className="kpi-label">{phone ? "stopped" : "stopped / no signal"}</span>
             </div>
           )}
           {!phone && (
@@ -616,8 +624,9 @@ function TopBar({
           className={`btn yes ${drawer === "phone" ? "on" : ""}`}
           onClick={() => toggle("phone")}
           title="Check a machine's sound with a phone: QR code, upload, verdict on WhatsApp"
+          aria-label="Record with phone"
         >
-          Record with phone
+          {phone ? "Record" : "Record with phone"}
         </button>
         <button
           data-guide="ask"
@@ -633,10 +642,13 @@ function TopBar({
           onClick={() => toggle("demo")}
           title="Replay a real bearing failure with a WhatsApp alert, or the 14-day story"
         >
-          Demo mode
-          {(state.demo.on || replay.on) && (
-            <span className="running mono">{replay.on && replay.t !== null ? fmtT(replay.t) : "on"}</span>
-          )}
+          {phone ? "Demo" : "Demo mode"}
+          {(state.demo.on || replay.on) &&
+            (phone ? (
+              <i className="running-dot" role="img" aria-label="running" />
+            ) : (
+              <span className="running mono">{replay.on && replay.t !== null ? fmtT(replay.t) : "on"}</span>
+            ))}
         </button>
         <button
           data-guide="system"

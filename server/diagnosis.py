@@ -166,7 +166,7 @@ def card(
     fix_now = _fix_cost(f, hp, rate)
     ignored = _ignored_cost(f, kb, hp, rate)
     down = costs.breakdown(factory, machine["type"], machine.get("known_fault"), service_h)
-    p_week = forecast.p_before({**est, "crossings": est.get("crossings", [])}, WAIT_DAYS) if est else 0.0
+    p_week = forecast.p_before(est, WAIT_DAYS)
     planned = round(down["planned_service_h"] * c["output_per_hour_inr"][factory])
     # the same figure as "at risk" on the home screen (server/agent.py): one breakdown, one price
     breakdown = down["breakdown_cost_inr"]

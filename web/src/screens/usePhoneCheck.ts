@@ -67,7 +67,15 @@ export interface CheckOut extends PhoneState {
   check: { id: number; seq: number; motion: MotionStats; trial: string | null; phase: string | null };
 }
 export type Problem =
-  "moved" | "too_loud" | "too_quiet" | "micDenied" | "recorderFeeds" | "tooShort" | "decodeFailed" | null;
+  | "moved"
+  | "too_loud"
+  | "too_quiet"
+  | "micDenied"
+  | "micStopped"
+  | "recorderFeeds"
+  | "tooShort"
+  | "decodeFailed"
+  | null;
 
 // ---------------------------------------------------------------- one upload
 export function pending(
@@ -284,6 +292,9 @@ export function usePhoneCheck(machine: string | null) {
       let x: Float32Array | null;
       try {
         x = await mic.clip(CHECK_S, () => false);
+      } catch {
+        x = null;
+        setProblem("micStopped");
       } finally {
         clearInterval(tick);
         mic.stop();

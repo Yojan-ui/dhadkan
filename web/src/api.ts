@@ -379,6 +379,7 @@ class Store {
   private eventSubs = new Set<(e: LiveEvent) => void>();
   private lastSeq = 0;
   private ws: WebSocket | null = null;
+  private heard = 0; // when the server last said anything
 
   subscribe = (f: Fn) => {
     this.subs.add(f);
@@ -410,6 +411,7 @@ class Store {
       const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
       this.ws = ws;
       ws.onopen = () => {
+        this.heard = Date.now();
         this.connected = true;
         this.emit();
       };
@@ -420,6 +422,7 @@ class Store {
         setTimeout(open, 1500);
       };
       ws.onmessage = (ev) => {
+        this.heard = Date.now();
         const msg = JSON.parse(ev.data);
         if (msg.type === "state") this.setState(msg.state);
         else if (msg.type === "frame") {
@@ -429,6 +432,15 @@ class Store {
       };
     };
     open();
+    // A phone that was locked or in another app can come back with a socket that is dead but still looks open:
+    // the server speaks twice a second, so after a long silence start a fresh one instead of waiting.
+    document.addEventListener("visibilitychange", () => {
+      const ws = this.ws;
+      if (document.visibilityState !== "visible" || !ws || Date.now() - this.heard < 8000) return;
+      ws.onopen = ws.onclose = ws.onmessage = null;
+      ws.close();
+      open();
+    });
   }
 
   private setState(s: State) {
