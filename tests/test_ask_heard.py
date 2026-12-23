@@ -106,7 +106,7 @@ def test_letters_that_sound_alike_are_near():
     ],
 )
 def test_one_and_two_are_numbers_right_after_a_machine(text, want):
-    """ "लूम दो" was read as "the loom", and the owner got the answer about the loom on alert."""
+    """ "लूम एक में क्या दिक्कत है" once got the answer about Loom 4, the loom on alert."""
     assert [k[:2] for k in words.parse(text).kinds] == [want]
 
 
