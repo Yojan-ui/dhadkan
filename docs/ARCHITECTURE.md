@@ -289,13 +289,31 @@ through the same path a real one takes. The planner applies it in code first and
 |---|---|---|
 | `machine_stopped` | `health_change` with `operating_state: off`; the replay's readings pause | `hold_alarm`: "held: machine is off (RMS below its off level), not a fault; no fault alarm, no WhatsApp" |
 | `sensor_muted` | `health_change` with `sensor: lost` (6 missed readings); readings pause | `ask_check_sensor`: "sensor lost ... (not the machine stopping)"; one WhatsApp asks the owner to check the phone or sensor |
-| `mechanic_no` | the demo mechanic's "2" through the WhatsApp path | `replan_technician`: "<id> declined the visit -> finding another mechanic" |
+| `mechanic_no` | the demo mechanic's "2" through the WhatsApp path, also after a "1" | `replan_technician`: "<id> declined the visit -> finding another mechanic", then `choose_mechanic` (below) |
+| `part_out_of_stock` | `part_out_of_stock` with the part and the MOCK dealer the owner was asked about | `replan_part`: "<dealer> has run out of <part>: the MOCK order is cancelled (or the question is taken back) -> looking for it elsewhere", then `choose_part` (below) |
 | `owner_wait` | the owner's "2" through the alert reply path | `schedule_recheck`: the case waits (`await_recheck`, 12 h on the factory clock, 2 h when urgent, sooner if it gets worse), then the alert writer asks again and the owner's "1" books as usual |
 | `resume` | `health_change` with readings from a running machine | `release_hold` |
 
 The owner's and the mechanic's replies are posed only on the dry-run provider or a demo `+0` number (the rule of
 `/api/wa/simulate`). "Machine stopped" observes a stopped machine; `tests/test_guardrails.py` scans `curveballs.py`
 for any machine-state write.
+
+**Choosing again inside an approved repair** (`server/modules/replan.py`, the planner's `loop` hook). After a no, a
+no-show or an empty shelf, code lists what is still possible and why the rest is not (declined, wrong skill, has run
+out, would arrive after the visit). Then:
+
+- two or more options and Granite is on: one short question (`llm.pick`: no tools, JSON schema, 120 tokens) beside
+  the planner's worker, and the worker's next model call waits for it. Granite returns an option and one or two
+  reasons from a fixed list. Code keeps only the reasons that are true and set the option apart. An answer that is
+  late (`DHADKAN_REPLAN_WAIT_S`, 20), not on the list or without a true reason is not used, and the card says so;
+- otherwise the fixed rules: the earliest, then who fixed this machine before, then the nearest;
+- one option left: nobody chooses, and nobody is said to have chosen.
+
+The booking yes covers another mechanic at no more cost. A part is approved for one part from one dealer, so another
+dealer is a new question with its own approval, and an order at the first dealer is marked cancelled. Every re-plan
+is a row in `mod_repair_replans`; `GET /api/repair-loop/plan?machine=` words it for the Demo mode drawer and the
+machine's Repair tab (no phone numbers, no reply codes). Events of an approved repair that code already carried out
+(the owner's yes, the mechanic's "coming") no longer cost a model turn.
 
 ### Decisions the planner owns: machine state and a fresh recording (A3)
 

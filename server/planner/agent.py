@@ -111,6 +111,7 @@ FOCUS_TOOLS = {
     "book": ("book_job", "tell_owner"),
     "later": ("tell_owner", "remember"),
     "chat": ("search_knowledge", "recall"),
+    "told": (),
 }
 FOCUS_NOTE = {
     "decide": (
@@ -135,6 +136,12 @@ FOCUS_NOTE = {
         "The usual part is out of stock; code already looked up equivalents (observed.check_parts and "
         "part_alternatives). End with one line for the log naming which equivalent part and which dealer has it in "
         "stock, exactly as given, or that none has it. Call tell_owner only if the owner must know now."
+    ),
+    "told": (
+        "The alert already told the owner about this machine and asked whether to send a mechanic; their answer decides. "
+        "Do not ask or tell them anything more. Write one or two short lines in English for the log: what the readings "
+        "show, and that you are waiting for the owner's answer. End with the knowledge ids you relied on in square "
+        "brackets, e.g. [kb/bearing_wear.md#hand-check-machine-off]."
     ),
     "later": (
         "The owner chose later. Call tell_owner with one short line in the owner's language that you will keep "
@@ -169,7 +176,8 @@ ASK_Q = {
     "te": "{m}: శబ్దం మారింది. మీ మెకానిక్‌ని పిలవనా?",
 }  # fmt: skip
 TEXT_ARG = {"ask_owner": "question", "ask_owner_visit": "question", "tell_owner": "text"}
-OUT_TOKENS = {"chat": 300, "decide": 600, "book": 400, "later": 300, "parts": 400}  # per model call
+# per model call
+OUT_TOKENS = {"chat": 300, "decide": 600, "book": 400, "later": 300, "parts": 400, "told": 200}
 ROUTINE_ON_LOCAL = "daily_tick,network_restored"  # rules handle these; see _routine_reason
 DAY_WORDS = {"sunday": "Sunday", "ravivar": "Sunday", "रविवार": "Sunday", "રવિવાર": "Sunday", "ஞாயிறு": "Sunday",
              "saturday": "Saturday", "shanivar": "Saturday", "शनिवार": "Saturday", "શનિવાર": "Saturday"}  # fmt: skip
@@ -224,6 +232,8 @@ class Planner:
         self.lock = lock or (bus.lock if bus else threading.RLock())
         self.rules_reply, self.score_audio = rules_reply, score_audio
         self.modules: Any = None  # server/modules/registry.Registry, set when it is created
+        # server/modules/replan.Replans: choosing again inside a repair the owner approved
+        self.loop: Any = None
         for d in self.s.decisions(status="running"):  # a restart in the middle of a turn
             self.s.set_decision(d["id"], status="interrupted", ended=self.s.clock())
         if bus is not None:
@@ -259,14 +269,19 @@ class Planner:
                 case = self.s.case(effects["case_id"])
             case = self._case_for(ev) if case is None else self.s.case(case["id"])
             cid = case["id"] if case else None
+            again = self.loop.begin(ev, case, effects) if self.loop is not None and case is not None else None
             reason = (self._no_llm_reason(case) or self._routine_reason(ev) or self._answer_reason(ev, effects)
-                      or self._resumed_reason(ev))  # fmt: skip
+                      or self._resumed_reason(ev) or self._loop_reason(ev, case))  # fmt: skip
             tier = llm.tier_for(ev.type, ev.payload | {"unsure": self._unsure(ev, case)})
             model, effort = llm.model_for(tier)
             did = self.s.start_decision(ev.idem, ev.type, cid, ev.machine or (case or {}).get("machine"),
                                         "rules" if reason else provider.NAME, None if reason else model)  # fmt: skip
         out: dict[str, Any] | None = None
-        if not reason:
+        if (
+            again is not None
+        ):  # who comes instead, or which part instead: its own short choice, not a full turn
+            out = self.loop.finish(again, did)
+        elif not reason:
             try:
                 out = self._llm(ev, case, effects, did, model, effort, tier)
             except Exception as e:  # offline, rate limit, an SDK error: the rules answer
@@ -275,7 +290,8 @@ class Planner:
                     self.s.log(
                         "planner", "llm_error", cid, error=f"{type(e).__name__}: {e}"[:300], decision=did
                     )
-        if out is None and reason and reason.startswith(("answer applied by code", "resumed:")):
+        by_code = ("answer applied by code", "resumed:", "repair loop:")
+        if out is None and reason and reason.startswith(by_code):
             # not a hand-over to the fixed plan: the investigation_result event is the planner's next turn
             with self.lock:
                 self.s.set_decision(did, status="done", engine="code", outcome=reason)
@@ -426,6 +442,25 @@ class Planner:
                 return f"resumed: decision {r['id']} already acted on this event; not decided again"
         return None
 
+    def _loop_reason(self, ev: Event, case: dict[str, Any] | None) -> str | None:
+        """The owner approved this repair and code already carried the event out (the yes is logged, the mechanic
+        accepted, the work is verified): nothing is left to decide, so the model is not asked. A chat message, or a
+        repair that did not work, still gets its turn."""
+        if self.loop is None or not self.loop.owns(case) or ev.payload.get("channel") == "chat":
+            return None
+        if ev.type == "verify_result" and ev.payload.get("outcome") == "failed":
+            return None
+        if ev.type not in ("owner_reply", "mechanic_reply", "mechanic_no_show", "part_out_of_stock", "repair_done",
+                           "verify_result"):  # fmt: skip
+            return None
+        return f"repair loop: {ev.type.replace('_', ' ')} carried out by code; nothing left to decide"
+
+    def _owner_was_asked(self, ev: Event, case: dict[str, Any] | None) -> bool:
+        """The alert of this alarm already asked the owner whether to send a mechanic, and the case waits for that."""
+        return bool(ev.type == "alarm" and ev.payload.get("alert_owner") and case is not None and any(
+            s["name"] == "await_owner_answer" and s["status"] not in ("done", "skipped")
+            for s in self.s.steps(case["id"])))  # fmt: skip
+
     def evidence_against(self, ev: Event, effects: dict[str, Any]) -> bool:
         """The owner's new measurement (a recording, a hand check) speaks against the fault."""
         m = effects.get("measurement") or {}
@@ -538,7 +573,7 @@ class Planner:
             out["measurement"] = self._photo_reply(case, p)
         elif ev.type in ("mechanic_no_show", "mechanic_reply"):
             out.update(self._mechanic(ev, case))
-        elif ev.type == "part_out_of_stock" and case is not None:
+        elif ev.type == "part_out_of_stock" and case is not None and not p.get("dealer"):
             out["part_alternatives"] = self._alternatives(case, p)
         elif ev.type == "verify_result" and p.get("outcome") == "failed":
             out["warranty"] = {"claim_logged": True, "follow_up_case": p.get("follow_up_case"),
@@ -624,7 +659,9 @@ class Planner:
         if ev.type == "mechanic_reply" and p.get("answer") not in ("declined",):
             self.s.log("technician", "mechanic_message", case["id"], technician=tech, answer=p.get("answer"))
             return {"mechanic": p.get("answer"), "technician": tech}
-        why = "did not come on the booked day" if ev.type == "mechanic_no_show" else "declined the visit"
+        why = ("declined the visit" if ev.type == "mechanic_reply"
+               else "did not answer the job in time" if p.get("why") == "no answer to the job"
+               else "did not come on the booked day")  # fmt: skip
         self.agent.replan_technician(case["id"], tech, why)
         return {"replanned": {"case": case["id"], "excluded": tech, "why": why}, "case_id": case["id"]}
 
@@ -1114,7 +1151,17 @@ class Planner:
 
         observed = self.observe_first(ev, case, code_dispatch)
         drop: set[str] = set()  # deciding tools that do not fit this turn
-        if kind == "decide" and case is not None:
+        if kind == "decide" and case is not None and self._owner_was_asked(ev, case):
+            weak = self.weak_evidence(ev, case, observed)
+            if weak:  # a fresh recording may still be asked for; the visit was asked about in the alert
+                drop |= set(FOCUS_TOOLS["decide"]) - {"request_rerecord"}
+                ctx["next_step"] = {"do": "The alert already asked the owner about a visit. The evidence is weak: call "
+                                    "request_rerecord (when='when_loaded' if the machine was idle, else 'now'). Then end "
+                                    "with one line for the log.", "case_id": case["id"], "weak_evidence": weak}  # fmt: skip
+            else:
+                kind = "told"
+                ctx["next_step"] = {"do": FOCUS_NOTE["told"], "case_id": case["id"]}
+        elif kind == "decide" and case is not None:
             against = self.evidence_against(ev, effects)
             weak = None if against else self.weak_evidence(ev, case, observed)
             sl = self.shortlist(ev, case, observed, code_dispatch) if not (weak or against) else {}
@@ -1250,10 +1297,11 @@ class Planner:
                            max_turns=int(llm.setting("DHADKAN_PLANNER_MAX_TURNS", 8 if local else 6)),
                            max_tokens=int(llm.setting("DHADKAN_PLANNER_MAX_TOKENS", 40000)),
                            cost_cap_inr=llm.setting("DHADKAN_PLANNER_CASE_CAP_INR", 50), spent_inr=spent,
-                           nudge=NUDGE if local else None)  # fmt: skip
+                           nudge=NUDGE if local else None,
+                           before=self.loop.let_pass if self.loop is not None else None)  # fmt: skip
         if kind == "chat" and res.reply:
             self._fix_language(ev, ctx, res, model, effort, messages)
-        if kind in ("decide", "parts"):
+        if kind in ("decide", "parts", "told"):
             res.calls = code_calls + res.calls
         trusted_ctx = {k: v for k, v in ctx.items() if k != "partner_offers"}
         sources = [*box.trusted_results(), trusted_ctx]  # an external agent's words never ground a figure

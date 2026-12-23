@@ -23,6 +23,7 @@ import { HealthRing, OwnerOnly, ScoreTrace, Spectro2D, Tabs } from "./bits";
 import { ExplainCard } from "./Explain";
 import { ForecastBlock } from "./Forecast";
 import { PapersBlock } from "./Papers";
+import { RepairPlan } from "./RepairPlan";
 import type { Loaded } from "./hooks";
 import { playClip, stopClip } from "./hooks";
 import { TimeMachine } from "./TimeMachine";
@@ -65,6 +66,7 @@ export function MachinePanel({
   hotBands = null,
   alerts,
   tick,
+  version,
   onAsk,
 }: {
   m: Machine;
@@ -80,6 +82,7 @@ export function MachinePanel({
   hotBands?: [number, number] | null;
   alerts: Alert[];
   tick: number;
+  version: number;
   /** a question typed here opens the chat with this machine in mind */
   onAsk: (text: string) => void;
 }) {
@@ -194,7 +197,9 @@ export function MachinePanel({
       {tab === "repair" && (
         <>
           <LearnedTag id={m.id} tick={tick} />
-          <RepairLine m={m} />
+          <RepairPlan machine={m.id} version={version}>
+            <RepairLine m={m} />
+          </RepairPlan>
           {past ? (
             <p className="small muted">
               The diagnosis is for the machine as it is now. Go back to live to see it.

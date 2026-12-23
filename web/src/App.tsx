@@ -314,6 +314,7 @@ function Main() {
       route={state.route}
       alerts={state.alerts}
       tick={state.tick}
+      version={state.version}
       onAsk={askAbout}
       hotBands={
         idx === null && ex.data?.status === "ok" ? [ex.data.lo_band ?? 0, ex.data.hi_band ?? 0] : null
@@ -535,6 +536,8 @@ function TopBar({
   const leg = next ?? legs.find(unanswered); // no visit left on the clock: the one nobody answered in time
   const legMachine = leg && state.machines.find((m) => m.id === leg.machine);
   const legFactory = leg && meta.factories.find((f) => f.id === leg.factory);
+  const repair = state.machines.find((m) => m.maintenance?.visit); // a repair the owner said yes to goes first
+  const visit = repair?.maintenance?.visit;
   const replay = state.replay;
   return (
     <header className="top">
@@ -604,14 +607,20 @@ function TopBar({
               <span className="kpi-sep" aria-hidden />
               <div className="kpi wide">
                 <span className="kpi-num small-num">
-                  {leg
-                    ? `${legMachine?.name ?? leg.machine} · ${legFactory?.name.split(" ")[0] ?? leg.factory}`
-                    : "No visit planned"}
+                  {visit
+                    ? `${repair?.name} · ${visit.who ?? "nobody yet"}`
+                    : leg
+                      ? `${legMachine?.name ?? leg.machine} · ${legFactory?.name.split(" ")[0] ?? leg.factory}`
+                      : "No visit planned"}
                 </span>
                 <span className="kpi-label">
-                  {leg
-                    ? `${next ? `${state.route?.technician.split(" ")[0]}'s next stop` : "visit missed"} · ${fmtClock(leg.arrive)}`
-                    : "technician"}
+                  {visit
+                    ? visit.who
+                      ? `mechanic booked · ${visit.when}`
+                      : "looking for a mechanic"
+                    : leg
+                      ? `${next ? `${state.route?.technician.split(" ")[0]}'s next stop` : "visit missed"} · ${fmtClock(leg.arrive)}`
+                      : "technician"}
                 </span>
               </div>
             </>

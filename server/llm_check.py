@@ -3,8 +3,10 @@
     python -m server.llm_check          (.\\dev.ps1 llm-check  /  make llm-check)
 
 Exit code 0 only when Granite answered through Ollama *and* called the tool with a valid argument, and the
-tool's result came back into the reply. Offline it prints the exact `ollama pull` to run and exits 1;
-the server still works then (every LLM path falls back to its rules).
+tool's result came back into the reply. Then it asks Granite the two choices of Demo mode's "make it go wrong"
+(server/modules/replan.py), three times each, with the seconds each took: they do not change the exit code.
+Offline it prints the exact `ollama pull` to run and exits 1; the server still works then (every LLM path falls
+back to its rules).
 """
 
 import sys
@@ -75,6 +77,11 @@ def main() -> int:
     good = ok_call and bool(res.reply) and grounded
     print("RESULT   : OK, Granite answered through Ollama with a tool call" if good
           else "RESULT   : FAILED (no valid tool call, or the reply ignored the tool's result)")  # fmt: skip
+    from server.modules import replan
+
+    print(f"choices  : who comes, or which dealer, instead (fixed rules after {replan.wait_s():g} s)")
+    for line in replan.check(client):
+        print(f"           {line}")
     return 0 if good else 1
 
 

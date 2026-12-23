@@ -1,4 +1,4 @@
-"""Demo-mode curveballs (Agentic plan A2): four DEMO surprises the agent has to re-plan around, live.
+"""Demo-mode curveballs (Agentic plan A2): DEMO surprises the agent has to re-plan around, live.
 
 Each one is an input the system would get from the real world, sent through the same path a real one takes, so the
 planner re-plans on it and the trace says why:
@@ -7,8 +7,10 @@ planner re-plans on it and the trace says why:
                    no fault alarm, no WhatsApp. An observation of a stopped machine; nothing here stops a machine.
   sensor_muted     its readings stop arriving (the phone or sensor went quiet): "sensor lost, not machine stopped";
                    the owner is asked to check the phone or sensor.
-  mechanic_no      the booked mechanic replies "2" (cannot come) on WhatsApp: the agent excludes them and finds
-                   another; the owner is told.
+  mechanic_no      the booked mechanic replies "2" (cannot come) on WhatsApp, also after saying yes: the agent
+                   excludes them and finds another; the owner is told.
+  part_out_of_stock  the MOCK dealer has run out of the part the owner was asked about (or has already ordered): the
+                   order or the question is taken back, the agent finds it elsewhere and asks the owner again.
   owner_wait       the owner replies "2" (later) to the alert: the case schedules a re-check and asks again then, or
                    sooner if it gets worse.
   resume           readings from a running machine again (undoes machine_stopped / sensor_muted).
@@ -20,7 +22,7 @@ number (the same rule as /api/wa/simulate): a demo never poses as a real person 
 import uuid
 from typing import Any
 
-KINDS = ("machine_stopped", "sensor_muted", "mechanic_no", "owner_wait", "resume")
+KINDS = ("mechanic_no", "part_out_of_stock", "machine_stopped", "sensor_muted", "owner_wait", "resume")
 MISSED = 6  # readings a quiet sensor has missed before it counts as lost (the heartbeat)
 
 
@@ -53,6 +55,19 @@ def apply(live: Any, kind: str, phones: dict[str, str | None], simulated_ok: Any
                            idem=f"curveball:{kind}:{uuid.uuid4().hex[:8]}", payload=payload)  # fmt: skip
         live.version += 1
         return out | {"decision": (got or {}).get("decision"), "effects": (got or {}).get("effects")}
+    loop = brain.modules.modules.get("repair")
+    if kind == "part_out_of_stock":  # a dealer's word: the dealers are MOCK, nobody is posed
+        with brain.lock:
+            case = brain.store.open_case(mid)
+            why = "the repair loop is off (DHADKAN_REPAIR_LOOP=0)" if loop is None else loop.replans.no_part_to_lose(case)  # fmt: skip
+            if why:
+                raise Refused(why)
+            lost = loop.replans.question(case["id"])["payload"]
+        got = brain.ingest("part_out_of_stock", case_id=case["id"], machine=mid, factory=m["factory"], source="demo",
+                           idem=f"curveball:{kind}:{case['id']}:{lost['dealer']}:{lost['part']}",
+                           payload={"part": lost["part"], "dealer": lost["dealer"], "label": "DEMO"})  # fmt: skip
+        live.version += 1
+        return out | {"decision": (got or {}).get("decision"), "queued": bool((got or {}).get("queued"))}
     role = "mechanic" if kind == "mechanic_no" else "owner"
     phone = phones.get(role)
     if not phone:
@@ -61,9 +76,14 @@ def apply(live: Any, kind: str, phones: dict[str, str | None], simulated_ok: Any
         raise Refused(f"the {role}'s reply is posed only with the dry-run provider (DHADKAN_DRY_RUN=1) or a demo "
                       f"number: reply 2 on the {role}'s phone instead")  # fmt: skip
     if kind == "mechanic_no":
-        jobs = [j for c in brain.store.cases(mid, open_only=True) for j in brain.desk.jobs(c["id"])]
-        if not any(j["status"] == "sent" for j in jobs):
-            raise Refused("no mechanic is waiting to answer a job yet: press it after the owner says 1")
+        cases = brain.store.cases(mid, open_only=True)
+        if loop is not None and any(loop.replans.choosing(c["id"]) for c in cases):
+            raise Refused("the agent is still choosing: press it again in a moment")
+        jobs = [j for c in cases for j in brain.desk.jobs(c["id"])]
+        if any(j["status"] == "on_the_way" for j in jobs):
+            raise Refused("the mechanic is already on the way")
+        if not any(j["status"] in ("sent", "accepted") for j in jobs):
+            raise Refused("no mechanic has the job yet: press it after the owner says 1")
     elif not any(a["machine"] == mid and a["kind"] == "alert" and not a.get("reply")
                  for a in live.alerts.notifier.recent(50)):  # fmt: skip
         raise Refused("no alert is waiting for the owner's answer")

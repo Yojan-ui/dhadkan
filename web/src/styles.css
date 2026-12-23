@@ -1063,7 +1063,75 @@ kbd {
   padding-left: 8px;
 }
 
-/* Demo mode curveballs (server/curveballs.py): SIMULATED surprises */
+/* The repair plan and every time it changed (ui/RepairPlan.tsx). Orange only on what went wrong. */
+.plan {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 12px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--s1);
+}
+.plan p,
+.plan dl,
+.plan ul {
+  margin: 0;
+}
+.plan-now {
+  display: grid;
+  gap: 6px;
+}
+.plan-now > div {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+}
+.plan-now dd {
+  margin: 0;
+  display: grid;
+}
+.plan-change {
+  border-top: 1px solid var(--line2);
+  padding-top: 8px;
+}
+.plan .plan-change > * + * {
+  margin-top: 6px;
+}
+.plan-change summary {
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  list-style: none;
+}
+.plan-change summary::-webkit-details-marker {
+  display: none;
+}
+.plan-options {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+.plan-options li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+}
+.plan-options li.picked {
+  font-weight: 600;
+}
+.plan-options li.out {
+  color: var(--muted);
+}
+.demo[hidden],
+.demo [hidden] {
+  display: none;
+}
+.demo-said,
+.demo-asks {
+  min-height: 36px; /* keeps its place while nothing is asked */
+}
+
+/* Demo mode's "make it go wrong" buttons (server/curveballs.py): DEMO surprises */
 .demo-curveballs {
   margin-top: 10px;
   padding-top: 8px;

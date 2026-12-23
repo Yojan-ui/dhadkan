@@ -104,6 +104,23 @@ class Replies:
                                 (r["approval"],))  # fmt: skip
         self.db.commit()
 
+    def withdraw(self, module: str, key: str, why: str) -> bool:
+        """Take back an open question that no longer makes sense (its dealer ran out): a late answer to its code
+        decides nothing, and its approval can no longer be given."""
+        with self.r.lock:
+            rows = self.db.execute("SELECT id, ref, approval FROM mod_questions WHERE module=? AND key=? AND status='open'",
+                                   (module, key)).fetchall()  # fmt: skip
+            for r in rows:
+                self.db.execute("UPDATE mod_questions SET status='withdrawn' WHERE id=?", (r["id"],))
+                if r["approval"]:
+                    self.db.execute("UPDATE approvals SET status='expired', note=? WHERE id=? AND status='requested'",
+                                    (why, r["approval"]))  # fmt: skip
+                self.r.store.log(
+                    f"module:{module}", "question_withdrawn", None, ref=r["ref"], key=key, why=why
+                )
+            self.db.commit()
+        return bool(rows)
+
     @staticmethod
     def _row(r: Any) -> dict[str, Any]:
         return {**dict(r), "options": json.loads(r["options"]), "payload": json.loads(r["payload"])}
@@ -229,6 +246,7 @@ class Replies:
             reply or say.render("replies", "yes_done" if yes else "no_done", q["lang"]),
             send,
         )
+        self.r.brain.live.version += 1  # the screens show the answer now, not with the next reading
         return {"module_question": q["ref"], "chose": n, "means": opt["means"]}
 
     def _reply(self, phone: str, factory: str, text: str, send: Any) -> None:

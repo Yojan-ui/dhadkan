@@ -13,12 +13,14 @@ alert ──owner "1"──► case opened, the "1" logged as the approval of th
    verify ► signed repair record ► khata line ► owner: "back to its original normal. Saved in the khata"
    quiet mechanic: one reminder at half the reply window; no answer at all ► next mechanic, owner told
    mechanic says 2 ► next mechanic, owner told (their yes still covers a visit that costs no more)
+   dealer has run out ► the same part from another dealer, and a new question to the owner
 ```
 
-Code: [server/modules/repair.py](../server/modules/repair.py) (the loop, parts question, khata, reminders),
+Code: [server/modules/replan.py](../server/modules/replan.py) (choosing again when the plan breaks),
+[server/modules/repair.py](../server/modules/repair.py) (the loop, parts question, khata, reminders),
 [server/maint/agent.py](../server/maint/agent.py) (`adopt`, `PLAN_ALERT`, the gate),
 [server/modules/text/repair.yaml](../server/modules/text/repair.yaml) (every owner message; languages without their own text use their fallback's).
-Tests: [tests/test_repair_loop.py](../tests/test_repair_loop.py).
+Tests: [tests/test_repair_loop.py](../tests/test_repair_loop.py), [tests/test_replan.py](../tests/test_replan.py).
 
 ## On the Mac (built-in WhatsApp link, one phone for the owner)
 
@@ -48,8 +50,27 @@ notification). The mechanic needs no phone: it is a demo phone, answered from th
    (any picture), then **Done** ("ho gaya: bearing badla").
 9. The owner's phone: "after the repair: back to its original normal … saved in the khata". Send **khata**.
 
-To show the re-plan instead: at step 8 press the **Mechanic says no** curveball: the next mechanic gets the job and the owner
-is told. To show the reminder: don't answer as the mechanic for 3 minutes.
+To show the reminder: don't answer as the mechanic for 3 minutes.
+
+### Make it go wrong
+
+After step 6 (the owner said 1), in the Demo mode drawer:
+
+1. **Mechanic says no.** The plan shows "Ramesh says no", who else could come (Iqbal today, 9 km; Salim tomorrow,
+   6.5 km), who was ruled out, the choice, its reason and who chose. The owner's phone gets the new name. The owner is
+   not asked again: the visit costs no more.
+2. Owner's phone: **1 CODE** to the parts question → "ordered (MOCK)".
+3. **Part out of stock.** The order is cancelled, the plan shows which dealers are left and the choice. The owner's
+   phone gets a new question with a new code, because the first yes was for the first dealer only.
+4. Owner's phone: **1 NEWCODE** → ordered from the new dealer. Go on with step 8 above.
+
+Press the buttons in this order for the fullest picture. With a visit today only one dealer has the part in time, so
+the card says "nobody, only one option is left". With a visit tomorrow (Granite or a second no picked Salim) there are
+two dealers to choose from.
+
+Who chooses: IBM Granite when Ollama runs on this computer, the fixed rules otherwise. The card says which, and says so
+when Granite was late (over `DHADKAN_REPLAN_WAIT_S`, 20 seconds) or gave a reason that is not true. Before a show,
+`make llm-check` asks Granite both choices three times and prints the seconds each took.
 
 The trail of every step (who decided what, when): `http://127.0.0.1:8600/api/repair-loop/cases`, then
 `/api/repair-loop/cases/A-G1%231` (the `#` written as `%23`). The khata: `/api/repair-loop/khata`.
@@ -60,8 +81,8 @@ The trail of every step (who decided what, when): `http://127.0.0.1:8600/api/rep
 DHADKAN_DRY_RUN=1 make demo-ims
 ```
 
-The mechanic is answered from the Demo mode drawer; the owner's replies go through `POST /api/wa/simulate`
-(`{"role": "owner", "factory": "A", "text": "1"}`). Demo mode needs no number in a dry run.
+Both are answered from the Demo mode drawer: the **Owner · DEMO PHONE** row shows what the owner can answer now, the
+**Mechanic** row the mechanic's replies. Demo mode needs no number in a dry run.
 
 ## What is real and what is not
 

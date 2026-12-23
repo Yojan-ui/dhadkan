@@ -344,11 +344,19 @@ mechanic goes quiet or says 2 ─► reminder, then the next mechanic; the owner
 
 *One case, start to end, with Ollama off: every step names its engine (template, code, rules).*
 
-**Curveballs (Demo mode only).** Buttons in the Demo mode panel throw a staged surprise at the case: *machine
-stopped*, *sensor muted*, *mechanic says no*, *owner says wait* (and *resume*). Each goes through the same path a
-real input takes (`POST /api/demo/curveball/{kind}`, [server/curveballs.py](server/curveballs.py)). Code applies
-the re-plan first and the trace says why (alarm held, owner asked to check the sensor, next mechanic, re-check
-later); the planner then takes its own turn. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Make it go wrong (Demo mode only).** Two buttons break a repair the owner has already said yes to: *mechanic says
+no* and *part out of stock*. The repair plan under them shows what broke, every option left, what was ruled out and
+why, the new choice with its reason, and who chose: **Granite** where it runs, the **fixed rules** where it does not
+(the public website), or nobody when only one option is left. Granite picks from a list code made, code checks its
+reasons against the same facts, and after 20 seconds the fixed rules choose. The owner's yes still covers another
+mechanic at no more cost; another dealer needs a new yes. Mechanics, dealers and stock are demo data. Code:
+[server/modules/replan.py](server/modules/replan.py).
+
+**Curveballs (Demo mode only).** *More surprises* in the same panel: *machine stopped*, *sensor muted*, *owner says
+wait* (and *resume*). Every button goes through the same path a real input takes
+(`POST /api/demo/curveball/{kind}`, [server/curveballs.py](server/curveballs.py)). Code applies the re-plan first
+and the trace says why (alarm held, owner asked to check the sensor, re-check later); the planner then takes its own
+turn. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ![Demo mode curveballs and the re-planned trace](docs/screenshots/agentic/a2-curveballs.png)
 

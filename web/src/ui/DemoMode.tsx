@@ -1,6 +1,6 @@
 // Demo mode: replay the real NASA IMS bearing failure on one loom and send the alert to a judge's WhatsApp.
-import { useEffect, useState } from "react";
-import { get, post, type State } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { get, post, useVisitor, type State } from "../api";
 import { LANG_GROUPS, LANG_LIST } from "../langs";
 import { saved } from "../saved";
 import { fmtT } from "../theme";
@@ -12,20 +12,24 @@ const langName = (code?: string) => {
   return l ? (l.label === l.native ? l.label : `${l.label} (${l.native})`) : (code ?? "");
 };
 import { alertWord } from "./Diagnosis";
+import { RepairPlan } from "./RepairPlan";
 import { VoiceTry } from "./VoiceTry";
 
-// server/curveballs.py: [kind, button, what the agent should do]
+// server/curveballs.py: [kind, button, what the agent should do]. The first two break a repair the owner said yes to.
+const BREAKS: [string, string, string][] = [
+  ["mechanic_no", "Mechanic says no", "the booked mechanic replies 2: the agent finds another"],
+  [
+    "part_out_of_stock",
+    "Part out of stock",
+    "the demo dealer has run out: the agent finds the same part elsewhere and asks the owner again",
+  ],
+];
 const CURVEBALLS: [string, string, string][] = [
   ["machine_stopped", "Machine stopped", "readings from a stopped machine: the alarm is held, no WhatsApp"],
   [
     "sensor_muted",
     "Sensor muted",
     "no readings arrive: sensor lost, not machine stopped; the owner is asked to check",
-  ],
-  [
-    "mechanic_no",
-    "Mechanic says no",
-    "the booked mechanic replies 2: the agent finds another (after the owner's 1)",
   ],
   [
     "owner_wait",
@@ -36,6 +40,9 @@ const CURVEBALLS: [string, string, string][] = [
 ];
 
 interface Phones {
+  owner_mode?: "real" | "demo" | "none";
+  owner_asks?: { text: string; answers: { say: string; label: string }[] } | null;
+  owner_thread: { dir: "in" | "out"; text: string | null }[];
   mechanic: string | null;
   mechanic_mode?: "real" | "demo" | "none";
   mechanic_thread: { dir: "in" | "out"; text: string | null }[];
@@ -60,29 +67,65 @@ function toB64(file: File): Promise<string> {
   });
 }
 
-function DemoMechanic({ factory, tick }: { factory: string; tick: number }) {
+type Say = (role: "owner" | "mechanic", body: Record<string, unknown>) => Promise<void>;
+
+/** Both phones of Demo mode's factory, read again whenever anything changed, and a way to answer as either. */
+function usePhones(factory: string | null, version: number): [Phones | null, Say, string | null] {
   const [p, setP] = useState<Phones | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const path = factory && `/api/wa/phones?factory=${encodeURIComponent(factory)}`;
   useEffect(() => {
+    if (!path) return;
     let on = true;
-    get<Phones>(`/api/wa/phones?factory=${encodeURIComponent(factory)}`)
+    get<Phones>(path)
       .then((r) => on && setP(r))
       .catch(() => undefined);
     return () => {
       on = false;
     };
-  }, [factory, tick]);
-  if (!p || p.mechanic_mode !== "demo") return null;
-  const job = [...p.mechanic_thread].reverse().find((m) => m.dir === "out" && m.text)?.text;
-  const say = async (body: Record<string, unknown>) => {
+  }, [path, version]);
+  const say: Say = async (role, body) => {
+    if (!path) return;
     setErr(null);
     try {
-      await post("/api/wa/simulate", { role: "mechanic", factory, ...body });
-      setP(await get<Phones>(`/api/wa/phones?factory=${encodeURIComponent(factory)}`));
+      await post("/api/wa/simulate", { role, factory, ...body });
+      setP(await get<Phones>(path));
     } catch (e) {
       setErr((e as Error).message);
     }
   };
+  return [path ? p : null, say, err];
+}
+const lastTo = (thread: Phones["owner_thread"]) =>
+  [...thread].reverse().find((m) => m.dir === "out" && m.text)?.text ?? "";
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
+
+/** The owner of a rehearsal: only when no real phone is the owner. It keeps its place when nothing is asked, so
+ *  the buttons under it do not move away from the presenter's pointer. */
+function DemoOwner({ p, say }: { p: Phones; say: Say }) {
+  if (p.owner_mode !== "demo") return null;
+  const asks = p.owner_asks?.answers ?? [];
+  return (
+    <div className="demo-curveballs">
+      <p className="small">
+        <b>Owner</b> <span className="mono tiny">DEMO PHONE</span>
+        {asks.length > 0 ? ": answer as the owner." : ": nothing to answer now."}
+      </p>
+      <p className="small muted demo-said">{cut(p.owner_asks?.text || lastTo(p.owner_thread), 230)}</p>
+      <div className="row gap wrap demo-asks">
+        {asks.map((a) => (
+          <button key={a.say} className="btn ghost" onClick={() => void say("owner", { text: a.say })}>
+            {a.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DemoMechanic({ p, say }: { p: Phones; say: Say }) {
+  if (p.mechanic_mode !== "demo") return null;
+  const job = lastTo(p.mechanic_thread);
   return (
     <div className="demo-curveballs">
       <p className="small">
@@ -90,7 +133,7 @@ function DemoMechanic({ factory, tick }: { factory: string; tick: number }) {
         is sent to anyone.
       </p>
       <p className="small muted">
-        {job ? `Last to the mechanic: ${job.slice(0, 140)}` : "No job yet: it comes after the owner's 1."}
+        {job ? `Last to the mechanic: ${cut(job, 140)}` : "No job yet: it comes after the owner's 1."}
       </p>
       <div className="row gap wrap">
         {MECH_REPLIES.map(([text, label]) =>
@@ -108,18 +151,22 @@ function DemoMechanic({ factory, tick }: { factory: string; tick: number }) {
                 disabled={!job}
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
-                  if (f) await say({ image_b64: await toB64(f), mime: f.type });
+                  if (f) await say("mechanic", { image_b64: await toB64(f), mime: f.type });
                 }}
               />
             </label>
           ) : (
-            <button key={text} className="btn ghost small" disabled={!job} onClick={() => void say({ text })}>
+            <button
+              key={text}
+              className="btn ghost small"
+              disabled={!job}
+              onClick={() => void say("mechanic", { text })}
+            >
               {label}
             </button>
           ),
         )}
       </div>
-      {err && <p className="small accent">{err}</p>}
     </div>
   );
 }
@@ -135,14 +182,23 @@ function BearingDemo({ state }: { state: State }) {
   const d = state.demo;
   const link = state.whatsapp.link;
   const alert = state.alerts.find((a) => a.machine === (d.machine ?? "A-G1") && a.kind === "alert");
+  const factory = state.machines.find((m) => m.id === (d.machine ?? "A-G1"))?.factory ?? "A";
+  // the replay's clock waits for the repair, and starting again would close it
+  const repairing = !d.on && d.phase.startsWith("repair under way");
+  const busy = d.on || repairing;
+  const visitor = useVisitor(); // the phones are the owner's to read
+  const [phones, say, sayErr] = usePhones(d.machine && !visitor ? factory : null, state.version);
   const [ball, setBall] = useState<string | null>(null);
+  const breaks = useRef<HTMLDivElement>(null);
   const curveball = async (kind: string) => {
     setErr(null);
     try {
       await post(`/api/demo/curveball/${kind}`, {});
-      setBall(
-        `${CURVEBALLS.find((c) => c[0] === kind)?.[1] ?? kind}: sent. The planner trace says how the agent re-planned.`,
-      );
+      const other = CURVEBALLS.find((c) => c[0] === kind);
+      // on a stage the new plan must be in view; in a rehearsal the owner's buttons above it are needed next
+      if (!other && phones?.owner_mode !== "demo")
+        breaks.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      setBall(other ? `${other[1]}: sent. The planner trace says how the agent re-planned.` : null);
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -157,45 +213,52 @@ function BearingDemo({ state }: { state: State }) {
   };
   return (
     <div className="demo">
-      <p className="small">
-        Replays a real bearing failure: <b>NASA IMS test 2, bearing 1</b> (outer race, February 2004), run to
-        destruction over 7 days, played as {state.demo.name ?? "Loom 1"}&rsquo;s motor bearing. When its
-        health score crosses the alarm, the fault-type classifier (trained on CWRU) names the fault from the
-        vibration and the alert goes out on WhatsApp.
-      </p>
-      <label className="small">
-        Judge&rsquo;s WhatsApp number
-        <input
-          className="input"
-          inputMode="tel"
-          placeholder="+91 98xxx xxxxx"
-          value={to}
-          onChange={(e) => setTo(e.target.value)}
-        />
-      </label>
-      <label className="small">
-        Language{" "}
-        <select className="input" value={lang} onChange={(e) => setLang(e.target.value)}>
-          {LANG_GROUPS.map(([group, langs]) => (
-            <optgroup key={group} label={group}>
-              {langs.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.label === l.native ? l.label : `${l.label} (${l.native})`}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
+      {/* set up once: while the demo runs, the screen is for what happens */}
+      <div className="demo" hidden={busy}>
+        <p className="small">
+          Replays a real bearing failure: <b>NASA IMS test 2, bearing 1</b> (outer race, February 2004), run
+          to destruction over 7 days, played as {state.demo.name ?? "Loom 1"}&rsquo;s motor bearing. When its
+          health score crosses the alarm, the fault-type classifier (trained on CWRU) names the fault from the
+          vibration and the alert goes out on WhatsApp.
+        </p>
+        <label className="small">
+          Judge&rsquo;s WhatsApp number
+          <input
+            className="input"
+            inputMode="tel"
+            placeholder="+91 98xxx xxxxx"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+          />
+        </label>
+        <label className="small">
+          Language{" "}
+          <select className="input" value={lang} onChange={(e) => setLang(e.target.value)}>
+            {LANG_GROUPS.map(([group, langs]) => (
+              <optgroup key={group} label={group}>
+                {langs.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label === l.native ? l.label : `${l.label} (${l.native})`}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      </div>
       <div className="row gap">
-        <button className="btn yes" onClick={() => start(true)} disabled={d.on}>
-          {d.on ? "Running…" : `Start Demo mode in ${langName(lang).split(" (")[0]}`}
+        <button className={`btn ${repairing ? "ghost" : "yes"}`} onClick={() => start(true)} disabled={d.on}>
+          {d.on
+            ? "Running…"
+            : repairing
+              ? "Start again"
+              : `Start Demo mode in ${langName(lang).split(" (")[0]}`}
         </button>
         <button className="btn ghost" onClick={() => start(false)} disabled={!d.on}>
           Stop
         </button>
       </div>
-      <p className="small muted">
+      <p className="small muted" hidden={busy}>
         WhatsApp provider: <span className="mono">{state.whatsapp.provider}</span>
         {state.whatsapp.provider === "dry_run" &&
           " (no keys in .env: the message is built and logged, not sent; a Meta test number only reaches numbers registered on it)"}
@@ -221,12 +284,34 @@ function BearingDemo({ state }: { state: State }) {
           {alert && <div>WhatsApp {alertWord(alert)}</div>}
         </div>
       )}
+      {phones && <DemoOwner p={phones} say={say} />}
+      {sayErr && <p className="small accent">{sayErr}</p>}
       {d.machine && (
-        <div className="demo-curveballs">
+        <div className="demo-curveballs" ref={breaks}>
           <p className="small">
-            <b>Curveballs</b> <span className="mono tiny">DEMO</span>: surprises the agent must re-plan
-            around. Nothing here controls a machine; &ldquo;machine stopped&rdquo; only plays readings from a
-            stopped one.
+            <b>Make it go wrong</b> <span className="mono tiny">DEMO</span>: after the owner says 1, break the
+            plan and watch the agent make a new one.
+          </p>
+          <div className="row gap wrap">
+            {BREAKS.map(([kind, label, hint]) => (
+              <button key={kind} className="btn ghost" title={hint} onClick={() => curveball(kind)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {err && <p className="small accent">{err}</p>}
+          <RepairPlan machine={d.machine} version={state.version} always />
+        </div>
+      )}
+      {phones && <DemoMechanic p={phones} say={say} />}
+      {d.machine && (
+        <details className="demo-curveballs">
+          <summary className="small">
+            <b>More surprises</b> <span className="mono tiny">DEMO</span>
+          </summary>
+          <p className="small muted">
+            Nothing here controls a machine; &ldquo;machine stopped&rdquo; only plays readings from a stopped
+            one.
           </p>
           <div className="row gap wrap">
             {CURVEBALLS.map(([kind, label, hint]) => (
@@ -236,20 +321,10 @@ function BearingDemo({ state }: { state: State }) {
             ))}
           </div>
           {ball && <p className="small muted">{ball}</p>}
-        </div>
+        </details>
       )}
-      {d.machine && (
-        <DemoMechanic
-          factory={state.machines.find((m) => m.id === d.machine)?.factory ?? "A"}
-          tick={state.tick}
-        />
-      )}
-      <VoiceTry
-        lang={lang}
-        factory={state.machines.find((m) => m.id === (d.machine ?? "A-G1"))?.factory ?? "A"}
-        dryRun={state.whatsapp.provider === "dry_run"}
-      />
-      {err && <p className="small accent">{err}</p>}
+      <VoiceTry lang={lang} factory={factory} dryRun={state.whatsapp.provider === "dry_run"} />
+      {err && !d.machine && <p className="small accent">{err}</p>}
     </div>
   );
 }

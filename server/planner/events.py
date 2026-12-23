@@ -69,6 +69,7 @@ class EventBus:
         self.listeners: dict[str, list[Handler]] = {}
         self.wake = threading.Event()
         self._draining = threading.Lock()
+        self._busy: set[str] = set()  # events a thread of this process is handling now
 
     def subscribe(self, handler: Handler) -> None:
         self.handlers.append(handler)
@@ -104,9 +105,17 @@ class EventBus:
         """Run every handler on one event; the event ends `handled` or `failed` (with the error)."""
         with self.lock:
             row = self.s.event(ev.idem)
-            if row is None or row["status"] == "handled":
+            if row is None or row["status"] == "handled" or ev.idem in self._busy:
                 return None
+            self._busy.add(ev.idem)
             self.s.set_event(ev.idem, status="running", attempts=row["attempts"] + 1)
+        try:
+            return self._handle(ev)
+        finally:
+            with self.lock:
+                self._busy.discard(ev.idem)
+
+    def _handle(self, ev: Event) -> Any:
         out = None
         try:
             for h in self.handlers if ev.type in TYPES else []:  # a module's own event is not the planner's
@@ -135,7 +144,8 @@ class EventBus:
         try:
             with self.lock:
                 for r in self.s.events(status="running"):  # a restart in the middle of a handler
-                    self.s.set_event(r["idem"], status="pending")
+                    if r["idem"] not in self._busy:
+                        self.s.set_event(r["idem"], status="pending")
             n = 0
             for ev in self.pending(limit):
                 try:
