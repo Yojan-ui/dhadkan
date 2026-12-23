@@ -493,9 +493,12 @@ def answer(live: Any, text: str, lang: str | None = None, context: dict[str, Any
     ]:  # not understood as Hindi: the same letters also write Bhojpuri, Dogri, Haryanvi ...
         if any(r["topic"] != "none" for r in rows):
             break
-        again = _answers(w, text, other, ctx, client, pick, say_in or other)
+        tell = (
+            guesses[0] if langs.clearly(text, guesses[0], other) else other
+        )  # one Sanskrit word in a Hindi question
+        again = _answers(w, text, other, ctx, client, pick, say_in or tell)
         if any(r["topic"] != "none" for r in again[0]):
-            lg, (rows, now, said) = other, again
+            lg, (rows, now, said) = tell, again
     ctx, lg = now, say_in or lg
     good = [r for r in rows if r["topic"] != "none"] or rows[:1]
     first = good[0]

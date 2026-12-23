@@ -371,7 +371,7 @@ class VoiceReplies:
     ) -> dict[str, Any] | None:
         """The owner's voice note `text` (or, engine "typed", their own typed words) on open alert `a`. Returns None when it is not an answer (a question or
         a sound description: the caller takes its usual path)."""
-        from .ask.chat import asks
+        from .ask.chat import asks, may_ask
 
         lang = a["lang"]
         u = understand(text, lang, heard)
@@ -393,7 +393,8 @@ class VoiceReplies:
         tag = "" if typed else "[voice] "
         kw = {"heard": text.strip()[:200], "machine": self._name(mid, lang), "typed": typed}
         pend = self.pending(phone, a["id"])
-        question = asks(text, lang)  # "should I really call him?" is no confirmation
+        # "should I really call him?" is no confirmation, nor is "all is well there, no?"
+        question = asks(text, lang) or may_ask(text, lang)
         intent, when = u["intent"], u["when"] or (pend or {}).get("when_")
         act: str | None = (
             None  # what Dhadkan did: booked | later | asked_book | asked_later | asked_again | ...

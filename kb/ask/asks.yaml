@@ -1,0 +1,39 @@
+# Words that make a sentence a question, per language. Speech has no question mark, and few owners type one, so without
+# these "what is the problem with Loom 4" could be taken for an answer to an open alert (server/ask/chat.py).
+#   sure:  a question wherever it stands (what, why, when, how much, "or not")
+#   maybe: asks, but has other uses too ("का" is "what" in Bhojpuri and "of" in Hindi)
+#   end:   asks when it is the last word ("is it not?"); "-x" is the ending of the last word
+# maybe and end never turn a clear yes or no into a question: server/ask must also be certain what is asked.
+# An entry also matches a longer word that starts with it; "=x" only the word itself. The 27 newer languages are DRAFTS
+# by Claude, not yet read by native speakers.
+hi: {sure: [या नहीं, कि नहीं, ya nahi, ki nahi], end: [ना, न, na]}
+hi_latn: {sure: [ya nahi, ki nahi, या नहीं, कि नहीं], end: [na, ना]}
+mr: {sure: [की नाही, का नाही, ki nahi, ka nahi], end: [का, ना, ka, na]}
+en: {sure: [or not], end: [right, "isnt it"]}
+gu: {sure: [શું, "=કેમ", ક્યારે, ક્યાં, "=કયું", "=કયા", "=કઈ", કેટલ, "=કોણ", "=કોને", કેવી, કેવું, કે નહીં, કે નહિ, shu, kem, kyare, ketl], end: [ને, ખરું, ne]}
+ta: {sure: [என்ன, "=ஏன்", எப்போ, எப்ப, எங்க, "=எது", "=எந்த", எவ்வளவு, எத்தனை, யார், எப்படி, எதுக்கு, enna, eppo, evlo, "=yen", yaar], end: ["-ா", தானே]}
+te: {sure: [ఏమిటి, ఏంటి, ఏమి, "=ఏం", ఎందుక, ఎప్పుడ, ఎక్కడ, "=ఏది", "=ఏ", "=ఎంత", ఎన్ని, ఎవర, ఎలా, enti, emiti, enduku, eppudu, evaru], end: ["-ా"]}
+kn: {sure: [ಏನು, ಏನಾ, ಯಾಕೆ, ಏಕೆ, ಯಾವಾಗ, ಎಲ್ಲಿ, ಯಾವ, ಎಷ್ಟು, ಯಾರ, ಹೇಗೆ, yenu, enu, yaake, yavaga, eshtu, yaaru], end: ["-ಾ", ಅಲ್ವೇ]}
+ml: {sure: [എന്ത, "=എന്ത്", എപ്പോ, എവിടെ, ഏത്, എത്ര, "=ആര്", "=ആരാ", ആരെ, എങ്ങനെ, enthu, entha, eppo, ethra, aaru], end: ["-ോ", അല്ലേ]}
+bn: {sure: ["=কী", "=কি", "=কেন", "=কবে", "=কখন", কোথায়, "=কোন", কোনটা, "=কত", কতটা, কতদিন, "=কে", "=কাকে", কীভাবে, কিভাবে, কটায়, "=কেমন", না বন্ধ, "=keno", "=kobe", "=koto"], maybe: ["=ki"], end: [তো, to]}
+pa: {sure: ["=ਕੀ", ਕਿਉਂ, ਕਦੋਂ, ਕਿੱਥੇ, ਕਿਹੜ, ਕਿੰਨ, ਕੌਣ, "=ਕਿਸ", ਕਿਸਨੂੰ, ਕਿਵੇਂ, ਕਿ ਨਾ, ਜਾਂ ਨਹੀਂ, ਕਿ ਨਹੀਂ, kiven, kadon, kinna], maybe: ["=ki"], end: [ਨਾ, na]}
+or: {sure: ["=କଣ", କାହିଁକି, କେବେ, କେଉଁ, କେତେ, କିଏ, କାହାକୁ, କିପରି, କେମିତି, ନା ନାହିଁ, kahinki, kebe, kete], maybe: ["=କି", "=kana"], end: ["=ତ", ନା, ta]}
+ur: {sure: ["=کیا", کیوں, "=کب", کہاں, "=کون", کونس, کتن, "=کس", "=کیسے", "=کیسی", "=کیسا", یا نہیں, کہ نہیں], end: ["=نا", "=نہ"]}
+as: {sure: ["=কি", "=কিয়", কেতিয়া, "=কত", "=কোন", কোনটো, কিমান, "=কাক", কেনেকৈ, নে নাই, "=kiyo", ketiya, kiman], end: ["-নে", "-নেকি"]}
+ne: {sure: ["=किन", कहिले, "=कहाँ", "=कुन", "=कति", कसलाई, कसरी, के हुन्छ, के भयो, के गर्ने, के छ, कि होइन, कि नाइँ, kina, kahile, kati], maybe: ["=के", "=ke"], end: [नि, हो, होला, ni, ho]}
+sa: {sure: [किम्, कुतः, "=कदा", "=कुत्र", "=कति", कियत, "=कथम्", किमर्थम्], maybe: ["=का", "=कः"], end: ["=वा", खलु]}
+sd: {sure: ["=ڇا", "=ڇو", ڪڏهن, ڪٿي, ڪهڙ, ڪيتر, "=ڪير", ڪنهن کي, ڪيئن, يا نه], end: ["=نه", "=نا"]}
+ks: {sure: ["=کیا", کیاز, کۄتاہ, کوتاہ, کٲژ, "=کُس", "=کتہِ", کتھہٕ], end: ["=نا", چھا]}
+kok: {sure: [कितें, कित्याक, केन्ना, "=खंय", खंयच, कितल, कोण, कशें, काय ना], end: [मू, न्ही]}
+mai: {sure: [किएक, कियैक, कहिया, "=कखन", "=कतय", "=कोन", कतेक, ककरा, कोना, की नहि], maybe: ["=की", "=के"], end: [ने, न, यौ]}
+doi: {sure: ["=केह्", "=केह", "=कदूं", कदूँ, कुत्थै, केह्ड़, किन्न, "=कु'न", "=कुस", जां नेईं], maybe: ["=की", "=कीऽ"], end: [नां, ना]}
+bho: {sure: [काहे, "=कब", कहिया, "=कहाँ", "=कवन", "=कवना", कतना, केतना, केकरा, कइसे, कि ना, कि नाहीं], maybe: ["=का", "=के"], end: [नू, न]}
+raj: {sure: [कांई, "=क्यूं", "=क्यूँ", "=कद", "=कठै", कुणस, कितर, "=कुण", "=कियां", कै नीं, कै कोनी], end: [नीं, नी]}
+hne: {sure: [काबर, "=कब", "=कहाँ", "=कोन", कतका, कतेक, "=काला", कइसे, के नहीं, धन नहीं], maybe: ["=का"], end: [ना, न]}
+bgc: {sure: ["=क्यूँ", "=क्यूं", "=कद", "=कित", कुणस, कोणस, कितण, "=कौण", अक नहीं], maybe: ["=के"], end: [ना, नै]}
+tcy: {sure: [ದಾದ, ದಾಯೆ, "=ಏಪ", "=ಓಲು", "=ಒವು", ಏತ್, "=ಏರ್", ಏರೆನ್, ಎಂಚ], end: ["-ಾ"]}
+brx: {sure: [माब्ला, बबे, बेसेबां, "=सोर", सोरखौ, माबोरै, मानो], maybe: ["=मा"], end: [ना, नामा]}
+mni: {sure: [ꯀꯔꯤ, ꯀꯔꯝ, ꯀꯗꯥꯏ, ꯀꯌꯥ, ꯀꯅꯥ], end: ["-ꯔꯥ"]}
+sat: {sure: [ᱪᱮᱫ, ᱛᱤᱱᱟᱹᱜ, ᱛᱤᱥ, ᱛᱤᱱᱨᱮ, ᱚᱠᱟ, ᱚᱠᱚᱭ], end: [ᱥᱮ]}
+kha: {sure: [aiu, balei, "=lano", shano, kaei, katno, kumno, "=uei", ne em]}
+lus: {sure: ["=eng", "=enge", engvang, engtik, engtin, engzat, "=nge", "=tunge", khawi], end: ["=em", "=maw"]}
