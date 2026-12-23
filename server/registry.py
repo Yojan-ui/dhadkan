@@ -16,6 +16,7 @@ from numpy.typing import ArrayLike
 
 from edge import embed
 from edge.config import EMBED_DIM
+from edge.shared_db import open_db
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS weak_labels (
@@ -32,8 +33,7 @@ IDEM_INDEX = "CREATE UNIQUE INDEX IF NOT EXISTS fingerprints_idem ON fingerprint
 
 
 def connect(path: str | Path) -> sqlite3.Connection:
-    db = sqlite3.connect(path, check_same_thread=False)
-    db.row_factory = sqlite3.Row
+    db = open_db(path)
     db.executescript(SCHEMA)
     for sql in MIGRATIONS:
         with contextlib.suppress(sqlite3.OperationalError):  # column already there

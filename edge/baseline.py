@@ -44,7 +44,6 @@ faults between the two loads were missed (tried on the DCASE pump and fan record
 """
 
 import json
-import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -54,6 +53,7 @@ import numpy as np
 
 from .confirm import CHOSEN, CROSS_CHECK, OperatingStates, agreement
 from .detectors import MIN_ROWS, WIDTH, MachineModel, chosen
+from .shared_db import open_db
 from .summary import S
 
 ASSUMPTIONS = {
@@ -119,8 +119,7 @@ class BaselineStore:
         fusion: str = "mean",
         assumptions: dict[str, float] | None = None,
     ) -> None:
-        self.db = sqlite3.connect(str(path), check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
+        self.db = open_db(path)
         self.db.executescript(SCHEMA)
         cols = {r[1] for r in self.db.execute("PRAGMA table_info(summaries)")}
         if (
