@@ -11,7 +11,7 @@
   Tasks: setup data data-more more-data bearings before-after classifiers false-alarms noise-test which-machine compressor demo-data train results demo demo-ims serve dev
          test lint fmt clean compare rul bench-before bench
          mill mill-pack eval-agent llm-check kb-build ask-build ask-eval
-         kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples voice-reply-eval
+         kb-search demo-agents tunnel live-trial fan-trial voice-models voice-samples voice-reply-eval ask-voice-eval
          tts-eval wa-web lyzr-setup device-key help.  $env:PORT overrides the port (default 8600).
   Exits non-zero when any step fails.
 #>
@@ -174,6 +174,7 @@ switch ($Task) {
     }
     "voice-samples" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.voice_samples") + $Rest) }
     "voice-reply-eval" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.voice_reply_eval") + $Rest) }
+    "ask-voice-eval" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.ask_voice_eval") + $Rest) }
     "tts-eval" { Assert-Venv; Invoke-Native $Py (@("-m", "scripts.tts_eval") + $Rest) }
     "kb-search" { Assert-Venv; Invoke-Native $Py (@("-m", "server.kb", "search") + $Rest) }
     "mill" { Assert-Venv; Invoke-Native $Py @("-m", "server.flourmill", "--auto") }

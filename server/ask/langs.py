@@ -311,6 +311,15 @@ def native(text: str, hint: str | None = None) -> list[str]:
     return [x for x in sorted(langs, key=lambda x: -score[x]) if score[x] > 0]
 
 
+def clearly(text: str, one: str, other: str) -> bool:
+    """Is a text in an Indian script much more likely in language `one` than in `other`, by its words alone?"""
+    s = script(text)
+    if s == "latn" or not {one, other} <= set(SCRIPTS[s][2]):
+        return False
+    score = _share(text, SCRIPTS[s][2])
+    return score[one] >= 1.5 * score[other]
+
+
 @cache
 def _familiar(t: str) -> bool:
     """An English, Hinglish or romanised Marathi word: it says nothing about another language."""

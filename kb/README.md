@@ -23,5 +23,5 @@ search still works, by keywords.
 ## `ask/`: what "Ask Dhadkan" answers from
 
 Notes about Dhadkan itself and more shop notes (`*.md`), checked answers (`cards.yaml`), button texts (`suggest.yaml`), the
-shared words (`lexicon.yaml`), the words and answers of 27 more languages (`langs/`, `cards/`), ways to ask (`phrasings.yaml`), test questions (`eval_*.yaml`) and the built files
+shared words (`lexicon.yaml`), the words and answers of 27 more languages (`langs/`, `cards/`), what makes a sentence a question (`asks.yaml`), ways to ask (`phrasings.yaml`), test questions (`eval_*.yaml`) and the built files
 (`*.npz`). After an edit run `.\dev.ps1 ask-build` (or `make ask-build`). See [docs/ASK.md](../docs/ASK.md).

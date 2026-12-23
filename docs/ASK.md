@@ -59,6 +59,11 @@ anything. On the site the microphone uses the same engines where the server has 
 (in Chrome that sends the recording to Google; the button says who is listening). Where neither can hear a language there
 is no microphone.
 
+Speech has no question mark, and few owners type one. While an alert is open, "is everything fine in the factory today" must
+not pass for a "yes", so `kb/ask/asks.yaml` lists the words and endings that ask, per language. `.\dev.ps1 ask-voice-eval` (or
+`make ask-voice-eval`) speaks questions with this machine's voices, sends them in as WhatsApp voice notes and checks the
+answers; it sends nothing. The voices are a computer's, not owners on a factory floor.
+
 **Hearing the answer.** Every answer has a listen button, and a spoken question is answered aloud. The voice is the natural
 one of [VOICE_NOTES.md](VOICE_NOTES.md) where it is installed (29 languages), else the browser's voice for that language.
 Khasi and Mizo have no voice. On WhatsApp the answer comes as text and, where a voice is installed, as a voice note.
