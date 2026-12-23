@@ -605,22 +605,24 @@ function TopBar({
                 <span className="kpi-label">at risk, next 2 days</span>
               </div>
               <span className="kpi-sep" aria-hidden />
-              <div className="kpi wide">
+              {visit && (
+                <div className="kpi wide">
+                  <span className="kpi-num small-num">{`${repair?.name} · ${visit.who ?? "nobody yet"}`}</span>
+                  <span className="kpi-label">
+                    {visit.who ? `mechanic booked · ${visit.when}` : "looking for a mechanic"}
+                  </span>
+                </div>
+              )}
+              <div className="kpi wide" hidden={!!visit}>
                 <span className="kpi-num small-num">
-                  {visit
-                    ? `${repair?.name} · ${visit.who ?? "nobody yet"}`
-                    : leg
-                      ? `${legMachine?.name ?? leg.machine} · ${legFactory?.name.split(" ")[0] ?? leg.factory}`
-                      : "No visit planned"}
+                  {leg
+                    ? `${legMachine?.name ?? leg.machine} · ${legFactory?.name.split(" ")[0] ?? leg.factory}`
+                    : "No visit planned"}
                 </span>
                 <span className="kpi-label">
-                  {visit
-                    ? visit.who
-                      ? `mechanic booked · ${visit.when}`
-                      : "looking for a mechanic"
-                    : leg
-                      ? `${next ? `${state.route?.technician.split(" ")[0]}'s next stop` : "visit missed"} · ${fmtClock(leg.arrive)}`
-                      : "technician"}
+                  {leg
+                    ? `${next ? `${state.route?.technician.split(" ")[0]}'s next stop` : "visit missed"} · ${fmtClock(leg.arrive)}`
+                    : "technician"}
                 </span>
               </div>
             </>
