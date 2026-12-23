@@ -26,11 +26,17 @@ export function repairSteps(m: Machine, alerts: Alert[]) {
   const yes = mine.some((a) => a.choice === "book");
   const job = Boolean(m.maintenance?.job_booked);
   const fixed = m.maintenance?.last_repair?.outcome ?? null;
+  // the Haan button on this screen answers the alert too, also when no phone number was given
+  const here = !warned && (yes || job);
   const heard = m.status === "alarm" || m.status === "early_match" || m.status === "watch" || warned || job;
   return [
     { label: "Heard it", done: heard, note: heard ? twinWords(m) : "sounds normal" },
-    { label: "Owner told on WhatsApp", done: warned, note: warned ? "in their language" : "" },
-    { label: "Owner said 1 (book)", done: yes || job, note: "" },
+    {
+      label: here ? "Owner told" : "Owner told on WhatsApp",
+      done: warned || here,
+      note: warned ? "in their language" : here ? "on this screen" : "",
+    },
+    { label: here ? "Owner said yes" : "Owner said 1 (book)", done: yes || job, note: "" },
     { label: "Mechanic job sent", done: job, note: job ? "part reserved: MOCK dealer" : "" },
     {
       label: "Repair verified by sound",
@@ -67,7 +73,8 @@ export function Inside({
       on = false;
     };
   }, [m.id, m.status, m.maintenance?.job_booked]);
-  const named = twin?.parts.find((p) => p.health === "fault");
+  // the sound names the fault, not which of two like bearings has it: every part it can be is named
+  const named = (twin?.parts ?? []).filter((p) => p.health === "fault").map((p) => p.name.en);
   const steps = repairSteps(m, alerts);
   const at = steps[0].done ? steps.findIndex((s) => !s.done) : -1; // nothing heard: no step is under way
   return (
@@ -117,8 +124,8 @@ export function Inside({
         </div>
         <div className="inside-block">
           <h4>Diagnosis points at</h4>
-          <p className={named ? "accent" : "muted"}>
-            {named ? named.name.en : (twin?.card_text ?? "no fault named: every part grey")}
+          <p className={named.length ? "accent" : "muted"}>
+            {named.length ? named.join(" or ") : (twin?.card_text ?? "no fault named: every part grey")}
           </p>
           <ul className="inside-parts small">
             {(twin?.parts ?? []).map((p) => (

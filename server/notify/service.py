@@ -301,6 +301,21 @@ class Notifier:
         self.db.commit()
         return {"alert": self.alert(int(row["id"])), "choice": choice}
 
+    def answered_on_screen(self, phone: str, text: str) -> bool:
+        """True once: this phone's last alert was answered on a screen, not from the phone. Its next bare "1" may be
+        a late answer to that alert, so nothing else may take it as a yes (server/modules/replies.py)."""
+        digits = "".join(c for c in phone if c.isdigit())
+        row = next(
+            (r for r in self.db.execute("SELECT * FROM alerts WHERE kind='alert' ORDER BY id DESC LIMIT 20")
+             if r["to_phone"] and "".join(c for c in r["to_phone"] if c.isdigit()) == digits),
+            None,
+        )  # fmt: skip
+        if row is None or row["reply"] is None or row["last_reply"] is not None:
+            return False
+        self.db.execute("UPDATE alerts SET last_reply=? WHERE id=?", (text, row["id"]))
+        self.db.commit()
+        return True
+
     # -- escalation ---------------------------------------------------------
     def escalate(
         self, contact_for: Callable[[str], tuple[str | None, str]], text_for: Callable[[sqlite3.Row], str]

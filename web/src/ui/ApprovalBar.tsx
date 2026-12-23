@@ -12,6 +12,24 @@ const WORDS: Record<string, [string, string, string, string]> = {
   mr: ["हो", "Ho", "नाही", "Nahi"],
   en: ["Yes", "", "No", ""],
 };
+/** Sends the owner's word. While it is on its way (seconds, on a small server) and when it fails, the card says so. */
+function useAnswer(msg: Message | undefined) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const answer = async (word: string) => {
+    if (!msg) return;
+    setBusy(true);
+    setFailed(null);
+    try {
+      await post("/api/reply", { message_id: msg.id, reply: word });
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : "no answer from the server");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, answer, said: busy ? "Sending the answer…" : failed && `Not sent: ${failed}` };
+}
 const LANG = Object.fromEntries(LANG_LIST.map((l) => [l.code, l.label])) as Record<string, string>;
 
 export function ApprovalBar({
@@ -34,20 +52,10 @@ export function ApprovalBar({
   const hot = (m: Message) => (machines.find((x) => x.id === m.machine)?.status === "early_match" ? 0 : 1);
   const open = messages.filter((m) => m.approved === null).sort((a, b) => hot(a) - hot(b) || a.id - b.id);
   const last = [...messages].reverse().find((m) => m.approved !== null);
-  const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState(0);
   const [folded, setFolded] = useState(true);
   const msg = open[Math.min(shown, open.length - 1)];
-
-  const answer = async (word: string) => {
-    if (!msg) return;
-    setBusy(true);
-    try {
-      await post("/api/reply", { message_id: msg.id, reply: word });
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, answer, said } = useAnswer(msg);
 
   const f = msg && factories.find((x) => x.id === msg.factory);
   const mc = msg && machines.find((x) => x.id === msg.machine);
@@ -77,13 +85,11 @@ export function ApprovalBar({
                 · {Math.min(shown, open.length - 1) + 1} of {open.length}
               </span>
             )}
-            {leg && (
+            {mc && (
               <span className="mono">
                 {" "}
-                · {mc?.name}{" "}
-                {leg.passed
-                  ? `visit missed, was ${fmtClock(leg.arrive)}`
-                  : `on route, ETA ${fmtClock(leg.arrive)}`}
+                · {mc.name}
+                {leg && !leg.passed && `, visit ${fmtClock(leg.arrive)}`}
               </span>
             )}
           </div>
@@ -117,7 +123,11 @@ export function ApprovalBar({
               </button>
             )}
           </div>
-          {msg.reply && <div className="small muted">Reply "{msg.reply}" was unclear; asking again.</div>}
+          {said ? (
+            <div className="small muted">{said}</div>
+          ) : (
+            msg.reply && <div className="small muted">Reply "{msg.reply}" was unclear; asking again.</div>
+          )}
         </anim.div>
       ) : last ? (
         <anim.div
@@ -128,7 +138,8 @@ export function ApprovalBar({
         >
           <span className="small mono muted">
             {factories.find((x) => x.id === last.factory)?.owner} replied "{last.reply}" ·{" "}
-            {last.approved ? `visit booked (${last.visit_day})` : "no visit"} · {last.machine}
+            {last.approved ? `visit booked (${last.visit_day})` : "no visit"} ·{" "}
+            {machines.find((x) => x.id === last.machine)?.name ?? last.machine}
           </span>
         </anim.div>
       ) : null}
@@ -151,7 +162,7 @@ export function ApprovalCard({
   const mine = messages.filter((x) => x.machine === machine.id);
   const msg = mine.find((x) => x.approved === null);
   const last = [...mine].reverse().find((x) => x.approved !== null);
-  const [busy, setBusy] = useState(false);
+  const { busy, answer, said } = useAnswer(msg);
   if (!msg && !last) return null;
   const f = factories.find((x) => x.id === machine.factory);
   const leg = route?.legs.find((l) => l.machine === machine.id);
@@ -164,20 +175,11 @@ export function ApprovalCard({
     );
   if (!msg) return null;
   const w = WORDS[msg.language] ?? WORDS.en;
-  const answer = async (word: string) => {
-    setBusy(true);
-    try {
-      await post("/api/reply", { message_id: msg.id, reply: word });
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <section className="ac" role="region" aria-label="owner approval">
       <div className="small muted mono">
         Visit request to {f?.owner} · {LANG[msg.language] ?? msg.language}
-        {leg &&
-          (leg.passed ? ` · visit missed, was ${fmtClock(leg.arrive)}` : ` · ETA ${fmtClock(leg.arrive)}`)}
+        {leg && !leg.passed && ` · visit ${fmtClock(leg.arrive)}`}
       </div>
       <p className="ac-msg" lang={msg.language}>
         {msg.body}
@@ -195,7 +197,8 @@ export function ApprovalCard({
       </div>
       {msg.reply && <p className="small muted">Reply &ldquo;{msg.reply}&rdquo; was unclear; asking again.</p>}
       <p className="small muted">
-        These buttons stand in for the owner&rsquo;s answer. On WhatsApp the same booking is a reply of 1.
+        {said ||
+          "These buttons stand in for the owner’s answer. On WhatsApp the same booking is a reply of 1."}
       </p>
     </section>
   );

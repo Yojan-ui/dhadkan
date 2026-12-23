@@ -185,8 +185,13 @@ export function MachineGroups({
     <>
       {state.tick < 0 ? (
         <p className="small muted pad">
-          No readings yet. Open <b>Demo mode</b> and start the 14-day story (or press <b>D</b>): it records 14
-          days, then plays live with a fault on {meta.fault_machine} at 0:40.
+          {state.demo.on || state.replay.on ? (
+            "The demo is starting. The first readings will show here in a moment."
+          ) : (
+            <>
+              No readings yet. Open <b>Demo mode</b> and press Start.
+            </>
+          )}
         </p>
       ) : (
         groups.every((g) => g.quiet) && (

@@ -19,7 +19,7 @@ import {
 } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
-import { post, usePlant, type Machine, type Meta, type State } from "../api";
+import { usePlant, type Machine, type Meta, type State } from "../api";
 import { C, inr, twinState, twinWords } from "../theme";
 import { CameraRig, type Goal, type View } from "./CameraRig";
 import { ArcLabels, Contagion, arcMaterial, useArcs } from "./Contagion";
@@ -53,6 +53,10 @@ interface Props {
   hover: string | null;
   onHover: (id: string | null) => void;
   onView: (v: View) => void;
+  /** open the Demo mode panel (the walkthrough's button) */
+  onDemo?: () => void;
+  /** told when the inside view opens and closes: a phone has no room for it and the machine's panel at once */
+  onInside?: (open: boolean) => void;
   /** phones: no shadows, post-processing or dust, a lower pixel ratio, and fewer labels */
   lite?: boolean;
   /** fingers, not a mouse: bigger turns and shorter button words */
@@ -205,6 +209,8 @@ export default function Scene({
   hover,
   onHover,
   onView,
+  onDemo,
+  onInside,
   lite = false,
   touch = false,
 }: Props) {
@@ -291,6 +297,7 @@ export default function Scene({
     if (view.kind !== "machine") setInside(false);
     else if (view.close && tour === null) setInside(true); // double click opens the machine up
   }, [view, tour]);
+  useEffect(() => onInside?.(inside), [inside, onInside]);
   const showLinks = step ? Boolean(step.connections) : connections;
   const focus = step?.focus ? step.focus(ctx) : selected;
   const cascade = plantData && focus && showLinks ? (plantData.cascade[focus] ?? null) : null;
@@ -488,10 +495,10 @@ export default function Scene({
         {alerting.map((m) => (
           <Label key={`alert-${m.id}`} at={pos[m.id].clone().setY(pos[m.id].y + TOP[m.shape] + 0.55)} occlude>
             {/* the name, and a countdown when there is one: the list and the panel say the rest */}
-            <div className="alert-tag">
+            <button className="alert-tag" onClick={() => pick(m.id)}>
               {m.name}
               {daysShort(m) && <span className="mono"> · {daysShort(m)}</span>}
-            </div>
+            </button>
           </Label>
         ))}
         {machines.map((m) => {
@@ -501,20 +508,30 @@ export default function Scene({
           const inShed = view.kind === "shed" && view.factory === m.factory;
           const focus = m.id === selected || m.id === hover;
           // phones: only the picked machine's tag in the whole-factory view, so the small screen stays readable
-          const show =
-            focus || inShed || (!lite && view.kind === "cluster" && (st === "watch" || st === "offline"));
-          if (!show || alerting.some((a) => a.id === m.id)) return null; // alerting machines have their own tag
+          const own = inShed || (!lite && view.kind === "cluster" && (st === "watch" || st === "offline"));
+          if (!(focus || own) || alerting.some((a) => a.id === m.id)) return null; // alerting machines have their own tag
+          const words = (
+            <>
+              <b>{m.name}</b>
+              {(focus || inShed) && <> · {twinWords(m)}</>}
+              {m.operating?.simulated && <span className="mtag-sim"> · demo</span>}
+            </>
+          );
+          const look = `mtag mtag-${st} ${focus ? "mtag-focus" : ""}`;
           return (
             <Label
               key={`tag-${m.id}`}
               at={p.clone().setY(p.y + TOP[m.shape] + 0.3)}
               occlude={!focus && st === "normal"}
             >
-              <div className={`mtag mtag-${st} ${focus ? "mtag-focus" : ""}`}>
-                <b>{m.name}</b>
-                {(focus || inShed) && <> · {twinWords(m)}</>}
-                {m.operating?.simulated && <span className="mtag-sim"> · demo</span>}
-              </div>
+              {/* a tag that is only there while the pointer is on its machine must not catch the pointer itself */}
+              {own ? (
+                <button className={look} onClick={() => pick(m.id)}>
+                  {words}
+                </button>
+              ) : (
+                <div className={look}>{words}</div>
+              )}
             </Label>
           );
         })}
@@ -623,9 +640,12 @@ export default function Scene({
       {tour !== null && (
         <Tour
           step={tour}
-          demoOn={state.replay.on}
+          demoOn={state.replay.on || state.demo.on || !onDemo}
           onStep={goStep}
-          onDemo={() => post("/api/replay", { on: true })}
+          onDemo={() => {
+            endTour();
+            onDemo?.();
+          }}
           onEnd={endTour}
         />
       )}

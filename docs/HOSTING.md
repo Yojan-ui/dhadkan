@@ -133,3 +133,7 @@ docker run -p 8600:8600 dhadkan               # then open http://127.0.0.1:8600
 ```
 
 Without the clips the site still runs; the machines other than Loom 4 then show "no readings".
+
+The build also scores every clip once (`python -m server.clip_scores`), so a small host replays them without running
+the sound models again. On a tenth of a processor, like the free plan's, Demo mode then reaches its alert in
+under two minutes (measured on a test machine held to that, one page open); before, the first 15 readings took minutes.

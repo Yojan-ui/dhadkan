@@ -1,4 +1,4 @@
-// Scrub back through a machine's last 14 days. The 3D machine, waterfall and numbers follow.
+// Scrub back through a machine's last days (14 at most). The 3D machine, waterfall and numbers follow.
 import type { History } from "../api";
 import { C, fmtClock } from "../theme";
 
@@ -105,7 +105,7 @@ export function TimeMachine({
       />
       <div className="row gap small">
         <button className="btn ghost" onClick={onPlay} aria-pressed={playing}>
-          {playing ? "Pause" : "Play 14 days"}
+          {playing ? "Pause" : days > 1 ? `Play ${days} days` : "Play"}
         </button>
         <button className="btn ghost" onClick={onLive} disabled={idx === null}>
           Back to live

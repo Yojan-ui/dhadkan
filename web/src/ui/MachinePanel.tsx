@@ -9,6 +9,7 @@ import {
   inr,
   mechanicLine,
   SHAPE_WORD,
+  isBearingRun,
   sourceWord,
   STATUS_WORD,
   timesAlarm,
@@ -66,6 +67,7 @@ export function MachinePanel({
   alerts,
   tick,
   onAsk,
+  onInside,
 }: {
   m: Machine;
   meta: Meta;
@@ -82,6 +84,8 @@ export function MachinePanel({
   tick: number;
   /** a question typed here opens the chat with this machine in mind */
   onAsk: (text: string) => void;
+  /** phones: open this machine up in the 3D view, from the list too */
+  onInside?: () => void;
 }) {
   const f = meta.factories.find((x) => x.id === m.factory) as Factory;
   const frame = useFrame()[m.id];
@@ -158,6 +162,12 @@ export function MachinePanel({
       {!past && <ApprovalCard machine={m} messages={messages} factories={meta.factories} route={route} />}
 
       {!past && <AskLine label={`Ask about ${m.name}`} onAsk={onAsk} />}
+
+      {onInside && !past && (
+        <button className="btn ghost p-inside" onClick={onInside}>
+          Look inside {m.name}
+        </button>
+      )}
 
       <Tabs label={`${m.name}: what to show`} tabs={TABS} value={tab} onChange={setTab} />
 
@@ -286,7 +296,8 @@ export function MachinePanel({
           </table>
           <p className="small muted">
             Recording: {sourceWord(m)}.{" "}
-            {head && (
+            {/* the bearing run is scored by its own model (edge/ims.py), so the sound model's figure is not its */}
+            {head && !isBearingRun(m) && (
               <>
                 The {m.type} model scored AUC <span className="mono">{head.auc.toFixed(3)}</span>, pAUC{" "}
                 <span className="mono">{head.pauc.toFixed(3)}</span> on held-out clips

@@ -111,6 +111,46 @@ def test_owner_1_runs_the_whole_repair_and_writes_the_khata(world):
     assert {m: live.c.mode(m) for m in live.c.machines} == modes, "nothing in the loop touches a machine"
 
 
+def visit_request(live):
+    return live.c.db.execute(
+        "SELECT id FROM messages WHERE ask LIKE 'A-G1|%' ORDER BY id DESC LIMIT 1"
+    ).fetchone()["id"]
+
+
+def test_haan_on_the_screen_does_what_a_1_on_whatsapp_does(world):
+    app, client, live, _ = world
+    live.demo["hold"] = False
+    msg = visit_request(live)
+    r = client.post("/api/reply", json={"message_id": msg, "reply": "हाँ"})
+    assert r.json() == {"approved": True}
+    cases = client.get("/api/repair-loop/cases").json()
+    assert [c["machine"] for c in cases] == ["A-G1"]
+    jobs = timeline(client, cases[0]["id"])["jobs"]
+    assert len(jobs) == 1 and jobs[0]["status"] == "sent", "the mechanic has the job"
+    assert live.demo["hold"] is True, "the replay's clock waits for the repair"
+    alert = next(a for a in client.get("/api/state").json()["alerts"] if a["kind"] == "alert")
+    assert alert["choice"] == "book", "the list says the owner replied"
+
+    client.post("/api/reply", json={"message_id": msg, "reply": "हाँ"})  # pressed twice
+    owner(client, "1")  # and a late 1 from the owner's phone
+    assert len(client.get("/api/repair-loop/cases").json()) == 1
+    assert len(timeline(client, cases[0]["id"])["jobs"]) == 1, "nobody is booked twice"
+    assert timeline(client, cases[0]["id"])["orders"] == [], "a late 1 to the alert does not buy the part"
+    q = app.state.brain.modules.replies.open_for(OWNER_A)[0]
+    assert q["ref"] in to_owner(live)[-1], "the owner is asked for the part's code instead"
+    owner(client, f"1 {q['ref']}")
+    assert len(timeline(client, cases[0]["id"])["orders"]) == 1
+
+
+def test_nahi_on_the_screen_books_nothing(world):
+    _app, client, live, _ = world
+    live.demo["hold"] = False
+    r = client.post("/api/reply", json={"message_id": visit_request(live), "reply": "नहीं"})
+    assert r.json() == {"approved": False}
+    assert not live.demo["hold"] and client.get("/api/repair-loop/cases").json() == []
+    assert not [a for a in live.alerts.notifier.recent(200) if a["kind"] == "job"]
+
+
 def test_no_part_is_ordered_without_the_owners_coded_yes(world):
     app, client, _live, _ = world
     owner(client, "1")

@@ -249,7 +249,11 @@ class Tools:
         f = self.c.factories[m["factory"]]
         rank = next(r for r in self.get_risk_ranking() if r["machine_id"] == machine_id)
         reg = rank["registry"] or {}
-        lang = f["language"]
+        lang = self.c.card_lang.get(machine_id) or f["language"]
+        if (
+            lang not in alerts.FAULT
+        ):  # the card is written in Hindi, Marathi or English; WhatsApp speaks them all
+            lang = f["language"]
         local = lang in ("hi", "mr")
         tech = self.c.cfg["technician"]
         area = reg.get("from_area_local" if local else "from_area", "")

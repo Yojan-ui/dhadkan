@@ -1,6 +1,6 @@
 // Colours, and the few rules that turn a reading into words a mechanic would use.
 import { useEffect, useState } from "react";
-import type { Factory, Machine } from "./api";
+import type { Factory, Leg, Machine, Message, Route } from "./api";
 
 export const C = {
   bg: "#000000",
@@ -99,8 +99,12 @@ export const SHAPE_WORD: Record<string, string> = {
   mill: "flour mill",
 };
 
+/** Demo mode's bearing: a real NASA recording played as this machine's motor bearing. */
+export const isBearingRun = (m: Machine) => m.source.startsWith("ims/");
+
 export function sourceWord(m: Machine) {
   const [t, u] = m.source.split("/");
+  if (isBearingRun(m)) return `NASA IMS test 2, bearing 1 (played as ${m.name}'s motor bearing)`;
   if (t === "gearbox")
     return `MIMII DUE gearbox ${u.replace("section_", "section ")} (stands in for the ${SHAPE_WORD[m.shape]}'s gear drive)`;
   return `MIMII ${t} ${u.replace("_", " ")}`;
@@ -119,6 +123,42 @@ export function dayRange(low: number | null | undefined, high: number | null | u
   if (low == null) return "";
   if (high == null) return `>${low}${unit}`;
   return high <= 0.5 ? "today" : `${low}–${high}${unit}`;
+}
+
+/** The owner's answer to the latest visit request for this machine; null when nobody was asked. */
+export function answerFor(messages: Pick<Message, "machine" | "approved">[], machine: string) {
+  const m = messages.filter((x) => x.machine === machine).at(-1);
+  return m ? (m.approved === null ? "asked" : m.approved ? "yes" : "no") : null;
+}
+
+/** The one visit the top bar names, in words; null: no visit planned. A visit nobody has said yes to is a question,
+ * never a "missed" visit: Demo mode's clock runs a day in seconds, so its time goes by before anyone can answer. */
+export function topVisit(
+  route: Route | null,
+  messages: Pick<Message, "machine" | "approved">[],
+  machines: Pick<Machine, "id" | "status">[],
+): { machine: string; factory: string; words: string } | null {
+  if (!route) return null;
+  const said = (l: Leg) => answerFor(messages, l.machine);
+  const wrong = (l: Leg) =>
+    ["alarm", "early_match", "watch"].includes(machines.find((m) => m.id === l.machine)?.status ?? "");
+  const leg =
+    route.legs.find((l) => !l.passed && said(l) !== "no") ??
+    route.legs.find((l) => said(l) === "asked") ??
+    route.legs.find((l) => said(l) === "yes" && wrong(l)); // booked, and the machine still needs it
+  if (!leg) return null;
+  const now = said(leg);
+  const word =
+    now === "asked"
+      ? "waiting for the owner's yes"
+      : now === "yes"
+        ? "visit booked"
+        : `${route.technician.split(" ")[0]}'s next stop`;
+  return {
+    machine: leg.machine,
+    factory: leg.factory,
+    words: leg.passed || now === "asked" ? word : `${word} · ${fmtClock(leg.arrive)}`,
+  };
 }
 
 export function fmtT(s: number | null | undefined) {

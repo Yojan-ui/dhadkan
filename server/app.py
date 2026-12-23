@@ -18,6 +18,7 @@ rules agent once B-F1 matches (or after 20 readings).
 
 import asyncio
 import base64
+import copy
 import hashlib
 import io
 import json
@@ -161,6 +162,7 @@ class Live:
         self._ims_saved: dict[str, Any] | None = None
         self._ims_names: dict[str, dict[str, Any]] = {}
         self.cache = {}  # machine -> analysis of its latest reading
+        self._ranked: tuple[Any, list[dict[str, Any]]] | None = None  # see ranking()
         self._readings: dict[tuple[str, int], dict[str, Any]] = {}  # rebuilt past readings (LRU-ish)
         self._explained: dict[tuple[str, int], dict[str, Any]] = {}
         self.tick = -1  # tick of the cached analysis (read by the stream without the DB)
@@ -191,12 +193,22 @@ class Live:
                 plan = self.c.plan()
             played = self.c.play(plan)
             views = {
-                mid: slices(audio, r, self.c.model(self.c.machines[mid]["type"]))
-                for mid, (_, audio, r) in played.items()
+                mid: self._view(mid, clip, plan["modes"][mid][0], audio, r)
+                for mid, (clip, audio, r) in played.items()
             }
             with self.lock:
                 self.c.save(plan, played)
             return views
+
+    def _view(self, mid: str, clip: str, mode: str, audio: np.ndarray, r: dict[str, Any]) -> dict[str, Any]:
+        """slices(), and on a small server once per clip: the same sound always looks the same."""
+        em, key = self.c.model(self.c.machines[mid]["type"]), self.c.clip_key(mid, clip, mode)
+        if key is None:
+            return slices(audio, r, em)
+        if key not in self.c.clip_views:
+            self.c.clip_views[key] = json.dumps(slices(audio, r, em))
+        view: dict[str, Any] = json.loads(self.c.clip_views[key])
+        return view
 
     def _analyse(self, views: dict[str, dict[str, Any]] | None = None) -> None:
         """Per-slice view of the latest reading. `views`: the ones _reading() made."""
@@ -223,8 +235,14 @@ class Live:
 
     # -- state ----------------------------------------------------------------
     def ranking(self) -> list[dict[str, Any]]:
+        """Every machine's risk, worst first. One reading asks for it half a dozen times (the screen, the messages, the
+        planner), so it is worked out once per change; the caller gets a copy of its own."""
         with self.lock:
-            return agent.Tools(self.c, "view", "live").get_risk_ranking() if self.c.tick_no() >= 0 else []
+            now = self.c.changes()
+            if self._ranked is None or self._ranked[0] != now:
+                rows = agent.Tools(self.c, "view", "live").get_risk_ranking() if self.c.tick_no() >= 0 else []
+                self._ranked = (now, rows)
+            return copy.deepcopy(self._ranked[1])
 
     def event(self, kind: str, **data_: Any) -> None:
         with self.lock:
@@ -955,6 +973,7 @@ class Live:
         self._ims_names = {}
         self.alerts.contact_override.clear()
         self.alerts.lang_override.clear()
+        self.c.card_lang.clear()
         self.alerts.classified.clear()
 
     async def run_ims_demo(
@@ -998,7 +1017,7 @@ class Live:
             if to:
                 self.alerts.contact_override[mid] = to
             if lang:
-                self.alerts.lang_override[mid] = lang
+                self.alerts.lang_override[mid] = self.c.card_lang[mid] = lang
         self.demo.update(
             on=True,
             hold=False,
@@ -1359,7 +1378,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
 
     @app.post("/api/reply", dependencies=[Depends(auth.owner)])
     def reply(body: ReplyIn) -> dict[str, Any]:
-        return live.reply(body.message_id, body.reply)
+        return live.alerts.on_screen(body.message_id, body.reply)
 
     @app.post("/api/reset", dependencies=[Depends(auth.owner)])
     def reset() -> dict[str, Any]:

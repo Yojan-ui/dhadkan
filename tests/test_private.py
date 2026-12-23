@@ -52,6 +52,12 @@ def test_other_figures_are_left_alone(text):
     assert private.hide(text) == text
 
 
+@pytest.mark.parametrize("gap", ["\n", "\t", "\r\n"])
+def test_a_number_that_starts_a_line_is_hidden_in_a_json_answer_too(gap):
+    body = json.dumps({"text": f"Mistri:{gap}9876543210"}).encode()
+    assert json.loads(private.hide_body(body, "application/json")) == {"text": f"Mistri:{gap}…210"}
+
+
 def test_numbers_in_json_are_hidden_in_texts_and_field_names_but_readings_stay():
     got = private.hide(
         {NUMBER: [{"t": f"call {NUMBER}"}], "ts": 9876543210, "risk": 0.5, "ok": True, "none": None}
