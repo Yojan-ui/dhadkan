@@ -1,0 +1,242 @@
+"""Put right what speech-to-text gets wrong about the few words a workshop turns on.
+
+A recogniser knows a language, not this shed: "Loom 4" comes back as "लूमचार", "लूंग चाल" or "லூம் நாளுக்கு" ("loom, for a
+day") and "bearing" as "ஸ்பேரிங்". `mend` puts the word back only where the place or the sound leaves little doubt: a
+machine's name needs a number beside it, that number must sound almost like the one put in its place, and a part's name
+must be a word nobody knows. "लूम दाल" (loom, lentils) stays as heard, and the owner is asked. Only spoken messages pass
+here. The answer names its machine, so a wrong guess shows.
+"""
+
+import re
+import unicodedata
+from functools import cache
+
+from . import langs, words
+from .reader import _Reader, _starts
+
+PARTS = ("bearing", "grease", "belt", "motor", "mechanic", "warranty")
+SIGNS = {"sound", "shake", "hot", "smell", "slip", "rising", "sure"}  # what an owner notices about a machine
+ALIKE = 0.84  # of the sound, 0 to 1, for a part's name: "spering" and "pering" are at 0.86
+SAME = 0.88  # for a short word such as a number: "cal" and "car" are at 0.9, "nan" and "nal" at 0.87
+# what is left of a machine's name when it is heard badly
+_NAME = {
+    "loom": re.compile(r"[ln]+[uo]+[nm]+[gbk]*a?"),
+    "pump": re.compile(r"[pbf]+[aou]+[nm]+[pbfk]+a?"),
+}
+# "Loom four": English numbers are said in every language and written in its letters (फोर, ஃபோர்)
+_ENGLISH = {"wan": 1, "tu": 2, "tri": 3, "por": 4, "for": 4, "paiw": 5, "faiw": 5, "siks": 6, "sewan": 7, "et": 8, "nain": 9, "ten": 10}  # fmt: skip
+# letters that ears take for one another, and how far apart they are (0 to 1)
+_NEAR = [("nm", 0.3), ("lrd", 0.3), ("ln", 0.4), ("kg", 0.2), ("td", 0.2), ("pbfw", 0.3), ("cjs", 0.3), ("cdt", 0.5), ("ou", 0.2), ("ei", 0.2)]  # fmt: skip
+_VOWELS = "aeiou"
+# what follows "चाल" where it means "runs" (Rajasthani "चाल रियो है"), not "चार"
+_RUNS = re.compile(r"r[aeiy]|lag[aeiou]?$|sak|na|ni|h[aeo]|ch|t[aeiou]$")
+_SOUTH = ("ta", "te", "kn", "ml", "tcy")  # elsewhere the numbers of Hindi are also said
+
+
+def _sound(word: str) -> str:
+    """Rough English letters with what ears mix up made one: long and short, l and its retroflex kin, aspirates."""
+    r = word.lower() if word.isascii() else langs.latin(word)
+    r = re.sub(r"(?<=[kgcjtdpb])h", "", r).translate(str.maketrans("vz", "wj"))
+    return re.sub(r"(.)\1+", r"\1", r)
+
+
+def _long_a(word: str) -> bool:
+    """A long "a" is written in it: "चाल" may be "चार" (four), but "चल" is "runs"."""
+    return any(c in "اآᱟꯥ" or (0x0900 <= ord(c) < 0x0D80 and (ord(c) & 0x7F) == 0x3E) for c in word)
+
+
+def _step(a: str, b: str) -> float:
+    if a == b:
+        return 0.0
+    both = 0.5 if a in _VOWELS and b in _VOWELS else 1.0
+    return min([both, *(c for group, c in _NEAR if a in group and b in group)])
+
+
+def _drop(a: str) -> float:
+    return 0.4 if a in _VOWELS + "hyw" else 1.0
+
+
+@cache
+def alike(a: str, b: str) -> float:
+    """How much two sounds are the same, 0 to 1: an edit distance where l for r costs less than k for r."""
+    row = [0.0]
+    for y in b:
+        row.append(row[-1] + _drop(y))
+    for x in a:
+        now = [row[0] + _drop(x)]
+        for j, y in enumerate(b):
+            now.append(min(row[j] + _step(x, y), row[j + 1] + _drop(x), now[j] + _drop(y)))
+        row = now
+    return 1 - row[-1] / max(len(a), len(b), 1)
+
+
+@cache
+def _parts(lang: str) -> tuple[tuple[str, str], ...]:
+    """(sound, spelling) of the parts' names in this language, in its own script."""
+    own = [(w, cs) for f in langs.family(lang) for w, cs in f.exact.items()]
+    if lang in langs.BASE:
+        own = [(w, cs) for w, cs in words.lexicon()[1] if langs.script(w) == "deva"]
+    names = [w for w, cs in own if cs & set(PARTS)]
+    names += [
+        w for f in langs.family(lang) for w, k in f.kinds if k == "blower" and langs.loan(w) == "blower"
+    ]
+    return tuple((s, w) for w in names if not w.isascii() and len(s := _sound(w)) >= 5)
+
+
+@cache
+def _homophones(lang: str) -> dict[str, str]:
+    """sound -> the word for a machine's trouble that is written with another letter of the same sound: "சட்டம்" (law) for
+    "சத்தம்" (noise). Only these: "மழை" (rain) must not become "மாலை" (evening)."""
+    out: dict[str, set[str]] = {}
+    for f in langs.family(lang)[:1]:
+        for w, cs in f.exact.items():
+            if not w.isascii() and cs & SIGNS and len(s := _sound(w)) >= 4:
+                out.setdefault(s, set()).add(w)
+    return {
+        s: min(ws)
+        for s, ws in out.items()
+        if len({f.exact[w] for w in ws for f in langs.family(lang)[:1]}) == 1
+    }
+
+
+@cache
+def _numbers(lang: str) -> tuple[tuple[str, int], ...]:
+    """(sound, number) of one to ten, longest first."""
+    said = (
+        {}
+        if lang in _SOUTH
+        else {w: n for w, n in words.ONES.items() if lang in langs.BASE or not w.isascii()}
+    )
+    for f in reversed(langs.family(lang)):
+        said |= f.numbers
+    return tuple(
+        sorted(
+            {(_sound(w), n) for w, n in said.items() if len(_sound(w)) >= 3}, key=lambda x: (-len(x[0]), x)
+        )
+    )
+
+
+@cache
+def _spellings(lang: str, kind: str) -> tuple[str, ...]:
+    own = tuple(w for f in langs.family(lang) for w, k in f.kinds if k == kind)
+    return own or tuple(w for w in words.KINDS[kind] if not w.isascii())
+
+
+def _count(r: str, lang: str, word: str, nxt: str) -> int | None:
+    """The number a sound stands for: as it is said here or in English, with an ending, or nearly so."""
+    if n := _ENGLISH.get(r):
+        return n
+    sure = [n for s, n in _numbers(lang) if r == s or (len(r) >= 4 and r.startswith(s))]
+    if sure:
+        return sure[0]
+    if len(r) < 3 or (r[0] == "c" and (not _long_a(word) or _RUNS.match(langs.latin(nxt)))):
+        return None
+    best: dict[int, float] = {}
+    for s, n in _numbers(lang):
+        cut = r[: len(s)] if len(s) >= 4 and len(r) > len(s) + 1 else r  # "malu" of "malukku": நாலுக்கு
+        best[n] = max(best.get(n, 0.0), alike(cut, s))
+    top = sorted(best, key=lambda n: -best[n])[:2]
+    clear = len(top) < 2 or best[top[0]] - best[top[1]] >= 0.05
+    return top[0] if top and best[top[0]] >= SAME and clear else None
+
+
+class _Mender:
+    def __init__(self, text: str, lang: str) -> None:
+        self.q, self.lang = _Reader(text, lang), lang
+        self.unit = words.day_words()[2]
+
+    def known(self, t: str) -> bool:
+        """A word with a meaning, or a small word of the language."""
+        if self.lang in langs.BASE:
+            return bool(words.lookup(t)) or t in words.stops()
+        return self.q.meaning(t) is not None
+
+    def sure(self, t: str) -> bool:
+        """Listed for this language letter by letter."""
+        return any(t in f.exact or t in f.small for f in self.q.fam)
+
+    def day(self, i: int) -> bool:
+        t, (wd, rel, _) = self.q.at(i), words.day_words()
+        if t in wd or t in rel or self.q.daily(i):
+            return True
+        return any(t in f.tomorrow or any(_starts(t, ph[0]) for ph, _ in f.days) for f in self.q.fam)
+
+    def number(self, i: int) -> int | None:
+        """The machine's number at this place, if that is what the word can be."""
+        t = self.q.at(i)
+        if not t or self.day(i) or (t.isascii() and not t.isdigit()):
+            return None
+        after = self.q.unit(self.q.at(i + 1)) is not None  # "four days"
+        if after and not self.q.daily(i + 1):
+            return None
+        n = words.machine_no(self.q.ts, i, self.unit) if self.lang in langs.BASE else self.q.said(t)
+        if n is not None or t in words.ONES:
+            return n
+        return None if self.known(t) else _count(_sound(t), self.lang, t, self.q.at(i + 1))
+
+    def name(self, i: int) -> tuple[str, int, int] | None:
+        """(kind, number, words used) of a machine's name that was heard badly and starts here."""
+        t = self.q.at(i)
+        if t.isascii():
+            return None
+        kind = self.q.kind(t)
+        if kind in _NAME:
+            if (n := self.number(i + 1)) is not None:
+                return kind, n, 2
+        elif kind or self.known(t) or self.q.said(t) is not None:
+            return None
+        r = _sound(t)
+        for k, rx in _NAME.items():
+            if kind not in (None, k) or not (m := rx.match(r)):
+                continue
+            rest = r[m.end() :]
+            if len(rest) <= 1 and kind is None and (n := self.number(i + 1)) is not None:  # "लूंग चार"
+                return k, n, 2
+            if len(rest) >= 3 and (n := _count(rest, self.lang, t, self.q.at(i + 1))) is not None:  # "लूमचार"
+                return k, n, 1
+        return None
+
+    def word(self, t: str) -> str | None:
+        """The word meant by one that nobody knows: "ஸ்பேரிங்" is "பேரிங்", "ਐਨਾਰੌਲਾ" is two words."""
+        if (
+            t.isascii()
+            or self.q.kind(t)
+            or self.known(t)
+            or self.q.said(t) is not None
+            or len(r := _sound(t)) < 4
+        ):
+            return None
+        if same := _homophones(self.lang).get(r):
+            return same
+        for i in range(len(t) - 3, 2, -1):
+            if unicodedata.category(t[i])[0] == "L" and self.sure(t[:i]) and self.sure(t[i:]):
+                return f"{t[:i]} {t[i:]}"
+        if len(r) < 5:
+            return None
+        cuts = [r[: len(r) - k] for k in range(4) if len(r) - k >= 5]  # with an ending: "ஸ்பேரிங்ல"
+        best = max(((alike(c, s), w) for s, w in _parts(self.lang) for c in cuts), default=(0.0, ""))
+        return best[1] if best[0] >= ALIKE else None
+
+    def run(self) -> list[str] | None:
+        out: list[str] = []
+        i, hit = 0, False
+        while i < len(self.q.ts):
+            if got := self.name(i):
+                kind, n, used = got
+                said = " ".join(self.q.ts[i : i + used])
+                plain = self.q.kind(self.q.at(i)) == kind and used == 2
+                word = self.q.at(i) if plain else _spellings(self.lang, kind)[0]
+                out += [word, str(n)]
+                hit |= " ".join(out[-2:]) != said
+                i += used
+            elif word := self.word(self.q.at(i)):
+                out, i, hit = [*out, word], i + 1, True
+            else:
+                out, i = [*out, self.q.at(i)], i + 1
+        return out if hit else None
+
+
+def mend(text: str, lang: str) -> str:
+    """The transcript of a spoken message with the shed's own words put right, else unchanged."""
+    out = _Mender(text, lang).run()
+    return " ".join(out) if out else text

@@ -1,0 +1,65 @@
+# What the Mac's speech-to-text (AI4Bharat IndicConformer) wrote down for spoken questions it did not hear well: the misses of
+# the first run of `ask-voice-eval` on 23 December 2026, spoken by a computer voice, 170 questions in 28 languages. "noise": with a
+# fan running 5 dB below the voice. Used to write server/ask/heard.py, so a good score here is no proof; a new run with
+# other questions is. Same form as eval_langs_*.yaml: language -> topic (a|b: either is right) -> transcripts.
+hi:
+  why|status: ["लूमचार को लेकर अलर्ट किस बात का है"]
+  cost_fix: ["लूंग चार की मरम्मत का अंदाजन खर्च", "डूंग चा की मरम्मत का अंदाजन खर्च"]
+  grease_how_much: ["बेरिंग कितना फीस डाल"]
+mr:
+  why|status: ["लुम दालमध्ये नेमका काय दोष आहे", "लूम दालमध्ये नेमका काय दोष आहे"]
+ta:
+  trend|status|time_left: ["லோங் மாளுக்கு நாள் மோசம் ஆகுதா"]
+  do_now: ["லூம் நாளுக்கு இப்போ என்ன செய்யலாம்", "லூன் நாளுக்கு இப்போ என்ன செய்யலாம்"]
+  grease_how_much: ["ஸ்பேரிங்ல எவ்வளவு கிரீஸ் வைக்கணும்"]
+  why|status|noise|cause: ["லோன் நாலு ஏன் இவ்வளவு சட்டம் போடுது"]
+  alerts|worst|status: ["இன்றைக்கி ஃபேக்ட்ரியில் எல்லாம் எல்லாம் நல்லா இருக்கா"]
+  fan_shakes|fan_check|fan_fix: ["லோயர் ரொம்ப ஆடுது என்ன காரணமாக இருக்கும்"]
+bn:
+  grease_how_much: ["বিয়ানি কতটা গ্রীজ দেওয়া উচিত"]
+  do_now: ["লোংচার নিয়ে এখন কী করা যায়"]
+te:
+  trend|status|time_left: ["నువ్వు నాలుగు రోజులకి పాడవుతుందా"]
+kn:
+  trend|status|time_left: ["ನೂ ನೌನ್ ದಿನದಿಂದ ದಿನಕ್ಕೆ ಹಾಳಾಗ್ತಿದೆಯಾ"]
+  confidence|status|why: ["ಲೂಮ್ ನಾನದಲ್ಲಿ ಬೇರಿಂಗೆ ಹೋಗಿದೆ ಅಂತ ಖಚಿತವಾಗಿ ಗೊತ್ತಾ"]
+  do_now: ["ನೂನ್ ನಾಲ್ಕಕ್ಕೆ ಈಗ ಏನು ಮಾಡೋಣ"]
+  alerts|worst|status: ["ಇವತ್ತು ಫ್ಯಾಕ್ಟರಿಯಲ್ಲಿ ಎಲ್ಲ ಸರಿಯಾಗಿದೆಯಾ"]
+pa:
+  why|status|noise|cause: ["ਲੂਮ ਚਾਰ ਐਨਾਰੌਲਾ ਕਿਉਂ ਪਾ ਰਿਹਾ"]
+  confidence|status|why: ["ਤੁਹਾਨੂੰ ਪਕਾ ਪਤਾ ਲੂਮ ਚਾਲਲ ਦਾ ਬੇਅਰਿੰਗ ਹੀ ਗਿਆ"]
+ur:
+  do_now: ["لونگ چار کا اب کیا جائے"]
+  fan_shakes|fan_check|fan_fix: ["بلور بہت ہیل رہا ہے کیا وجہ ہو سکتی ہے"]
+ne:
+  trend|status|time_left: ["लुम टाढो किने बिङै बिग्रदै गएको हो"]
+sa:
+  do_now: ["लोमनलविषये अधुना किं करणीयम्"]
+ks:
+  why|status|noise|cause: ["لونٛگ ژٕ کیازِ چھُ یُتھ چھوڑ کران"]
+  do_now: ["لونٛگ چال خٲطرٕ وُن کیٛاہ کرو"]
+  alerts|worst|status: ["ازکار خانس منز سورُے ٹھیٖک چھا"]
+kok:
+  do_now: ["लुंगचाराचें आतां कितें करप"]
+  alerts|worst|status: ["आयस फॅक्ट्रींत सगळें बरें आसा मू"]
+mai:
+  do_now: ["लूम चारी के आब की कयल जाय"]
+doi:
+  trend|status|time_left: ["लूनचड़ दिनो दिन खराब होआ करदा ऐ"]
+bho:
+  why|status|noise|cause: ["लूंगचार इतना आवाज का ही करत बा"]
+  alerts|worst|status: ["आज फैक्ट्री में सब ठीक बनू"]
+raj:
+  why|status|noise|cause: ["लूम चार इतोहाकों क्यों करे हैं"]
+  do_now: ["लूंग चारो अबे कहीं कर"]
+bgc:
+  trend|status|time_left: ["लूनचार दिनों दिन खराब होने लाग रहा से कि"]
+  do_now: ["लूमचार का इपकी करवे"]
+  alerts|worst|status: ["आज फैक्ट्री मब ठीक से न"]
+brx:
+  do_now: ["लुम ब्रलिनि थाखाय दा मा खालामगोन"]
+mni:
+  do_now: ["ꯅꯨꯡ ꯇꯥꯡꯒꯤꯗꯃꯛ ꯍꯧꯖꯤꯛ ꯀꯔꯤ ꯇꯧꯁꯤ"]
+sat:
+  why|status|noise|cause: ["ᱞᱩᱝ ᱯᱩᱱ ᱪᱮᱫᱟᱜ ᱱᱟᱠᱟ ᱥᱟᱰᱮᱠ ᱠᱟᱱᱟ"]
+  do_now: ["ᱞᱩᱢ ᱪᱟᱞ ᱞᱟᱹᱜᱤᱫ ᱱᱤᱛᱚᱜ ᱪᱮᱫᱞᱮ ᱪᱤᱠᱟᱹᱭᱟ"]

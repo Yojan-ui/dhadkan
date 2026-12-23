@@ -188,7 +188,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   canstop: [بند کر سکت]
   stopeffect: [اور کیا رک, اور کون سی مشین, اور کونسی, دوسری مشین]
   risk: [نقصان, خطرے میں]
-  do: [کیا کر, کیا کیا جائے, کیا کیا جا, اب کیا کر]
+  do: [کیا کر, کیا کیا جائے, کیا کیا جا, اب کیا کر, اب کیا جائے]
   overall: [سب ٹھیک, ساری مشین, تمام مشین, سبھی مشین, سب کچھ ٹھیک]
   machine: [مشین]
   factory: [فیکٹری, کارخان]

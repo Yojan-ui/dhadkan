@@ -4,6 +4,8 @@ in as an owner's WhatsApp voice note, heard (server/stt.py) and answered (server
     python -m scripts.ask_voice_eval                  every language (.\\dev.ps1 ask-voice-eval)
     python -m scripts.ask_voice_eval hi ta bn         only these
     python -m scripts.ask_voice_eval --noise 5 hi     with a running machine 5 dB below the voice
+    python -m scripts.ask_voice_eval --set 2          other questions (kb/ask/eval_spoken.yaml), also about Pump 2
+    python -m scripts.ask_voice_eval --again X.json   only what the run X did not get right
 
 Nothing is sent and nothing of the running app is touched: a demo factory in a temporary folder, no keys, a recorder in
 place of WhatsApp. The questions are ones the chat answers correctly when typed, so a miss here is a miss of the hearing.
@@ -41,10 +43,17 @@ BASE = {  # the four base languages; the other 27 come from kb/ask/eval_langs_la
 }  # fmt: skip
 
 
-def asked(langs: list[str]) -> list[dict[str, Any]]:
+def asked(langs: list[str], which: int = 1, again: str | None = None) -> list[dict[str, Any]]:
     from server.ask.evaluate import DIR, yaml
 
-    sets = BASE | yaml.safe_load((DIR / "eval_langs_last.yaml").read_text(encoding="utf-8"))
+    if again:
+        was = json.loads(Path(again).read_text(encoding="utf-8"))["rows"]
+        return [{k: r[k] for k in ("lang", "said", "want")} for r in was
+                if r.get("grade", "right") != "right" and (not langs or r["lang"] in langs)]  # fmt: skip
+    if which == 2:
+        sets = yaml.safe_load((DIR / "eval_spoken.yaml").read_text(encoding="utf-8"))
+    else:
+        sets = BASE | yaml.safe_load((DIR / "eval_langs_last.yaml").read_text(encoding="utf-8"))
     return [
         {"lang": lang, "said": q, "want": want.split("|")}
         for lang, topics in sets.items()
@@ -106,8 +115,8 @@ class Recorder:
         return {"provider": self.name, "ids": [f"eval.{len(self.sent)}"]}
 
 
-def fresh(live: Any) -> None:
-    """The alert of Loom 4 is open again and nothing was asked yet: every question stands on its own."""
+def fresh(live: Any, lang: str = "hi") -> None:
+    """The alert of Loom 4 is open again, in this language, and nothing was asked yet: every question stands on its own."""
     from server.ask.chat import Chat
     from server.voice_reply import VoiceReplies
 
@@ -117,8 +126,23 @@ def fresh(live: Any) -> None:
     first = db.execute("SELECT MIN(id) FROM alerts WHERE kind='alert'").fetchone()[0]
     db.execute("DELETE FROM voice_pending")
     db.execute("DELETE FROM alerts WHERE id>?", (first,))
-    db.execute("UPDATE alerts SET reply=NULL, last_reply=NULL WHERE id=?", (first,))
+    db.execute("UPDATE alerts SET reply=NULL, last_reply=NULL, lang=? WHERE id=?", (lang, first))
     db.commit()
+
+
+def about(live: Any, r: dict[str, Any]) -> str | None:
+    """The one machine that the question names, or None."""
+    from server.ask import engine, reader
+
+    got, _ = engine.World(live, "viewer", "A").find(reader.read(r["said"], r["lang"]))
+    return got[0] if len(got) == 1 else None
+
+
+def grade(r: dict[str, Any], topic: str, machine: str | None, named: str | None) -> str:
+    """right | not sure | wrong; the right question about another machine is wrong."""
+    if topic in ("none", "which", "no_machine", "not_heard", "no_ears", "asked_again"):
+        return "right" if topic in r["want"] else "not sure"
+    return "right" if topic in r["want"] and (named is None or machine in (None, named)) else "wrong"
 
 
 def hear(rows: list[dict[str, Any]], d: Path) -> None:
@@ -135,12 +159,11 @@ def hear(rows: list[dict[str, Any]], d: Path) -> None:
     rec = Recorder()
     live.alerts = owner_alerts.OwnerAlerts(live, d / "node.db", providers=(rec, rec))
     real = stt.transcribe
-    last: dict[str, Any] = {}
+    heard: list[dict[str, Any]] = []
 
     def listen(*a: Any, **k: Any) -> dict[str, Any]:
-        last.clear()
-        last.update(real(*a, **k))
-        return last
+        heard.append(real(*a, **k))
+        return heard[-1]
 
     stt.transcribe = listen
     for r in rows:
@@ -148,16 +171,19 @@ def hear(rows: list[dict[str, Any]], d: Path) -> None:
             continue
         lang = r["lang"]
         live.alerts._language_of = lambda phone, owner, lang=lang: lang
-        fresh(live)
+        fresh(live, lang)
+        heard.clear()
         n, t = len(rec.sent), time.time()
         got = live.alerts.on_voice(PHONE, voice_note(d / r["wav"]), "audio/ogg") or {}
         topic = got.get("asked") or got.get("voice_reply") or "noted as a sound"
-        r |= {"heard": last.get("text", ""), "heard_by": last.get("engine"), "topic": topic,
+        first = heard[0] if heard else {}
+        r |= {"heard": first.get("raw", ""), "understood": first.get("text", ""), "heard_by": first.get("engine"),
+              "again": [h["text"] for h in heard[1:]], "topic": topic, "machine": got.get("machine"),
               "seconds": round(time.time() - t, 1), "reply": rec.sent[-1]["text"] if len(rec.sent) > n else ""}  # fmt: skip
-        silent = topic in ("none", "which", "no_machine", "not_heard", "no_ears", "asked_again")
-        r["grade"] = "right" if topic in r["want"] else "not sure" if silent else "wrong"
+        r["grade"] = grade(r, topic, got.get("machine"), about(live, r))
         print(
-            f"{lang} {r['grade']:8} {r['seconds']:5.1f} s said={r['said']!r} heard={r['heard']!r} -> {topic}",
+            f"{lang} {r['grade']:8} {r['seconds']:5.1f} s said={r['said']!r} heard={r['heard']!r} "
+            f"understood={r['understood']!r} -> {topic} {r['machine'] or ''}",
             flush=True,
         )
 
@@ -168,9 +194,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("langs", nargs="*")
     ap.add_argument("--noise", type=float, help="a machine this many dB below the voice")
+    ap.add_argument("--set", type=int, choices=(1, 2), default=1, help="which questions")
+    ap.add_argument("--again", help="the record of an earlier run: only what it did not get right")
     ap.add_argument("--speak-into", help=argparse.SUPPRESS)
     a = ap.parse_args()
-    rows = asked(a.langs)
+    rows = asked(a.langs, a.set, a.again)
     if (
         a.speak_into
     ):  # the voices run in a process of their own, so their memory is free again before the hearing
@@ -181,10 +209,11 @@ def main() -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         d = Path(t)
         subprocess.run(
-            [sys.executable, "-m", "scripts.ask_voice_eval", "--speak-into", t, *a.langs],
+            [sys.executable, "-m", "scripts.ask_voice_eval", "--speak-into", t, "--set", str(a.set),
+             *(["--again", str(Path(a.again).resolve())] if a.again else []), *a.langs],
             cwd=ROOT,
             check=True,
-        )
+        )  # fmt: skip
         rows = json.loads((d / "rows.json").read_text(encoding="utf-8"))
         if a.noise is not None:
             for r in rows:
@@ -197,7 +226,7 @@ def main() -> int:
         k[r.get("grade", "no voice")] += 1
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
-    path.write_text(json.dumps({"noise_db": a.noise, "summary": table, "rows": rows}, ensure_ascii=False, indent=1),
+    path.write_text(json.dumps({"set": a.again or a.set, "noise_db": a.noise, "summary": table, "rows": rows}, ensure_ascii=False, indent=1),
                     encoding="utf-8")  # fmt: skip
     for lang, k in table.items():
         print(lang, k)

@@ -120,6 +120,8 @@ def _pick(
     p = classify.probabilities(q)
     hits = {h.id: h for h in search.match(q)}
     ranked = sorted(((p[h.id], h) for h in hits.values()), key=lambda x: -x[0])
+    if not named and _all_well(q):
+        return hits["alerts"], [(1.0, hits["alerts"]), *ranked]
     odds, best = ranked[0]
     if q.lang and best.id in ("why", "status", "cause"):  # "what is wrong with it" is why it is red
         if best.id == "cause" and not _same_thing(q, best, True):
@@ -169,6 +171,18 @@ def _pick(
     if not _same_thing(q, best, named or q.refers) or (odds < VERY and search.pulls_away(q, best)[0] > PULL):
         return None, ranked
     return best, ranked
+
+
+_FINE_WORD = re.compile(r"th?[iey]+k")  # ठीक, theek: "fine", and also "repair"
+
+
+def _all_well(q: Parsed) -> bool:
+    """ "Is everything fine in the factory today?", also with one word that was heard badly: it asks about the whole shed,
+    and its "fine" is no yes to an alert."""
+    shed = "factory" in q.concepts
+    fine = any("ok" in u.concepts or _FINE_WORD.match(langs.latin(u.surface)) for u in q.units if u.concepts)
+    rest = q.concepts - {"overall", "factory", "ok", "repair", "status", "machine", "whatis"}
+    return ("overall" in q.concepts or (shed and fine)) and not rest and not q.day and len(q.unknown) <= shed
 
 
 _FINE = words.QUESTION | {"ok", "machine", "pump", "loom", "fan", "mill", "run", "left", "work", "status"}

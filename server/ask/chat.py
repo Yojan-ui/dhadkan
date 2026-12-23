@@ -173,8 +173,13 @@ class Chat:
             return None
         if guess and (topic in ("book", "visit") or not (out["known"] or topic in ("which", "no_machine"))):
             return None
-        if not question and out["read_as"]:  # "let us see": no question, and it only resembles one
-            return None
+        other = (
+            topic == "status" and machine is not None and about_another(live, text, lang, factory, machine)
+        )
+        if (
+            not question and out["read_as"] and not other
+        ):  # "let us see": no question, and it only resembles one
+            return None  # "Pump 1 is running well" gets how Pump 1 is, whether it was asked or said
         own = lang if spoken and {lang, out["lang"]} <= _HINDI else out["lang"]
         if own != out["lang"]:
             out = engine.answer(live, text, lang, ctx, client=client, pick=pick, world=now, say_in=own)

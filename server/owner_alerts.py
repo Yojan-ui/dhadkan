@@ -588,6 +588,7 @@ class OwnerAlerts:
                                 lang=got.lang)  # fmt: skip
         out = {
             "asked": got.topic,
+            "machine": got.machine,
             "reply": got.text,
             "lang": got.lang,
             "voice": bool(media or late),
