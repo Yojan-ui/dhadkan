@@ -2877,11 +2877,14 @@ summary.agroup-head:hover {
   .is-phone .controls .btn {
     font-size: 12px;
   }
-  .is-phone .kdot {
+  .is-phone .kpis .kdot {
     display: none; /* the numbers already carry the colour */
   }
   .is-phone .drawer-body {
     padding-inline: 8px;
+  }
+  .is-phone .drawer-body .grid {
+    font-size: 10px;
   }
 }
 /* a short screen (small phone, browser bars showing): the owner's question folds to one line, not the list */
