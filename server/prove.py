@@ -23,6 +23,7 @@ import hashlib
 import io
 import json
 import os
+import threading
 import time
 from typing import Any
 
@@ -33,6 +34,7 @@ from .config import ROOT
 FIXED_BELOW = 0.8
 PARTLY_DROP = 0.5
 KEYS = ROOT / "keys"
+_KEY_LOCK = threading.Lock()
 LABELS = ROOT / "data" / "labels" / "verified.jsonl"
 WORDS = {
     "fixed": {"en": "Fixed", "hi": "ठीक हो गया", "hi_latn": "Theek ho gaya", "mr": "दुरुस्त झाले", "gu": "ઠીક થઈ ગયું"},
@@ -70,15 +72,17 @@ def _keys() -> tuple[Any, bytes]:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
     path = KEYS / "records_ed25519.pem"
-    if not path.exists():
-        KEYS.mkdir(parents=True, exist_ok=True)
-        key = Ed25519PrivateKey.generate()
-        pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                serialization.NoEncryption())  # fmt: skip
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "wb") as f:
-            f.write(pem)
-    key = serialization.load_pem_private_key(path.read_bytes(), password=None)
+    with _KEY_LOCK:  # two first requests at once: the second waits for the whole key instead of failing
+        if not path.exists():
+            KEYS.mkdir(parents=True, exist_ok=True)
+            key = Ed25519PrivateKey.generate()
+            pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                    serialization.NoEncryption())  # fmt: skip
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as f:
+                f.write(pem)
+        stored = path.read_bytes()
+    key = serialization.load_pem_private_key(stored, password=None)
     pub = key.public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
     )
