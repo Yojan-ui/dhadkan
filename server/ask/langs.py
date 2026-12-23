@@ -181,6 +181,7 @@ class Words:
     exact: dict[str, frozenset[str]] = field(default_factory=dict)
     prefix: tuple[tuple[str, frozenset[str]], ...] = ()  # longest first, native script only
     phrases: tuple[tuple[tuple[str, ...], frozenset[str]], ...] = ()  # longest first
+    glued: dict[str, frozenset[str]] = field(default_factory=dict)  # a phrase written as one word: "କେତେଦିନ"
     small: frozenset[str] = frozenset()
     neg: frozenset[str] = frozenset()
     days: tuple[tuple[tuple[str, ...], int], ...] = ()
@@ -234,6 +235,7 @@ def words_of(lang: str) -> Words | None:
         exact,
         tuple(sorted(((stem(k), v) for k, v in exact.items() if not k.isascii() and len(k) >= 2), key=lambda kv: -len(kv[0]))),
         tuple(sorted(((k, frozenset(v)) for k, v in phrase.items()), key=lambda kv: (-len(kv[0]), -len("".join(kv[0]))))),
+        {j: frozenset(v) for k, v in phrase.items() if (j := "".join(k)) not in exact},
         flat("small"),
         flat("not"),
         tuple(sorted(((k, d) for k, d in days if k), key=lambda kv: -len(kv[0]))),
@@ -251,7 +253,7 @@ def family(lang: str) -> list[Words]:
 
 # ------------------------------------------------------------------ which language is this?
 @cache
-def _vocabulary(lang: str) -> frozenset[str]:
+def vocabulary(lang: str) -> frozenset[str]:
     """Every word this repository knows in one language: its answers, buttons and question words."""
     from . import search
     from .live import SUGGEST, sentences
@@ -290,7 +292,7 @@ def _share(text: str, langs: tuple[str, ...]) -> dict[str, float]:
     seen = {t for t in tokens(text) if not t[0].isdigit()}
     score = dict.fromkeys(langs, 0.0)
     for t in seen:
-        who = [x for x in langs if t in _vocabulary(x)]
+        who = [x for x in langs if t in vocabulary(x)]
         for x in who:
             score[x] += 1 / len(who)
     return score
@@ -340,16 +342,16 @@ def romanised(text: str, hint: str | None = None) -> str | None:
 
     said = {t for t in tokens(text) if t.isascii() and not t[0].isdigit()}
     ts = {t for t in said if not _familiar(t)}
-    mine = {x: sum(t in _vocabulary(x) for t in ts) for x in ROMAN}
+    mine = {x: sum(t in vocabulary(x) for t in ts) for x in ROMAN}
     if hint in mine and (w := words_of(hint)):
         own = mine[hint] + sum(
             (t in w.exact or t in w.small) and len(t) > 4 and t not in lexicon()[0] for t in said - ts
         )
-        if own >= 1 + hinglish(" ".join(t for t in tokens(text) if t not in _vocabulary(hint))):
+        if own >= 1 + hinglish(" ".join(t for t in tokens(text) if t not in vocabulary(hint))):
             return hint
     score = _share(" ".join(ts), ROMAN)
     best = max(ROMAN, key=lambda x: score[x])
     rest = " ".join(
-        t for t in tokens(text) if t not in _vocabulary(best)
+        t for t in tokens(text) if t not in vocabulary(best)
     )  # "ka" is an article in Khasi, not Hindi
     return best if mine[best] >= 2 + hinglish(rest) else None

@@ -5,10 +5,12 @@ in as an owner's WhatsApp voice note, heard (server/stt.py) and answered (server
     python -m scripts.ask_voice_eval hi ta bn         only these
     python -m scripts.ask_voice_eval --noise 5 hi     with a running machine 5 dB below the voice
     python -m scripts.ask_voice_eval --set 2          other questions (kb/ask/eval_spoken.yaml), also about Pump 2
+    python -m scripts.ask_voice_eval --set 3          the last set (kb/ask/eval_spoken_last.yaml), not used to improve anything
     python -m scripts.ask_voice_eval --again X.json   only what the run X did not get right
 
 Nothing is sent and nothing of the running app is touched: a demo factory in a temporary folder, no keys, a recorder in
-place of WhatsApp. The questions are ones the chat answers correctly when typed, so a miss here is a miss of the hearing.
+place of WhatsApp. The questions of sets 1 and 2 are ones the chat answers correctly when typed, so a miss there is a miss
+of the hearing.
 SYNTHETIC: a computer voice in a quiet room (or with a recorded machine under it), not owners on a factory floor. The
 record goes to data/tts/ask_voice_eval/<UTC>.json with every transcript.
 """
@@ -17,6 +19,7 @@ import argparse
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -50,8 +53,9 @@ def asked(langs: list[str], which: int = 1, again: str | None = None) -> list[di
         was = json.loads(Path(again).read_text(encoding="utf-8"))["rows"]
         return [{k: r[k] for k in ("lang", "said", "want")} for r in was
                 if r.get("grade", "right") != "right" and (not langs or r["lang"] in langs)]  # fmt: skip
-    if which == 2:
-        sets = yaml.safe_load((DIR / "eval_spoken.yaml").read_text(encoding="utf-8"))
+    if which > 1:
+        name = "eval_spoken.yaml" if which == 2 else "eval_spoken_last.yaml"
+        sets = yaml.safe_load((DIR / name).read_text(encoding="utf-8"))
     else:
         sets = BASE | yaml.safe_load((DIR / "eval_langs_last.yaml").read_text(encoding="utf-8"))
     return [
@@ -63,13 +67,28 @@ def asked(langs: list[str], which: int = 1, again: str | None = None) -> list[di
     ]
 
 
+def aloud(text: str, lang: str) -> str:
+    """The machine's number as the owner says it, a word of their language: a voice may read a bare "4" as anything."""
+    from server import voice
+    from server.ask import langs
+
+    said = {
+        n: w
+        for w, n in reversed((langs.words_of(lang) or langs.Words(lang)).numbers.items())
+        if not w.isascii()
+    }
+    words = voice.DIGITS.get(lang, "").split()
+    said |= dict(enumerate(words))
+    return re.sub(r"\d", lambda m: said.get(int(m.group(0)), m.group(0)), text)
+
+
 def speak(rows: list[dict[str, Any]], d: Path) -> None:
     import soundfile as sf
 
     from scripts.voice_reply_eval import synth
 
     for i, r in enumerate(rows):
-        got = synth(r["said"], r["lang"])
+        got = synth(aloud(r["said"], r["lang"]), r["lang"])
         if got is None:
             print(f"{r['lang']}: no voice on this machine", flush=True)
             continue
@@ -194,7 +213,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("langs", nargs="*")
     ap.add_argument("--noise", type=float, help="a machine this many dB below the voice")
-    ap.add_argument("--set", type=int, choices=(1, 2), default=1, help="which questions")
+    ap.add_argument("--set", type=int, choices=(1, 2, 3), default=1, help="which questions")
     ap.add_argument("--again", help="the record of an earlier run: only what it did not get right")
     ap.add_argument("--speak-into", help=argparse.SUPPRESS)
     a = ap.parse_args()

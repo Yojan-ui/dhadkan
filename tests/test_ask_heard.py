@@ -6,7 +6,8 @@ import pytest
 
 from server import stt
 from server.ask import answer, evaluate, reader, words
-from server.ask.heard import alike, mend
+from server.ask.chat import may_ask
+from server.ask.heard import alike, mend, numbered
 from tests.conftest import OWNER_A, ims_world, needs_ims
 from tests.test_voice_reply import _voice
 
@@ -23,6 +24,13 @@ LOOM_4 = [  # as IndicConformer wrote down a computer voice that said "Loom 4"
     ("sat", "ᱞᱩᱢ ᱪᱟᱞ ᱞᱟᱹᱜᱤᱫ ᱱᱤᱛᱚᱜ ᱪᱮᱫᱞᱮ ᱪᱤᱠᱟᱹᱭᱟ"),
     ("hi", "लूम फोर में क्या दिक्कत है"),
 ]
+
+
+MINE = {
+    "loom": frozenset({4}),
+    "pump": frozenset({1, 2}),
+    "blower": frozenset({1}),
+}  # the owner's own machines
 
 
 def named(text: str, lang: str) -> list[tuple[str, int | None]]:
@@ -149,15 +157,15 @@ def test_how_another_machine_runs_is_answered_with_that_machine(world, monkeypat
 
 
 def test_the_words_that_were_heard_badly_once(world):
-    """The misses of the first spoken run: 23 of 44 are answered right now, and what is still garbled gets no answer."""
+    """The misses of two spoken runs: about half are answered right now, and what is still garbled gets no answer."""
     live, right, wrong = world[2], 0, []
     for lang, topics in evaluate.yaml.safe_load((evaluate.DIR / "eval_heard.yaml").read_text(encoding="utf-8")).items():  # fmt: skip
         for want, qs in topics.items():
             for q in qs:
-                got = answer(live, mend(q, lang), lang, {"machine": "A-G1"}, client=False)["topic"]
+                got = answer(live, mend(q, lang, MINE), lang, {"machine": "A-G1"}, client=False, factory="A", spoken=True)["topic"]  # fmt: skip
                 right += got in want.split("|")
                 wrong += [(q, got)] if got not in (*want.split("|"), "none", "which") else []
-    assert right >= 23 and len(wrong) <= 2, wrong
+    assert right >= 55 and len(wrong) <= 4, (right, wrong)
 
 
 def test_the_questions_to_be_spoken_are_understood_when_typed(world):
@@ -174,3 +182,105 @@ def test_the_transcript_keeps_what_was_heard(tmp_path, monkeypatch):
     monkeypatch.setattr(stt, "_whisper", lambda path, lang: ("लूमचार ठीक है क्या", "hi"))
     got = stt.transcribe(tmp_path / "x.ogg", "hi")
     assert got["text"] == "लूम 4 ठीक है क्या" and got["raw"] == "लूमचार ठीक है क्या"
+
+
+# ------------------------------------------------------------------ with the owner's own machines at hand
+@pytest.mark.parametrize(
+    "lang, text, want",
+    [
+        ("mr", "लुम दालमध्ये नेमका काय दोष आहे", ("loom", 4)),  # who has one loom means that one
+        ("doi", "रूम चाल होर किन्ने दिन चलग", ("loom", 4)),  # neither the name nor the number is right
+        ("mai", "मिस्त्रिलुम चाट देखै कहिया आओत", ("loom", 4)),  # the name runs into the word before it
+        ("mr", "पं दुवय दुरुस्त करायला किती खर्च येईल", ("pump", 2)),
+        ("gu", "પંપ તોના રિપેરિંગમાં કેટલા રૂપિયા લાગશે", ("pump", 2)),
+        ("te", "లూమ్ నలుగురు పేర్కి ఎన్ని రూపాయలు అవుతాయి", ("loom", 4)),
+        ("te", "పంపు బంగు బాగానే నడుస్తోందా", ("pump", None)),  # past guessing: the chat asks which pump
+        ("kn", "ಪಂಪ್ ಇರುಂಡು ರಿಪೇರಿಗೆ ಎಷ್ಟು ರೂಪಾಯಿ ಬೇಕು", ("pump", None)),
+    ],
+)
+def test_a_name_heard_badly_is_one_of_the_owners_own_machines(lang, text, want):
+    assert named(mend(text, lang, MINE), lang) == [want]
+
+
+@pytest.mark.parametrize(
+    "lang, text, want",
+    [
+        ("hi", "लूम 6 ठीक है क्या", [("loom", 6)]),  # said clearly: not theirs, and the chat says so
+        ("hi", "पंप सात ठीक है क्या", [("pump", 7)]),
+        ("hi", "लूम चल रहा है क्या", [("loom", None)]),
+        ("hi", "लोन चाहिए कितना ब्याज लगेगा", []),  # a loan is no loom
+        ("kn", "ಈಗ ರಿಪೇರಿ ಮಾಡಿಸದಿದ್ದರೆ ಲೂಮ್ ಏನಾಗುತ್ತದೆ", [("loom", None)]),
+        ("tcy", "ಲೂಮ್ ನನ ಏತ್ ದಿನ ಓಡುಂಡು", [("loom", None)]),
+        ("hi", "मुझे मालूम चार बजे आना है", []),
+    ],
+)
+def test_knowing_the_owners_machines_makes_nothing_up(lang, text, want):
+    assert named(mend(text, lang, MINE), lang) == want
+
+
+def test_the_numbers_in_use_come_from_the_machines_names():
+    assert numbered(["Pump 1", "Pump 2", "Loom 4", "Compressor"]) == {"pump": {1, 2}, "loom": {4}}
+
+
+def test_a_question_heard_well_keeps_its_meaning_also_with_the_owners_machines():
+    for name in (*evaluate.LANG_SETS, *evaluate.SETS):
+        for q in evaluate.questions(name):
+            lang = q["group"] if name in evaluate.LANG_SETS else "hi"
+            if q["want"] == ["none"]:
+                continue
+            text = re.sub(r"[?？؟।]", "", q["q"]).strip()
+            was, now = reader.read(text, lang), reader.read(mend(text, lang, MINE), lang)
+            assert [k[:2] for k in was.kinds] == [k[:2] for k in now.kinds], text
+            assert was.concepts == now.concepts, text
+
+
+@needs_ims
+@pytest.mark.parametrize(
+    "lang, heard, topic, machine",
+    [
+        ("mr", "लून चालण्यासाठी मेकॅनिक कधी येणार आहे", "visit", "A-G1"),
+        ("mr", "पं दुवय दुरुस्त करायला किती खर्च येईल", "cost_fix", "A-P2"),
+        ("te", "పంపు బంగు బాగానే నడుస్తోందా", "which", None),
+        (
+            "raj",
+            "लूंग चार ओर कितना दिन चल सी",
+            "time_left",
+            "A-G1",
+        ),  # read as Rajasthani first: it was heard as that
+        ("or", "ଲୁମ୍ ଚାରି ଆଉ କେତେଦିନ ଚାଲି ପାରିବ", "time_left", "A-G1"),  # "how many days" in one word
+    ],
+)
+def test_a_voice_note_is_read_with_the_owners_own_machines(world, tmp_path, monkeypatch, lang, heard, topic, machine):  # fmt: skip
+    _, _, live, _ = world
+    monkeypatch.setattr(live.alerts, "_language_of", lambda phone, owner: lang)
+    live.alerts.chat.talks.clear()
+    monkeypatch.setattr(stt, "transcribe", lambda path, lang_=None, skip=(): {
+        "text": heard, "raw": heard, "lang": lang, "heard": lang, "engine": "test", "tried": []})  # fmt: skip
+    before = _alerts(live)
+    got = live.alerts.on_voice(OWNER_A, b"OggS")
+    assert got["asked"] == topic and got["machine"] == machine
+    assert _alerts(live) == before
+
+
+def test_a_question_in_three_words_is_one_by_the_ending_of_its_verb():
+    for lang, text in [
+        ("ta", "நாளைக்கு மழை வருமா"),
+        ("te", "రేపు వర్షం పడుతుందా"),
+        ("kn", "ನಾಳೆ ಮಳೆ ಬರುತ್ತಾ"),
+    ]:
+        assert may_ask(text, lang), text
+    assert not may_ask("ठीक है ना", "hi") and not may_ask("சரி வர சொல்லு", "ta")
+
+
+def test_the_last_set_of_spoken_questions_names_real_machines_in_words():
+    from scripts.ask_voice_eval import aloud, asked
+
+    rows = asked([], 3)
+    assert len(rows) == 166 and len({r["lang"] for r in rows}) == 28
+    for r in rows:
+        said = aloud(r["said"], r["lang"])
+        assert r["lang"] == "en" or not re.search(r"\d", said), said
+        if re.search(r"\d", r["said"]):
+            assert set(named(r["said"], r["lang"])) <= {("loom", 4), ("pump", 2), ("blower", 1)}, r["said"]
+    known = {q["q"] for n in (*evaluate.LANG_SETS, *evaluate.SETS) for q in evaluate.questions(n)}
+    assert not known & {r["said"] for r in rows} and not known & {r["said"] + "?" for r in rows}

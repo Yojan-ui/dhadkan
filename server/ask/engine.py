@@ -138,6 +138,8 @@ def _pick(
             hits["status"],
             ranked,
         )  # "is Pump 1 running well?", also with a word for "running" we do not know
+    if q.lang and named and "howlong" in q.concepts and q.concepts <= _LASTS and not q.unknown:
+        return hits["time_left"], ranked  # "Loom 4, how many days more?"
     if best.id == "run_until" and not named and not q.concepts & _RUNS:
         return None, ranked  # "will it rain tomorrow?": a day alone is not about a machine
     if q.lang and {"stopmachine", "startmachine"} & q.concepts and "dhadkan" in q.concepts:
@@ -186,6 +188,7 @@ def _all_well(q: Parsed) -> bool:
 
 
 _FINE = words.QUESTION | {"ok", "machine", "pump", "loom", "fan", "mill", "run", "left", "work", "status"}
+_LASTS = frozenset({"howlong", "machine", "pump", "loom", "fan", "mill", "run", "left"})
 _RUNS = frozenset({"run", "left", "until", "break", "ok", "wait", "safe", "stopmachine", "machine"})
 
 
@@ -487,12 +490,13 @@ def _answers(
 
 def answer(live: Any, text: str, lang: str | None = None, context: dict[str, Any] | None = None, role: str = "viewer",
            client: Any = None, pick: str | None = None, factory: str | None = None, say_in: str | None = None,
-           world: World | None = None) -> dict[str, Any]:  # fmt: skip
+           world: World | None = None, spoken: bool = False) -> dict[str, Any]:  # fmt: skip
     """The answer for the screen and for WhatsApp. `context`: {"machine", "topic"} of the last answer or the open panel.
     `pick`: the id of a pressed button (live.button), so the question need not be recognised again.
     `factory`: only this factory's machines exist for the one who asks. `client`: False for "without Granite".
     `say_in`: answer in this language, not in the question's (a voice reads Hindi in its own letters).
     `world`: the moment to answer about, so two wordings of one answer hold the same figures.
+    `spoken`: heard as `lang`, so it is read in that language first, however much its letters look like Hindi.
     """
     text = re.sub(r"\s+", " ", text or "").strip()[:MAX_CHARS]
     w, ctx = world or World(live, role, factory), dict(context or {})
@@ -500,6 +504,8 @@ def answer(live: Any, text: str, lang: str | None = None, context: dict[str, Any
         ctx.pop("machine", None)
     pick = pick if pick in search.topics() or pick in search.cards() else None
     guesses = [lang] if pick and lang in LANGS else languages(text, lang)
+    if spoken and lang in guesses:
+        guesses = [lang, *(x for x in guesses if x != lang)]
     lg = guesses[0]
     rows, now, said = _answers(w, text, lg, ctx, client, pick, say_in or lg)
     for other in guesses[

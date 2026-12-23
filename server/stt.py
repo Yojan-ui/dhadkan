@@ -166,9 +166,9 @@ def transcribe(path: str | Path, lang: str | None = None, skip: tuple[str, ...] 
         elif text.strip():
             from .ask.heard import mend
 
-            raw = text.strip()
-            text = mend(raw, lang or heard or "hi")  # "लूंग चार" is Loom 4
-            return {"text": text, "raw": raw, "heard": heard or (s or ""), "engine": eng, "tried": tried}
+            raw, said_in = text.strip(), lang or heard or "hi"
+            return {"text": mend(raw, said_in), "raw": raw, "lang": said_in, "heard": heard or (s or ""), "engine": eng,
+                    "tried": tried}  # fmt: skip  # "लूंग चार" is Loom 4
     return {"text": "", "heard": s or "", "engine": None, "tried": tried}
 
 

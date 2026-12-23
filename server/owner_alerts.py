@@ -744,13 +744,21 @@ class OwnerAlerts:
         """
         from . import folk, registry, stt, voice_reply
         from .ask.chat import about_another, tell
+        from .ask.heard import mend, numbered
         from .wa_loops import command_of
 
         a = self.notifier.latest_for(phone)
         owner = self.factory_of_owner(phone) or (a or {}).get("factory")
         path = self._keep_audio((a or {}).get("machine", "owner"), audio, mime)
         lang = self._language_of(phone, owner) if owner in self.live.c.factories else None
-        heard_ = stt.transcribe(path, lang)
+        have = numbered(m["name"] for m in self.live.c.machines.values() if m["factory"] == owner)
+
+        def mended(h: dict[str, Any] | None) -> dict[str, Any] | None:
+            """With the numbers of this owner's machines at hand: "लूम जाल" can only be their Loom 4."""
+            said_in = h and (h.get("lang") or lang or h["heard"] or "hi")
+            return h and h | {"text": mend(h.get("raw") or h["text"], said_in, have)}
+
+        heard_ = mended(stt.transcribe(path, lang)) or {}
         text, heard = heard_["text"], heard_["heard"]
         if text.strip() and (got := self._ask(phone, text, heard_, sure=True)) is not None:
             return got
@@ -779,7 +787,7 @@ class OwnerAlerts:
         if a is not None and a["kind"] in ("alert", "escalation") and not a.get("reply"):
             # an answer to the open alert ("haan, kal bulao"): understood, echoed back, confirmed before booking
             def second() -> dict[str, Any] | None:
-                return stt.second_opinion(path, lang)
+                return mended(stt.second_opinion(path, lang))
 
             got = vr.handle(phone, a, text, heard, heard_, second)
             if got is not None:

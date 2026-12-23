@@ -178,10 +178,12 @@ class _Reader:
         for f in self.fam:
             if t in f.exact:
                 return f.exact[t]
+            if t in f.glued:
+                return f.glued[t]
             if t in f.small or t in f.neg:
                 return frozenset()
             for p, cs in f.prefix:
-                if t.startswith(p):
+                if t.startswith(p) and (len(p) > 2 or len(t) <= len(p) + 3):  # "तकेतना" is no form of "तक"
                     return cs
         if t in words.stops():
             return frozenset()

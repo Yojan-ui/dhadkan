@@ -91,7 +91,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   why: [क्यूँ, क्यूं, क्यां तैं, kyun]
   when: [कद, kad, किस दिन]
   howlong: [कितने दिन, कितणे दिन, कितणी देर, कितणा टेम, कितणे घंटे, kitne din, kitne din]
-  howmuch: [कितणा, कितणी, कितणे, kitna]
+  howmuch: [कितणा, कितणी, कितणे, कितना, कितनी, कितने, kitna]
   where: [कड़ै, कित, kade]
   who: [कौण, किसनै, kaun]
   which: [कुणसी, कौणसी, कुणसा, kunsi]
