@@ -75,6 +75,10 @@ and approving, booking, paying or replying as the owner is refused. The demo res
 `DHADKAN_PUBLIC_RESET_MIN` minutes (default 15) so one visitor never leaves it broken for the next
 (`server/public.py`). The only value to add is your owner code (below); do not add other `.env` values to it.
 
+A visitor never gets a phone number, on this site or through a tunnel to your own computer: before any answer leaves,
+`server/private.py` shortens every number in it to its last 3 digits, also inside free text such as an old WhatsApp
+reply. Only the owner and the technician see whole numbers. Anyone who knows the owner code counts as the owner.
+
 ## Exactly the laptop, on your phone (Mac at home)
 
 No Mac left running: put the whole app (WhatsApp link included) on a rented server instead, see

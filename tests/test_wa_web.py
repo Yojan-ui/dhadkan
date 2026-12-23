@@ -158,7 +158,7 @@ def _status(code: int, body: dict | None = None):
 @pytest.mark.parametrize(
     "client, running, linked, hint",
     [
-        (lambda: _status(200, {"ready": True, "me": "917892729176"}), True, True, None),
+        (lambda: _status(200, {"ready": True, "me": "919876543210"}), True, True, None),
         (lambda: _status(200, {"ready": False}), True, False, "scan the QR"),
         (lambda: _status(401, {"error": "bad token"}), True, False, "WA_WEB_TOKEN"),
         (lambda: _status(0, httpx.ConnectError("refused")), False, False, "make wa-web"),  # type: ignore[arg-type]
