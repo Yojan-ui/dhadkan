@@ -15,7 +15,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from server import coverage, diagnosis, plant
+from server import coverage, diagnosis, forecast, plant
 from server.config import ROOT
 
 from . import langs
@@ -154,6 +154,9 @@ class World:
     def card(self, mid: str) -> dict[str, Any] | None:
         m, spec = self.machines[mid], self.live.c.machines[mid]
         est = m.get("forecast") or {}
+        # the page's copy of an estimate leaves out the samples the chance of a breakdown is counted from
+        if est.get("status") == "estimate":
+            est = forecast.from_history(self.live.c.history(mid), self.state["tick_hours"], m["source"])
         level, n = est.get("level"), 0
         for h in reversed(m.get("history") or []):
             if level is None or h["risk"] < level:

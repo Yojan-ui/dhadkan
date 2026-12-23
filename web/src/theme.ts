@@ -143,7 +143,9 @@ export function useMedia(q: string) {
   return v;
 }
 export const useReducedMotion = () => useMedia("(prefers-reduced-motion: reduce)");
-export const usePhone = () => useMedia("(max-width: 767px)");
+/** A phone, upright or held sideways (wide but low). styles.css and App.tsx's 3D preload go by the same line. */
+export const PHONE = "(max-width: 767px), (max-width: 960px) and (max-height: 480px)";
+export const usePhone = () => useMedia(PHONE);
 /** Fingers, not a mouse: phones and tablets get touch hints and bigger targets. */
 export const useTouch = () => useMedia("(pointer: coarse)");
 

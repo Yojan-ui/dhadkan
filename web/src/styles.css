@@ -1344,6 +1344,7 @@ body:has(.lite) {
   background: #fff;
   border-radius: 999px;
   padding: 4px 12px;
+  min-height: 40px;
   font-size: 15px;
 }
 .lite-suno:disabled {
@@ -2640,25 +2641,6 @@ summary.agroup-head:hover {
 .drawer-body .grid :is(th, td) {
   padding-right: 4px;
 }
-@media (max-width: 380px) {
-  .is-phone .kpis {
-    gap: 12px;
-  }
-  .is-phone .kpi-label {
-    letter-spacing: 0.02em;
-  }
-}
-/* five buttons: one line from 375 px up, two lines on smaller phones */
-@media (max-width: 440px) {
-  .is-phone .controls {
-    gap: 3px;
-    flex-wrap: wrap;
-  }
-  .is-phone .controls .btn {
-    padding: 0 4px;
-    font-size: 12px;
-  }
-}
 @media (max-width: 1100px) {
   .body,
   .body.with-right {
@@ -2817,4 +2799,255 @@ summary.agroup-head:hover {
   flex: 1;
   min-width: 0;
   margin: 0;
+}
+
+/* ---------- any phone (23 Dec) ----------
+   From 320 px wide, upright or sideways. The top bar is two lines (name and numbers, five equal buttons), an open
+   panel gets the rest of the screen, and everything a finger must hit is big enough for one. */
+.is-phone .top {
+  gap: 8px;
+  padding: 8px 12px;
+}
+.is-phone .brand-name {
+  font-size: 16px;
+}
+.is-phone .kpis {
+  gap: 12px;
+}
+.is-phone .kpi-num {
+  font-size: 18px;
+}
+.is-phone .kpi-label {
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.is-phone .controls {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.is-phone .controls .btn {
+  position: relative;
+  min-width: 0;
+  padding: 0 2px;
+}
+.running-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.phone-switch {
+  margin: 8px 12px 0;
+}
+.is-phone.panel-open:not(.phone-3d) .phone-switch {
+  display: none;
+}
+/* on a small screen a machine's name often lands on the view buttons: it goes under them */
+.phone-3d .scene-tools,
+.phone-3d .sim-chip {
+  z-index: 6;
+  background: #12110f;
+}
+.is-phone .banner {
+  position: static;
+  flex: none;
+  margin-top: 8px;
+}
+.phone .arow-why {
+  white-space: normal;
+}
+.phone .savings-row a {
+  padding: 10px 0;
+}
+@media (max-width: 374px) {
+  .is-phone .brand-mark {
+    display: none;
+  }
+  .is-phone .kpis {
+    gap: 9px;
+  }
+  .is-phone .controls {
+    gap: 4px;
+  }
+  .is-phone .controls .btn {
+    font-size: 12px;
+  }
+  .is-phone .kpis .kdot {
+    display: none; /* the numbers already carry the colour */
+  }
+  .is-phone .drawer-body {
+    padding-inline: 8px;
+  }
+  .is-phone .drawer-body .grid {
+    font-size: 10px;
+  }
+}
+/* a short screen (small phone, browser bars showing): the owner's question folds to one line, not the list */
+@media (max-height: 500px) {
+  .approval.folded .msg-fold {
+    -webkit-line-clamp: 1;
+  }
+}
+
+/* fingers: an iPhone zooms the whole page into any box with letters under 16 px, and stays there */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+  .is-phone .tabs button {
+    min-height: 44px;
+  }
+  .is-phone :is(.drawer, .panel) summary {
+    padding-block: 10px;
+  }
+  .is-phone .panel a {
+    display: inline-block;
+    padding-block: 10px;
+  }
+  .is-phone :is(.drawer, .panel) :is(.btn, .link) {
+    min-height: 40px;
+  }
+  .guide-lang button {
+    min-height: 36px;
+  }
+  .tm-range {
+    height: 36px;
+  }
+}
+.guide-card {
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+}
+@media (max-height: 300px) {
+  .guide-phone .guide-card {
+    padding: 8px 12px;
+  }
+  .guide-phone .guide-card :is(h3, p) {
+    margin: 4px 0;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+}
+
+/* the keyboard is up (ui/hooks.ts useKeyboard): the app is the part of the screen above it, all of it for the panel */
+.kb .app.is-phone {
+  top: var(--kb-top);
+  bottom: auto;
+  height: var(--kb-height);
+}
+.kb .is-phone :is(.top, .phone-switch, .approval) {
+  display: none;
+}
+.kb .sheet {
+  max-height: 100%;
+}
+
+/* a phone held sideways: one line on top, and in 3D the machine's panel at the side instead of over the machine */
+@media (min-width: 480px) and (max-width: 960px) and (max-height: 480px) {
+  .app.is-phone {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto 1fr;
+  }
+  .is-phone .top {
+    flex-wrap: nowrap;
+    grid-column: 1;
+    padding: 6px 12px;
+  }
+  .is-phone.panel-open:not(.phone-3d) .top {
+    grid-column: 1 / -1;
+  }
+  .is-phone .kpis {
+    gap: 9px;
+  }
+  .is-phone .controls {
+    width: auto;
+    flex: 0 0 auto;
+    grid-template-columns: repeat(5, auto);
+  }
+  .is-phone .controls .btn {
+    padding: 0 8px;
+  }
+  .phone-switch {
+    align-self: center;
+    margin: 0 12px 0 0;
+  }
+  .phone-switch .btn {
+    padding: 0 10px;
+  }
+  .is-phone .banner {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .is-phone .stage {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    min-height: 0;
+    margin-top: 0;
+    padding-bottom: 90px;
+  }
+  .phone-3d .stage {
+    padding-bottom: 0;
+  }
+  .is-phone.panel-open:not(.phone-3d) .stage {
+    padding-bottom: 0;
+  }
+  .is-phone .approval {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .is-phone .approval .answers {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+  .is-phone .drawer > header {
+    padding-block: 4px;
+  }
+  .sheet,
+  .sheet.full {
+    top: 0;
+    left: auto;
+    width: min(360px, 55%);
+    max-height: none;
+    border-radius: 0;
+    border-top: 0;
+    border-left: 1px solid var(--line2);
+  }
+  .sheet-grip {
+    display: none;
+  }
+  .phone-3d .sim-chip {
+    top: 10px;
+  }
+  .phone-3d .panel .tabs {
+    top: 0;
+  }
+}
+/* no room for the numbers beside the buttons: the list's own headings count the same machines */
+@media (min-width: 480px) and (max-width: 760px) and (max-height: 480px) {
+  .is-phone .kpis {
+    display: none;
+  }
+}
+@media (min-width: 480px) and (max-width: 620px) and (max-height: 480px) {
+  .is-phone .brand-mark {
+    display: none;
+  }
+  .is-phone .controls {
+    gap: 4px;
+  }
+  .is-phone .controls .btn,
+  .phone-switch .btn {
+    padding: 0 6px;
+    font-size: 12px;
+  }
 }

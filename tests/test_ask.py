@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import yaml
 
-from server import diagnosis
+from server import diagnosis, forecast
 from server.ask import (
     Chat,
     answer,
@@ -23,7 +23,7 @@ from server.ask import (
     words,
 )
 from server.ask.langs import BASE as LANGS  # the other 27: tests/test_ask_langs.py
-from server.ask.live import ALL, ONE
+from server.ask.live import ALL, ONE, World
 from server.config import ROOT
 from tests.conftest import OWNER_A, ims_world
 
@@ -114,6 +114,15 @@ def test_a_phrase_does_not_swallow_the_machine():
 
 
 # ---------------------------------------------------------------- answers
+def test_a_machine_still_on_its_way_to_the_fault_level_gets_its_card(live, monkeypatch):
+    """The page's forecast has no samples in it; the card's chance of a breakdown is counted from them."""
+    est = {"status": "estimate", "low": 1, "mid": 3, "high": 9, "level": 99.0, "crossings": [1, 3, 5, 9]}
+    monkeypatch.setattr(forecast, "from_history", lambda *a: est)
+    w = World(live)
+    w.machines["A-G1"] = {**w.machines["A-G1"], "forecast": forecast.public(est)}
+    assert w.card("A-G1")["money"]["p_fault_within_wait"] == 0.75
+
+
 def test_answers_are_about_this_machine_and_carry_its_figures(live):
     m = next(x for x in live.state()["machines"] if x["id"] == "A-G1")
     out = answer(live, "Why is Loom 4 red?")

@@ -85,6 +85,18 @@ export function hush() {
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+let player: HTMLAudioElement | null = null;
+
+/** Call from a tap. An iPhone speaks or plays only what a tap started, and an answer comes seconds after it: a silent
+ * start now lets the same voice and the same player speak later. */
+export function prime() {
+  if (player) return;
+  player = new Audio(SILENCE);
+  player.play().catch(() => undefined);
+  if ("speechSynthesis" in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+}
+
 async function voices(): Promise<SpeechSynthesisVoice[]> {
   if (!("speechSynthesis" in window)) return [];
   const now = window.speechSynthesis.getVoices();
@@ -98,10 +110,11 @@ async function voices(): Promise<SpeechSynthesisVoice[]> {
 
 function play(url: string): Promise<boolean> {
   return new Promise((done) => {
-    const a = new Audio(url);
+    const a = player ?? new Audio();
+    a.src = url;
     audio = a;
     a.onended = () => done(true);
-    a.onpause = () => done(true);
+    a.onpause = () => a.paused && done(true); // not the pause of what it played before
     a.onerror = () => done(false);
     a.play().catch(() => done(false));
   });

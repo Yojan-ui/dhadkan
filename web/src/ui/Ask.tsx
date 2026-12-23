@@ -5,7 +5,7 @@ import { get, post, type Machine } from "../api";
 import { LANG_GROUPS, LANGS, langInfo, type Lang } from "../langs";
 import { saved } from "../saved";
 import { AskMic } from "./AskMic";
-import { hush, speak, type Say } from "./speech";
+import { hush, prime, speak, type Say } from "./speech";
 
 interface Suggestion {
   id: string;
@@ -131,6 +131,7 @@ export function useAsk(open: string | null): Chat {
       const q = text.trim().slice(0, 400);
       if (!q || busy) return;
       hush();
+      if (voice) prime();
       const turn = { id: next.current++, q, pick };
       setTurns((ts) => [...ts, turn]);
       send(turn, turns);
@@ -174,6 +175,7 @@ export function AskLine({
         onAsk(text);
         setText("");
         setTrouble(null);
+        if (!focus) ref.current?.blur(); // a phone: put the keyboard away, the answer needs the room
       }}
     >
       {trouble && (
@@ -256,7 +258,7 @@ export function AskPanel({
   const end = useRef<HTMLDivElement>(null);
   const last = turns.at(-1);
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
+    if (turns.length) end.current?.scrollIntoView({ block: "nearest" });
   }, [turns]);
   useEffect(() => hush, []); // closing the drawer ends the reading
   const micLang = lang ?? last?.a?.lang ?? browserLang();

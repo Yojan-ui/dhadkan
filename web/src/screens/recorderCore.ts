@@ -160,6 +160,10 @@ export const T = {
     en: "Microphone blocked. Allow the microphone for this site in the browser settings, then reload.",
     hi: "माइक बंद है। ब्राउज़र सेटिंग में इस साइट के लिए माइक चालू करें, फिर पेज दोबारा खोलें।",
   },
+  micStopped: {
+    en: "The microphone stopped (a call, or the screen locked). Keep this page open and start again.",
+    hi: "माइक बीच में रुक गया (कॉल आई या स्क्रीन बंद हुई)। यह पेज खुला रखें और फिर से शुरू करें।",
+  },
   needHttps: {
     en: "The microphone needs HTTPS on a phone. Open the link from .\\dev.ps1 tunnel, or use http://localhost on the laptop.",
     hi: "फ़ोन पर माइक के लिए HTTPS चाहिए। .\\dev.ps1 tunnel वाला लिंक खोलें, या लैपटॉप पर http://localhost इस्तेमाल करें।",
