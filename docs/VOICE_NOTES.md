@@ -72,7 +72,8 @@ What else to know, plainly:
   words, from `server/number_words.yaml`. They come from AI4Bharat's
   [indic-numtowords](https://github.com/AI4Bharat/indic-numtowords) (MIT), corrected where we found mistakes.
   Checked again as words, 61 of 66 prices were heard right in 22 languages, and "4" in all 22. Hindi said "तेईस सौ" for
-  ₹2,300 and the "सौ" was lost, so it now says "दो हज़ार तीन सौ". Sindhi prices could not be made out (0 of 3). A computer
+  ₹2,300 and the "सौ" was lost, so it now says "दो हज़ार तीन सौ" (then 16 of 16 right in Hindi and its four neighbours). In one of those clips the voice
+  left out "Loom 4", so the text message always names the machine too. Sindhi prices could not be made out (0 of 3). A computer
   listened, not a person.
 
 ## Setting it up
