@@ -3,6 +3,8 @@
 import copy
 import json
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -27,6 +29,18 @@ def test_verification_outcomes(before, after, want):
     assert v["outcome"] == want and v["words"]["hi_latn"]
     if want == "failed":
         assert "nakli part ho sakta hai" in v["words"]["hi_latn"]  # "possible", never an accusation
+
+
+def test_first_signatures_at_the_same_moment_share_one_key():
+    """A server that just started has no key yet: two visitors who open a passport at once both get one."""
+    go = threading.Barrier(4)
+
+    def sign(_: int) -> str:
+        go.wait()
+        return prove.sign({"a": 1})["signature"]
+
+    with ThreadPoolExecutor(4) as pool:
+        assert len(set(pool.map(sign, range(4)))) == 1
 
 
 def test_signature_detects_tampering():
