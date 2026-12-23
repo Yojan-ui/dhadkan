@@ -9,8 +9,8 @@
     POST /api/phone/alert-to             {to, lang}: who hears each check's verdict, in which language
     POST /api/phone/send                 {machine, to, lang}: the latest check as a full alert (text, clip, picture,
                                          voice note, buttons), like Demo mode, to this number now
-    GET  /api/phone/reminder             today's reminder, without sending it (owner or Demo mode)
-    POST /api/phone/reminder             send today's reminder now (owner or Demo mode)
+    GET  /api/phone/reminder             today's reminder, without sending it (owner: it holds their number)
+    POST /api/phone/reminder             send today's reminder now (owner)
 
 The check itself is POST /api/ingest/reading with a "phone" block (server/ingest.py), signed like every other
 device with the key /api/phone/session gives. A sticker carries a token (HMAC of the machine id with this
@@ -1043,11 +1043,11 @@ def router(brain: Any) -> APIRouter:
     def trial(trial_id: str) -> dict[str, Any]:
         return ph.trial(trial_id[:32])
 
-    @r.get("/reminder", dependencies=[Depends(auth.owner_or_demo)])
+    @r.get("/reminder", dependencies=[Depends(auth.owner)])
     def reminder_preview() -> dict[str, Any]:
         return {"messages": ph.reminder(public_base())}
 
-    @r.post("/reminder", dependencies=[Depends(auth.owner_or_demo)])
+    @r.post("/reminder", dependencies=[Depends(auth.owner)])
     def reminder_send() -> dict[str, Any]:
         return {"sent": ph.send_reminder(public_base())}
 

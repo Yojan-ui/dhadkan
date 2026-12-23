@@ -45,7 +45,20 @@ from edge.config import latest_eval as merged_eval
 from edge.outbox import Outbox
 from edge.runtime import EdgeModel
 
-from . import agent, auth, costs, diagnosis, folk, forecast, provider, public, registry, report, route
+from . import (
+    agent,
+    auth,
+    costs,
+    diagnosis,
+    folk,
+    forecast,
+    private,
+    provider,
+    public,
+    registry,
+    report,
+    route,
+)
 from . import explain as sound
 from .config import NODE_DB, VOICE_NOTE, WEB_DIST
 from .notify import env, whatsapp
@@ -1118,7 +1131,7 @@ class Live:
 def public_view(st: dict[str, Any]) -> dict[str, Any]:
     """The state as every browser gets it. Anyone may open the site, so an alert's phone number is masked, and
     what only this computer needs stays here: file paths, the provider's message ids and its error text (which
-    can quote the number)."""
+    can quote the number). A number inside any other text, such as an owner's reply, is hidden too."""
     from .cc_whatsapp import mask
 
     alerts = []
@@ -1127,7 +1140,7 @@ def public_view(st: dict[str, Any]) -> dict[str, Any]:
         a["to_phone"] = mask(a["to_phone"]) if a["to_phone"] else a["to_phone"]
         a["media"] = [{k: v for k, v in m.items() if k != "path"} for m in a.get("media") or []]
         alerts.append(a)
-    return {**st, "alerts": alerts}
+    return private.hide({**st, "alerts": alerts})
 
 
 class Hub:
@@ -1267,6 +1280,7 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             answer(live, "How is Loom 4?", client=False)
 
     app = FastAPI(title="Dhadkan live", lifespan=lifespan)
+    app.add_middleware(private.HidePhoneNumbers)  # a visitor gets no phone number, whatever the page
 
     @app.exception_handler(folk.NoEars)
     async def no_ears(_: Request, e: folk.NoEars) -> JSONResponse:
