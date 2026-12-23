@@ -85,17 +85,21 @@ def asks(text: str, lang: str) -> bool:
 
 def may_ask(text: str, lang: str) -> bool:
     """Could this be a question that only its last word or an ambiguous one gives away ("all is well there, no?")?
-    Never a word or two ("ok na"), nor what opens with a yes or no, nor what speaks of calling ("bula lo na").
+    Never a few words ("ok na"), nor what opens with a yes or no, nor what speaks of calling ("bula lo na").
     """
     toks = voice_reply.tokens(text)
-    if len(toks) < 4 or _answers(text, lang, toks):
+    if len(toks) < 3 or _answers(text, lang, toks):
         return False
     for lg in {*engine.languages(text, lang), lang}:
         w = _words(lg)
-        for e in w.get("end") or []:
-            if toks[-1].endswith(e[1:]) if e[0] == "-" else voice_reply.find([e], toks[-len(e.split()) :]):
+        for e in w.get("end") or []:  # an ending on the verb ("மழை வருமா") says it in three words
+            if (
+                toks[-1].endswith(e[1:])
+                if e[0] == "-"
+                else len(toks) > 3 and voice_reply.find([e], toks[-len(e.split()) :])
+            ):
                 return True
-        if voice_reply.find(w.get("maybe") or [], toks):
+        if len(toks) > 3 and voice_reply.find(w.get("maybe") or [], toks):
             return True
     return False
 
@@ -165,7 +169,7 @@ class Chat:
             question = question or tagged
         ctx = {"machine": t.machine or machine, "topic": t.topic}
         now = engine.World(live, "viewer", factory)
-        out = engine.answer(live, text, lang, ctx, client=client, pick=pick, world=now)
+        out = engine.answer(live, text, lang, ctx, client=client, pick=pick, world=now, spoken=spoken)
         topic = out["topic"]
         if topic in _THEIRS or (topic == "book" and waiting) or (topic == "hello" and len(text.split()) > 6):
             return None
@@ -173,13 +177,22 @@ class Chat:
             return None
         if guess and (topic in ("book", "visit") or not (out["known"] or topic in ("which", "no_machine"))):
             return None
-        if not question and out["read_as"]:  # "let us see": no question, and it only resembles one
-            return None
+        other = (
+            topic in ("status", "why")
+            and machine is not None
+            and about_another(live, text, lang, factory, machine)
+        )
+        if (
+            not question and out["read_as"] and not other
+        ):  # "let us see": no question, and it only resembles one
+            return None  # "Pump 1 is running well" gets how Pump 1 is, whether it was asked or said
         own = lang if spoken and {lang, out["lang"]} <= _HINDI else out["lang"]
         if own != out["lang"]:
-            out = engine.answer(live, text, lang, ctx, client=client, pick=pick, world=now, say_in=own)
+            out = engine.answer(
+                live, text, lang, ctx, client=client, pick=pick, world=now, spoken=spoken, say_in=own
+            )
         aloud = "hi" if own == "hi_latn" else own  # a voice reads Hindi in its own letters
-        heard = out if aloud == own else engine.answer(live, text, lang, ctx, client=client, pick=pick, world=now, say_in=aloud)  # fmt: skip
+        heard = out if aloud == own else engine.answer(live, text, lang, ctx, client=client, pick=pick, world=now, spoken=spoken, say_in=aloud)  # fmt: skip
         self.talks[_digits(phone)] = Talk(
             out["machine"] or ctx["machine"],
             out["wants"] or topic,

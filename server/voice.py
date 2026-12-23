@@ -26,7 +26,7 @@ with DHADKAN_VOICE_GENDER=female|male, or switch voice notes off with DHADKAN_VO
 
 To sound like a person and not a machine reading a form: the note opens with a short greeting in the owner's
 language (`voice_intro`, a fixed template line: "Namaste ji, this is Dhadkan, about your machine"), amounts
-are said as people say them ("बारह सौ से चौबीस सौ रुपये", not "one two zero zero") while part numbers stay
+are said as people say them ("एक हज़ार दो सौ रुपये", not "one two zero zero") while part numbers stay
 digit by digit, Parler is asked for a warm, calm, close-up voice at a moderate pace, and sentences get a
 natural pause between them.
 
@@ -48,7 +48,7 @@ from typing import Any
 
 import numpy as np
 
-from . import regional
+from . import number_words, regional
 from .config import ROOT
 from .notify import env
 
@@ -56,7 +56,7 @@ CACHE = ROOT / "data" / "tts" / "cache"
 MODELS = ROOT / "data" / "tts" / "models"
 MAX_SECONDS = 30.0
 GAP_S = 0.35  # pause between sentences, as a person takes a breath
-VERSION = 4  # bump when the spoken form of the templates changes, so old cached notes are not reused
+VERSION = 5  # bump when the spoken form of the templates changes, so old cached notes are not reused
 VOICE_LANG = {"hi_latn": "hi"}  # the Roman-script owner hears the Hindi rendering of the same template
 # The older local voices (step 3), chosen per language by scripts/tts_eval.py on the Windows laptop
 # (docs/runs/tts_20261120T053436Z.json): Hindi Piper "priyamvada" (round-trip CER 0.19, RTF 0.08); Marathi /
@@ -250,15 +250,8 @@ def sentences(text: str) -> list[str]:
     return [s for s in re.split(r"(?<=[.।!?۔꯫᱾])\s+", text) if s.strip()]
 
 
-# MMS-TTS has (almost) no digits in its vocabulary: a number would be skipped, so it is read digit by digit
-# with these words (Piper reads numbers itself, through espeak-ng). English gets proper number words.
-DIGITS = {
-    "hi": "शून्य एक दो तीन चार पाँच छह सात आठ नौ",
-    "mr": "शून्य एक दोन तीन चार पाच सहा सात आठ नऊ",
-    "gu": "શૂન્ય એક બે ત્રણ ચાર પાંચ છ સાત આઠ નવ",
-    "ta": "பூஜ்ஜியம் ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது",
-}
-DIGITS.update(regional.own("digits"))  # the same words, for the regional languages that have a voice
+# MMS-TTS has (almost) no digits in its vocabulary and would skip a number, and Parler reads digits wrongly in most
+# languages (docs/ASK.md): every voice but Piper gets words. Hindi and English below, the others in number_words.yaml.
 ONES = [
     "zero",
     "one",
@@ -310,11 +303,10 @@ def english_number(n: int) -> str:
 
 
 def hindi_number(n: int) -> str:
-    """1200 -> बारह सौ (as a price is said), 315 -> तीन सौ पंद्रह, 156960 -> एक लाख छप्पन हज़ार नौ सौ साठ."""
+    """315 -> तीन सौ पंद्रह, 156960 -> एक लाख छप्पन हज़ार नौ सौ साठ. Not "तेईस सौ" for 2300, though people say it:
+    the natural voice swallowed the "सौ", and ₹2,300 sounded like ₹23."""
     if n < 100:
         return HI_0_99[n]
-    if 1000 < n < 10000 and n % 100 == 0 and n % 1000:
-        return f"{HI_0_99[n // 100]} सौ"
     for size, word in ((10_000_000, "करोड़"), (100_000, "लाख"), (1000, "हज़ार"), (100, "सौ")):
         if n >= size:
             rest = n % size
@@ -346,20 +338,22 @@ def say_numbers(text: str, lang: str, word: Any, digit: str, point: str) -> str:
 
 
 def speakable(text: str, lang: str, engine: str) -> str:
-    """Numbers in a form this engine will say well: Hindi-belt and English owners hear amounts as words;
-    MMS gets every other number digit by digit (it has no digits); Piper, Parler and the cloud voices read the
-    remaining digits themselves."""
+    """Numbers in a form this engine will say well: amounts, counts and machine names as words of the owner's language.
+    MMS has no digits, and Parler reads them wrongly in most languages. Piper reads its Hindi numbers itself.
+    """
     if lang in HINDI_NUMBERS and not engine.startswith("piper"):
-        return say_numbers(text, lang, hindi_number, "ज़ीरो" + DIGITS["hi"][len("शून्य") :], "पॉइंट")
+        return say_numbers(text, lang, hindi_number, " ".join(["ज़ीरो", *HI_0_99[1:10]]), "पॉइंट")
     if lang == "en":
         return say_numbers(text, lang, english_number, " ".join(ONES[:10]), "point")
-    if not engine.startswith("mms"):
+    if not number_words.known(lang):
         return text
-    words = DIGITS.get(lang)
-    if not words:
-        return text
-    w = words.split()
-    return re.sub(r"\d+", lambda m: " ".join(w[int(d)] for d in m.group(0)), text)
+    return say_numbers(
+        text,
+        lang,
+        lambda n: number_words.say(n, lang),
+        number_words.digits("0123456789", lang),
+        number_words.point(lang),
+    )
 
 
 def keep_within(parts: list[dict[str, Any]], limit: float) -> list[dict[str, Any]]:

@@ -164,7 +164,11 @@ def transcribe(path: str | Path, lang: str | None = None, skip: tuple[str, ...] 
         if babble(text):
             tried[-1]["error"] = "babble"
         elif text.strip():
-            return {"text": text.strip(), "heard": heard or (s or ""), "engine": eng, "tried": tried}
+            from .ask.heard import mend
+
+            raw, said_in = text.strip(), lang or heard or "hi"
+            return {"text": mend(raw, said_in), "raw": raw, "lang": said_in, "heard": heard or (s or ""), "engine": eng,
+                    "tried": tried}  # fmt: skip  # "लूंग चार" is Loom 4
     return {"text": "", "heard": s or "", "engine": None, "tried": tried}
 
 

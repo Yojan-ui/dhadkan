@@ -59,6 +59,12 @@ anything. On the site the microphone uses the same engines where the server has 
 (in Chrome that sends the recording to Google; the button says who is listening). Where neither can hear a language there
 is no microphone.
 
+A speech engine knows a language, not this shed: "Loom 4" comes back as "लूमचार", "லூம் நாளுக்கு" ("loom, for a day") or
+"रूम चाल". `server/ask/heard.py` puts such a name right before the question is read. It compares sounds, and it knows which
+machines the owner has: with one loom, "loom" and a garbled number mean that one. With two pumps and a number past
+guessing, the chat asks which pump. A number that was heard clearly is never changed, so "Loom 6" still gets "there is no
+Loom 6". Every answer names its machine, so a wrong guess can be seen.
+
 Speech has no question mark, and few owners type one. While an alert is open, "is everything fine in the factory today" must
 not pass for a "yes", so `kb/ask/asks.yaml` lists the words and endings that ask, per language. `.\dev.ps1 ask-voice-eval` (or
 `make ask-voice-eval`) speaks questions with this machine's voices, sends them in as WhatsApp voice notes and checks the
@@ -87,11 +93,24 @@ improve the word lists. "Right button" as below.
 After set 3 its misses were fixed too, so all three sets now score 100% and prove nothing more. Expect about three in four
 on wordings it has not seen, less in the languages with the shortest word lists (Khasi, Mizo, Dogri).
 
-**Spoken questions.** 18 questions were read out by a computer voice (Hindi, Nepali, Malayalam), once in quiet and once with
-a gearbox recording 5 dB below the voice, and written down by Whisper large-v3-turbo. Hindi: 12 of 12 answered right.
-Nepali: 4 of 12 right, 8 "not sure". Malayalam: Whisper wrote babble for most, 2 of 12 right, 10 "not sure". None of the 36
-got a wrong answer. On the Mac, Nepali and Malayalam are heard by IndicConformer, which was not part of this test. No real
-owner's voice has been tried.
+**Spoken questions.** On 23 Dec 2026 a Mac read three sets of our questions aloud with its computer voices (Indic Parler-TTS),
+one voice note per question in 28 languages, wrote them down with IndicConformer and answered them, all in quiet. Each set
+was new when it was run; its misses were used to improve the next version.
+
+| spoken questions | right | not sure | wrong |
+|---|---|---|---|
+| set 1: 170 | 126 (74%) | 39 | 5 |
+| set 2: 201, half about Pump 1, Pump 2 and Blower 1 | 108 (54%) | 88 | 5 |
+| **set 3: 166, the latest, numbers said as words** | **134 (81%)** | 26 | **6 (3.6%)** |
+
+- In set 3, 108 of 138 questions about a machine were right, and 26 of 28 off-topic ones. No wrong answer gave an amount
+  or booked anything. "Not sure" means that the owner is asked to say it again or which machine is meant.
+- **Do not compare set 2 with set 3.** The questions differ, and in set 3 the voice was given "four" and not "4", as a
+  person says it. Asked again after the repairs, set 2's 93 misses gave 56 right, 32 not sure and 5 wrong.
+- **With a fan 5 dB below the voice**, 19 of 42 questions were right, 22 not sure and 1 wrong. In quiet the same 42 gave 27.
+- **Sindhi voice notes are not understood yet**: 0 of 5 in set 3. The speech engine writes them down as something else.
+  Typed Sindhi works.
+- These are computer voices reading questions that we wrote. No real owner's voice has been tried, and a shed is louder.
 
 ## How often it is right in English, Hindi, Hinglish and Marathi
 

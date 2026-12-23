@@ -123,12 +123,17 @@ def in_step() -> bool:
     return FILE.exists() and str(np.load(FILE, allow_pickle=False)["stamp"]) == stamp()
 
 
+_SMALL = frozenset(
+    ("लेकर", "किस", "बात", "वाला", "वाली", "वाले", "नेमका", "नेमकं", "नेमकी")
+)  # "लूम 4 को लेकर अलर्ट किस बात का है"
+
+
 def odd(q: Parsed) -> list[str]:
     """Words that no lexicon, no English vocabulary and no training question knows: "bukhar", "jeetega"."""
     if q.lang:
         return [u.surface for u in q.units if u.kind in ("unknown", "word")]
     heard = _load()["heard"]
-    return [u.surface for u in q.units if u.kind == "unknown" and not {words.sound(w) or w for w in roman(u.surface).split()} & heard]  # fmt: skip
+    return [u.surface for u in q.units if u.kind == "unknown" and u.surface not in _SMALL and not {words.sound(w) or w for w in roman(u.surface).split()} & heard]  # fmt: skip
 
 
 def probabilities(q: Parsed) -> dict[str, float]:

@@ -376,6 +376,8 @@ language, in writing and read aloud. On WhatsApp a plain message or a voice note
 - **In the other 27 languages, measured once on 164 new questions: 124 right, 36 "not sure" (32 with the right button
   shown), 4 wrong.** Their words and answers are drafts that no native speaker has read. A few answers come in the nearest
   language (Bhojpuri: Hindi).
+- **Spoken as voice notes, 166 new questions in 28 languages: 134 right, 26 "not sure", 6 wrong.** A computer voice read
+  them in a quiet test on a Mac; no real owner's voice has been tried. Sindhi voice notes are not understood yet.
 - Listening and the natural voice need the models on the owner's computer (29 languages; Khasi and Mizo have no voice). The
   free website uses the browser's microphone and voice, and cannot hear WhatsApp voice notes without a speech key.
 - It is read-only: it cannot book, order, approve or stop anything.

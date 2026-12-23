@@ -394,8 +394,11 @@ class VoiceReplies:
         kw = {"heard": text.strip()[:200], "machine": self._name(mid, lang), "typed": typed}
         pend = self.pending(phone, a["id"])
         # "should I really call him?" is no confirmation, nor is "all is well there, no?"
-        question = asks(text, lang) or may_ask(text, lang)
+        tagged = may_ask(text, lang)
+        question = asks(text, lang) or tagged
         intent, when = u["intent"], u["when"] or (pend or {}).get("when_")
+        if intent == "later" and tagged and not pend:  # "it will rain tomorrow, no?" turns no mechanic away
+            intent = "unclear"
         act: str | None = (
             None  # what Dhadkan did: booked | later | asked_book | asked_later | asked_again | ...
         )

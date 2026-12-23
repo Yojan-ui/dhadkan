@@ -65,9 +65,16 @@ What else to know, plainly:
 * **Speed.** Parler is a 0.9B model. On a laptop it takes seconds per sentence (Apple GPU / MPS on a Mac,
   slower on a plain CPU), so every note is cached: the same alert again is a file read. The record of a run is
   in `docs/runs/voice_*.json`.
-* **Numbers.** Prices are said as people say them: "बारह सौ से चौबीस सौ रुपये", "one thousand three hundred
-  fifteen rupees"; part numbers digit by digit ("छह दो ज़ीरो पाँच"). Hindi-belt languages use Hindi numbers;
-  the other languages leave digits to the voice.
+* **Numbers.** Prices are said as people say them: "एक हज़ार दो सौ रुपये", "one thousand three hundred
+  fifteen rupees"; part numbers digit by digit ("छह दो ज़ीरो पाँच"). Hindi-belt languages use Hindi numbers.
+  The other languages used to leave digits to the voice. A check on 23 Dec 2026 showed that it reads them badly: "₹2300"
+  could not be made out in any of 15 languages, "Loom 4" in 4 of 30 clips (as a word: 29 of 30). So every language now gets
+  words, from `server/number_words.yaml`. They come from AI4Bharat's
+  [indic-numtowords](https://github.com/AI4Bharat/indic-numtowords) (MIT), corrected where we found mistakes.
+  Checked again as words, 61 of 66 prices were heard right in 22 languages, and "4" in all 22. Hindi said "तेईस सौ" for
+  ₹2,300 and the "सौ" was lost, so it now says "दो हज़ार तीन सौ" (then 16 of 16 right in Hindi and its four neighbours). In one of those clips the voice
+  left out "Loom 4", so the text message always names the machine too. Sindhi prices could not be made out (0 of 3). A computer
+  listened, not a person.
 
 ## Setting it up
 

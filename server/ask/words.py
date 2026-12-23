@@ -281,6 +281,26 @@ def _num(t: str) -> int | None:
     return int(t) if t.isdigit() and len(t) < 4 else ONES.get(t)
 
 
+# "ek" and "do" are also "a" and "give": right after a machine's name they are its number, but not in "लूम दो दिन",
+# "loom ek baar" or "what does the loom do"
+_ONE_TWO = frozenset(("ek", "do", "एक", "दो"))
+_AFTER = frozenset("me mein main mai ka ki ke ko par pe se kab kyu kyun kyon kaisa kaisi theek thik kharab kitna kitne kitni".split())  # noqa: SIM905  # fmt: skip
+_COUNTS = ("बार", "साथ", "और", "ही", "घंट", "घण्ट", "मिनट", "मिनिट", "तास", "महीन", "महिन", "हफ्त", "हफ़्त", "साल", "आठवड")  # fmt: skip
+_CASE = re.compile(r"(मध्ये|मधे|मधला|मधील|साठी|वरती|वर|च्या|चा|ची|चे|चं|ला|ने)$")
+
+
+def machine_no(ts: list[str], j: int, unit: dict[str, int]) -> int | None:
+    """The number said right after a machine's name, also as a word: "लूम दो का", Marathi "लूम चारमध्ये"."""
+    t, nxt = ts[j], ts[j + 1] if j + 1 < len(ts) else ""
+    if t in _ONE_TWO and (
+        nxt not in _AFTER and (t, nxt) != ("ek", "")
+        if t.isascii()
+        else nxt in unit or nxt.startswith(_COUNTS)
+    ):
+        return None
+    return _num(t) if t.isascii() or t in ONES else ONES.get(_CASE.sub("", t))
+
+
 def _split(ws: Iterable[str]) -> frozenset[str]:
     return frozenset(tokens(" ".join(ws)))
 
@@ -328,12 +348,8 @@ def parse(text: str) -> Parsed:
         j = i + 1
         if kind and nxt in ("no", "number", "nambar", "नंबर") and j + 1 < len(ts):
             j += 1
-        if (
-            kind
-            and j < len(ts)
-            and (ts[j].isdigit() or (ts[j] in ONES and ts[j] not in ("do", "ek", "दो", "एक")))
-        ):
-            n = _num(ts[j])
+        if kind and j < len(ts):
+            n = machine_no(ts, j, unit)
             if n is not None and ts[j + 1 : j + 2] not in (["hp"], ["days"], ["din"]):
                 p.kinds.append((kind, n, " ".join(ts[i : j + 1])))
                 p.units.append(Unit("machine", " ".join(ts[i : j + 1])))

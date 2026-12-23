@@ -2,12 +2,13 @@
 so nothing heavy loads; the real engines are measured by scripts/tts_eval.py (docs/runs/tts_*.json)."""
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from server import voice
+from server import number_words, voice
 
 SR = 16000
 
@@ -41,7 +42,7 @@ def test_the_spoken_form_reads_money_and_ranges_as_people_say_them():
 
 
 def test_mms_gets_numbers_as_words_and_piper_keeps_digits():
-    assert voice.speakable("315 रुपये", "mr", "mms-mr") == "तीन एक पाच रुपये"
+    assert voice.speakable("315 रुपये", "mr", "mms-mr") == "तीनशे पंधरा रुपये"
     assert voice.speakable("6205", "gu", "mms-gu") == "છ બે શૂન્ય પાંચ"
     assert (
         voice.speakable("156960 rupees", "en", "mms-en")
@@ -94,13 +95,49 @@ def test_a_broken_engine_never_blocks_the_alert(fake, monkeypatch):
 
 def test_amounts_are_said_as_people_say_them_and_part_numbers_digit_by_digit():
     said = voice.speakable(voice.spoken("~₹1,200-2,400 · बेयरिंग 6205, 2-4 घंटे", "hi"), "hi", "parler-hi")
-    assert "बारह सौ से चौबीस सौ रुपये" in said and "छह दो ज़ीरो पाँच" in said and "दो से चार घंटे" in said
+    assert (
+        "एक हज़ार दो सौ से दो हज़ार चार सौ रुपये" in said
+        and "छह दो ज़ीरो पाँच" in said
+        and "दो से चार घंटे" in said
+    )
     assert (
         voice.hindi_number(156960) == "एक लाख छप्पन हज़ार नौ सौ साठ"
         and voice.hindi_number(315) == "तीन सौ पंद्रह"
     )
     en = voice.speakable(voice.spoken("~₹1,315 · bearing 6205", "en"), "en", "parler-en")
     assert "one thousand three hundred fifteen rupees" in en and "six two zero five" in en
+
+
+@pytest.mark.parametrize(
+    "lang, said",
+    [
+        ("mr", "लूम चार: दोन हजार तीनशे रुपये"),
+        ("gu", "લૂમ ચાર: બે હજાર ત્રણસો રૂપિયા"),
+        ("ta", "லூம் நான்கு: இரண்டாயிரத்து முந்நூறு ரூபாய்"),
+        ("te", "లూమ్ నాలుగు: రెండు వేల మూడు వందల రూపాయలు"),
+        ("kn", "ಲೂಮ್ ನಾಲ್ಕು: ಎರಡು ಸಾವಿರದ ಮುನ್ನೂರು ರೂಪಾಯಿ"),
+        ("ml", "ലൂം നാല്: രണ്ടായിരത്തി മുന്നൂറ് രൂപ"),
+        ("bn", "লুম চার: দুই হাজার তিনশো টাকা"),
+        ("pa", "ਲੂਮ ਚਾਰ: ਦੋ ਹਜ਼ਾਰ ਤਿੰਨ ਸੌ ਰੁਪਏ"),
+        ("ur", "لوم چار: دو ہزار تین سو روپے"),
+    ],
+)
+def test_the_natural_voice_gets_the_machine_number_and_the_price_as_words(lang, said):
+    """It read "₹2300" wrongly in all 15 languages tried on the Mac."""
+    name = said.split()[0]
+    assert voice.speakable(voice.spoken(f"{name} 4: ₹2,300", lang), lang, f"parler-{lang}") == said
+
+
+def test_every_number_has_its_own_words_in_every_language_with_a_voice():
+    with_voice = {r["lang"] for r in voice.coverage()} - {"kha", "lus", "hi_latn", "en"} - voice.HINDI_NUMBERS
+    assert {lang for lang in with_voice if not number_words.known(lang)} == set()
+    for lang in number_words.load():
+        said: dict[str, int] = {}
+        for n in [*range(1000), *range(1000, 100_000, 50), *range(100_000, 10_000_000, 9_950)]:
+            w = number_words.say(n, lang)
+            assert w == " ".join(w.split()) and not re.search(r"[\d{}|]", w), (lang, n, w)
+            assert said.setdefault(w, n) == n, (lang, n, said[w], w)  # 83 must not sound like 82
+        assert number_words.say(156_960, lang).endswith(" " + number_words.say(60, lang))
 
 
 def test_every_language_has_a_chain_and_only_khasi_and_mizo_have_no_voice(monkeypatch):
