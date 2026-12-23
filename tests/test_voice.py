@@ -95,7 +95,11 @@ def test_a_broken_engine_never_blocks_the_alert(fake, monkeypatch):
 
 def test_amounts_are_said_as_people_say_them_and_part_numbers_digit_by_digit():
     said = voice.speakable(voice.spoken("~₹1,200-2,400 · बेयरिंग 6205, 2-4 घंटे", "hi"), "hi", "parler-hi")
-    assert "बारह सौ से चौबीस सौ रुपये" in said and "छह दो ज़ीरो पाँच" in said and "दो से चार घंटे" in said
+    assert (
+        "एक हज़ार दो सौ से दो हज़ार चार सौ रुपये" in said
+        and "छह दो ज़ीरो पाँच" in said
+        and "दो से चार घंटे" in said
+    )
     assert (
         voice.hindi_number(156960) == "एक लाख छप्पन हज़ार नौ सौ साठ"
         and voice.hindi_number(315) == "तीन सौ पंद्रह"

@@ -26,7 +26,7 @@ with DHADKAN_VOICE_GENDER=female|male, or switch voice notes off with DHADKAN_VO
 
 To sound like a person and not a machine reading a form: the note opens with a short greeting in the owner's
 language (`voice_intro`, a fixed template line: "Namaste ji, this is Dhadkan, about your machine"), amounts
-are said as people say them ("बारह सौ से चौबीस सौ रुपये", not "one two zero zero") while part numbers stay
+are said as people say them ("एक हज़ार दो सौ रुपये", not "one two zero zero") while part numbers stay
 digit by digit, Parler is asked for a warm, calm, close-up voice at a moderate pace, and sentences get a
 natural pause between them.
 
@@ -303,11 +303,10 @@ def english_number(n: int) -> str:
 
 
 def hindi_number(n: int) -> str:
-    """1200 -> बारह सौ (as a price is said), 315 -> तीन सौ पंद्रह, 156960 -> एक लाख छप्पन हज़ार नौ सौ साठ."""
+    """315 -> तीन सौ पंद्रह, 156960 -> एक लाख छप्पन हज़ार नौ सौ साठ. Not "तेईस सौ" for 2300, though people say it:
+    the natural voice swallowed the "सौ", and ₹2,300 sounded like ₹23."""
     if n < 100:
         return HI_0_99[n]
-    if 1000 < n < 10000 and n % 100 == 0 and n % 1000:
-        return f"{HI_0_99[n // 100]} सौ"
     for size, word in ((10_000_000, "करोड़"), (100_000, "लाख"), (1000, "हज़ार"), (100, "सौ")):
         if n >= size:
             rest = n % size
