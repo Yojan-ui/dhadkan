@@ -178,7 +178,9 @@ class Chat:
         if guess and (topic in ("book", "visit") or not (out["known"] or topic in ("which", "no_machine"))):
             return None
         other = (
-            topic == "status" and machine is not None and about_another(live, text, lang, factory, machine)
+            topic in ("status", "why")
+            and machine is not None
+            and about_another(live, text, lang, factory, machine)
         )
         if (
             not question and out["read_as"] and not other

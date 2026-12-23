@@ -107,7 +107,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   break: [खराब हो, टूट, बन्न भ जाएत]
   fault: [खराबी, दिक्कत, गड़बड़, गड़बड़ी, की भेल, खराब अछि, ki bhel, kharab achi]
   ok: [ठीक अछि, नीक, ठीक छै, thik achi, neek, ठीक चल]
-  status: [केहन, हाल, kehan]
+  status: [केहन, हाल, kehan, केहन अछि, केहन छै]
   alert: [खतरा, लाल]
   worst: [पहिने, सभसँ पहिने, सभसँ खराब, जरूरी, pahine, सबसँ बेसी, सभसँ, सबसँ]
   sound: [आवाज, अबाज]

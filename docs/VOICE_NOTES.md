@@ -66,8 +66,11 @@ What else to know, plainly:
   slower on a plain CPU), so every note is cached: the same alert again is a file read. The record of a run is
   in `docs/runs/voice_*.json`.
 * **Numbers.** Prices are said as people say them: "बारह सौ से चौबीस सौ रुपये", "one thousand three hundred
-  fifteen rupees"; part numbers digit by digit ("छह दो ज़ीरो पाँच"). Hindi-belt languages use Hindi numbers;
-  the other languages leave digits to the voice.
+  fifteen rupees"; part numbers digit by digit ("छह दो ज़ीरो पाँच"). Hindi-belt languages use Hindi numbers.
+  The other languages used to leave digits to the voice. A check on 23 Dec 2026 showed that it reads them badly: "₹2300"
+  could not be made out in any of 15 languages, "Loom 4" in 4 of 30 clips (as a word: 29 of 30). So every language now gets
+  words, from `server/number_words.yaml`. They come from AI4Bharat's
+  [indic-numtowords](https://github.com/AI4Bharat/indic-numtowords) (MIT), corrected where we found mistakes.
 
 ## Setting it up
 

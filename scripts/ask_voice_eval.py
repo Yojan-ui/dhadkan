@@ -5,7 +5,7 @@ in as an owner's WhatsApp voice note, heard (server/stt.py) and answered (server
     python -m scripts.ask_voice_eval hi ta bn         only these
     python -m scripts.ask_voice_eval --noise 5 hi     with a running machine 5 dB below the voice
     python -m scripts.ask_voice_eval --set 2          other questions (kb/ask/eval_spoken.yaml), also about Pump 2
-    python -m scripts.ask_voice_eval --set 3          the last set (kb/ask/eval_spoken_last.yaml), not used to improve anything
+    python -m scripts.ask_voice_eval --set 3          the last set (kb/ask/eval_spoken_last.yaml): the score in docs/ASK.md
     python -m scripts.ask_voice_eval --again X.json   only what the run X did not get right
 
 Nothing is sent and nothing of the running app is touched: a demo factory in a temporary folder, no keys, a recorder in
@@ -19,7 +19,6 @@ import argparse
 import io
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -70,16 +69,8 @@ def asked(langs: list[str], which: int = 1, again: str | None = None) -> list[di
 def aloud(text: str, lang: str) -> str:
     """The machine's number as the owner says it, a word of their language: a voice may read a bare "4" as anything."""
     from server import voice
-    from server.ask import langs
 
-    said = {
-        n: w
-        for w, n in reversed((langs.words_of(lang) or langs.Words(lang)).numbers.items())
-        if not w.isascii()
-    }
-    words = voice.DIGITS.get(lang, "").split()
-    said |= dict(enumerate(words))
-    return re.sub(r"\d", lambda m: said.get(int(m.group(0)), m.group(0)), text)
+    return voice.speakable(text, voice.VOICE_LANG.get(lang, lang), "parler")
 
 
 def speak(rows: list[dict[str, Any]], d: Path) -> None:

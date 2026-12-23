@@ -26,8 +26,13 @@ BOTH = 0.7  # for a name and its number together, when neither is written as it 
 _NAME = {
     "loom": re.compile(r"[ln]+[uo]+[nm]+[gbk]*a?"),
     "pump": re.compile(r"[pbf]+[aou]+[nm]+a?[pbfk]+a?"),
+    "blower": re.compile(r"[bg]i?l+[ou]+[wy]?[aeiou]*ra?"),  # "ग्लोर", "ब्लुवर"
 }
 _GLUED = re.compile(r"l[uo]ma?")  # what the end of the word before says when the loom's name runs into it
+# "blower one" in English
+_GLOW = re.compile(
+    r"\b(?:glow(?:er)?|blow|flower|lower|below a) (?=(?:[1-9]|one|two|three|four)\b)", re.IGNORECASE
+)
 # "Loom four": English numbers are said in every language and written in its letters (फोर, ஃபோர்)
 _ENGLISH = {"wan": 1, "tu": 2, "tri": 3, "por": 4, "for": 4, "paiw": 5, "faiw": 5, "siks": 6, "sewan": 7, "et": 8, "nain": 9, "ten": 10}  # fmt: skip
 # letters that ears take for one another, and how far apart they are (0 to 1)
@@ -152,7 +157,9 @@ def _count(
     sure = [n for s, n in _numbers(lang, 3) if r == s or (len(r) >= 4 and r.startswith(s))]
     if sure and (not among or sure[0] in among):
         return sure[0], 1.0
-    if len(r) < (2 if among else 3) or (r[0] == "c" and (not _long_a(word) or _RUNS.match(langs.latin(nxt)))):
+    if len(r) < (2 if among else 3) or (
+        r[:2] == "ca" and (not _long_a(word) or _RUNS.match(langs.latin(nxt)))
+    ):
         return None
     best = _said_as(r, lang, among)
     top = sorted(best, key=lambda n: -best[n])[:2]
@@ -309,7 +316,13 @@ class _Mender:
         return best[1] if best[0] >= ALIKE else None
 
     def split(self) -> bool:
-        """The loom's name taken off the end of the word before it, where a number follows: "मिस्त्रिलुम चार"."""
+        """The loom's name taken off the end of the word before it, where a number follows: "मिस्त्रिलुम चार". And a blower
+        heard as two words is one: "بلو اور ایک"."""
+        for i, t in enumerate(self.q.ts[:-1]):
+            two = "" if t.isascii() or "blower" not in self.have else _sound(t) + _sound(self.q.at(i + 1))
+            if two and _NAME["blower"].fullmatch(two) and self.number(i + 2, "blower"):
+                self.q.ts[i : i + 2] = [_spellings(self.lang, "blower")[0]]
+                return True
         for i, t in enumerate(self.q.ts):
             if t.isascii() or self.lang in _SOUTH or not self.number(i + 1, "loom"):
                 continue
@@ -363,5 +376,9 @@ def mend(text: str, lang: str, have: dict[str, frozenset[int]] | None = None) ->
     """The transcript of a spoken message with the shed's own words put right, else unchanged. `have`: the numbers of the
     owner's machines by kind, {"loom": {4}, "pump": {1, 2}}: who has one loom means that one by "loom <something>".
     """
+    if have and "blower" in have:
+        text = _GLOW.sub("blower ", text)
+    if langs.script(text) == "deva" and lang not in langs.DEVANAGARI:
+        lang = "hi"  # Sindhi is written down in the letters of Hindi
     out = _Mender(text, lang, have).run()
     return " ".join(out) if out else text

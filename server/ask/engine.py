@@ -140,6 +140,8 @@ def _pick(
         )  # "is Pump 1 running well?", also with a word for "running" we do not know
     if q.lang and named and "howlong" in q.concepts and q.concepts <= _LASTS and not q.unknown:
         return hits["time_left"], ranked  # "Loom 4, how many days more?"
+    if q.lang and named and {"alert", "why"} <= q.concepts <= _WHY_RED:
+        return hits["why"], ranked  # "why did the alert come for Loom 4", also with a "come" we do not know
     if best.id == "run_until" and not named and not q.concepts & _RUNS:
         return None, ranked  # "will it rain tomorrow?": a day alone is not about a machine
     if q.lang and {"stopmachine", "startmachine"} & q.concepts and "dhadkan" in q.concepts:
@@ -189,6 +191,7 @@ def _all_well(q: Parsed) -> bool:
 
 _FINE = words.QUESTION | {"ok", "machine", "pump", "loom", "fan", "mill", "run", "left", "work", "status"}
 _LASTS = frozenset({"howlong", "machine", "pump", "loom", "fan", "mill", "run", "left"})
+_WHY_RED = frozenset({"alert", "why", "come", "machine", "pump", "loom", "fan", "mill", "sound", "status"})
 _RUNS = frozenset({"run", "left", "until", "break", "ok", "wait", "safe", "stopmachine", "machine"})
 
 

@@ -90,7 +90,7 @@ words:  # concept of kb/ask/lexicon.yaml: how people say it. An entry also match
   left: [ꯆꯂꯥꯏꯒꯅꯤ, ꯆꯦꯟꯒꯅꯤ, ꯂꯦꯝꯍꯧ, চলাইগনি, chalaigani, ꯆꯠꯀꯅꯤ, ꯆꯠꯀꯗꯔꯤ]
   until: [ꯐꯥꯎꯕ, ফাওবা, faoba, ꯅꯨꯃꯤꯗꯥꯡ, ꯅꯨꯃꯤꯗꯥꯡꯋꯥꯏꯔꯝ, ꯑꯌꯨꯛ, ꯑꯍꯤꯡ]
   break: [ꯀꯥꯏꯒꯅꯤ, ꯀꯥꯏꯔꯒꯅꯤ, ꯁꯣꯛꯀꯅꯤ, ꯃꯥꯡꯒꯅꯤ, kaigani, manggani]
-  fault: [ꯑꯁꯣꯏꯕ, ꯀꯔꯤ ꯊꯣꯛ, ꯀꯔꯤ ꯇꯧ, ꯈꯨꯗꯣꯡꯆꯥꯗꯕ, ꯃꯥꯡꯂꯦ, ꯃꯥꯡꯈ্ꯔꯦ, অশোয়বা, করি থোক, kari thok, kari tou, asoiba]
+  fault: [ꯑꯁꯣꯏꯕ, ꯀꯔꯤ ꯊꯣꯛ, ꯀꯔꯤ ꯇꯧ, ꯈꯨꯗꯣꯡꯆꯥꯗꯕ, ꯃꯥꯡꯂꯦ, ꯃꯥꯡꯈ্ꯔꯦ, অশোয়বা, করি থোক, kari thok, kari tou, asoiba, ꯁꯣꯛꯂꯤ, ꯀꯔꯤ ꯁꯣꯛ]
   ok: [ꯐꯩ, ꯐꯕ, ꯐꯔꯦ, ꯅꯨꯡꯉꯥꯏ, ফৈ, fei, phai]
   status: [ꯀꯔꯝꯅ ꯂꯩ, ꯐꯤꯕꯝ, ꯀꯔꯝꯕ ꯑꯣꯏ, ফিবম, করম্না লৈ, karamna lei, fibam]
   alert: [ꯈꯨꯗꯣꯡꯊꯤꯕ, ꯑꯉꯥꯡꯕ, ꯑꯦꯂꯔꯠ]

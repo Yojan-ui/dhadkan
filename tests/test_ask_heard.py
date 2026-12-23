@@ -169,12 +169,13 @@ def test_the_words_that_were_heard_badly_once(world):
 
 
 def test_the_questions_to_be_spoken_are_understood_when_typed(world):
-    raw = evaluate.yaml.safe_load((evaluate.DIR / "eval_spoken.yaml").read_text(encoding="utf-8"))
-    for lang, topics in raw.items():
-        for want, qs in topics.items():
-            for q in qs:
-                got = answer(world[2], q, lang, client=False, factory="A")["topic"]
-                assert got in want.split("|"), (lang, q, got)
+    for name in ("eval_spoken.yaml", "eval_spoken_last.yaml"):
+        raw = evaluate.yaml.safe_load((evaluate.DIR / name).read_text(encoding="utf-8"))
+        for lang, topics in raw.items():
+            for want, qs in topics.items():
+                for q in qs:
+                    got = answer(world[2], q, lang, client=False, factory="A")["topic"]
+                    assert got in want.split("|"), (lang, q, got)
 
 
 def test_the_transcript_keeps_what_was_heard(tmp_path, monkeypatch):
@@ -194,6 +195,10 @@ def test_the_transcript_keeps_what_was_heard(tmp_path, monkeypatch):
         ("mr", "पं दुवय दुरुस्त करायला किती खर्च येईल", ("pump", 2)),
         ("gu", "પંપ તોના રિપેરિંગમાં કેટલા રૂપિયા લાગશે", ("pump", 2)),
         ("te", "లూమ్ నలుగురు పేర్కి ఎన్ని రూపాయలు అవుతాయి", ("loom", 4)),
+        ("raj", "ग्लोर एक ठीक चाल रियो है काइं", ("blower", 1)),
+        ("gu", "બ્લોર એકમાં કોઈ તકલીફ છે", ("blower", 1)),
+        ("ur", "بلو اور ایک میں کوئی مسئلہ ہے کیا", ("blower", 1)),  # one name in two words
+        ("en", "Is there any problem with Glow 1", ("blower", 1)),
         ("te", "పంపు బంగు బాగానే నడుస్తోందా", ("pump", None)),  # past guessing: the chat asks which pump
         ("kn", "ಪಂಪ್ ಇರುಂಡು ರಿಪೇರಿಗೆ ಎಷ್ಟು ರೂಪಾಯಿ ಬೇಕು", ("pump", None)),
     ],
@@ -240,6 +245,15 @@ def test_a_question_heard_well_keeps_its_meaning_also_with_the_owners_machines()
     [
         ("mr", "लून चालण्यासाठी मेकॅनिक कधी येणार आहे", "visit", "A-G1"),
         ("mr", "पं दुवय दुरुस्त करायला किती खर्च येईल", "cost_fix", "A-P2"),
+        ("te", "లూమ్ నాలుగుకి అలట్ ఎందుకు వచ్చింది", "why", "A-G1"),  # "why did the alert come"
+        ("pa", "ਬਲੋਇਰ ਇੱਕ ਵਿੱਚ ਕੋਈ ਦਿੱਕਤ ਹੈ", "why", "A-F1"),  # asked or said: how the blower is
+        ("mai", "पम्प दू केहन अछि", "status", "A-P2"),
+        (
+            "sd",
+            "लोम चार जरमत तिन ख़र्चनि",
+            "cost_fix",
+            "A-G1",
+        ),  # Sindhi, written down in the letters of Hindi
         ("te", "పంపు బంగు బాగానే నడుస్తోందా", "which", None),
         (
             "raj",

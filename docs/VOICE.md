@@ -50,8 +50,8 @@ Windows SAPI was also checked; only English voices are installed.
 Licences: the **MMS-TTS models are CC-BY-NC-4.0 (non-commercial)**, so replace them before selling. Piper's
 Hindi voices are free to use.
 
-MMS-TTS has almost no digits in its vocabulary. Numbers are spelled out for it: digit by digit in
-Hindi/Marathi/Gujarati/Tamil, as Indian-English words in English. Piper reads numbers itself.
+MMS-TTS has almost no digits in its vocabulary, so it gets number words, as the natural voice does
+([VOICE_NOTES.md](VOICE_NOTES.md)). Piper reads numbers itself.
 
 ## Speech to text
 

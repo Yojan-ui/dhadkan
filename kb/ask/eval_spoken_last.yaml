@@ -1,5 +1,5 @@
 # The third set of `ask-voice-eval --set 3`: again other questions, written after sets 1 and 2 had been used to repair what
-# speech-to-text mishears, and run once: the score that docs/ASK.md reports. Language -> topic (a|b: either is right) ->
+# speech-to-text mishears, and run once on 23 Dec 2026: the score that docs/ASK.md reports. Its misses were then fixed too. Language -> topic (a|b: either is right) ->
 # questions, half of them about Pump 1, Pump 2 and Blower 1. Unlike set 2 nothing was left out for being misread when
 # typed. A machine's number is spoken as a word of the language. Written by Claude, so not how real owners talk.
 hi:

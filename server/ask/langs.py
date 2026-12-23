@@ -139,7 +139,7 @@ def latin(word: str) -> str:
 _LOAN = [(c, re.compile(rx)) for c, rx in {
     "bearing": r"[bp]a?[ei][aeiy]*r+i*y?[nm]", "belt": r"[bp]a?[ei]+l+a?[td]", "bolt": r"[bp][ou]+l+[td]|baltu", "motor": r"m[ou]+[td]+[aeio]*r|matar$",
     "pump": r"[pb][aou]*m+[pb]", "warranty": r"[wvob][aeouy]*r+[aeiy]*n+[tdr]+[iey]|g[aeiy]+r+[aeiy]*n+[tdr]+[iey]", "mechanic": r"m[aeiy]*k+[aeiy]*n+[iey]*k|mi?st+[aei]*r+[iey]",
-    "grease": r"[gk][aeiu]*r+[iey]+[sjz]+u?$", "align": r"[ka]+[bp]+l+i+n+|[ae]l+ain", "voltage": r"[wvbo]h?[oa]*l+t+[aei]*[jcs]", "alert": r"a[ly]*a*l+[aeu]*r+[mt]|al+a+ra*n",
+    "grease": r"[gk][aeiu]*r+[iey]+[sjz]+u?$", "align": r"[ka]+[bp]+l+i+n+|[ae]l+ain", "voltage": r"[wvbo]h?[oa]*l+t+[aei]*[jcs]", "alert": r"[ae][lyae]*l+[aeu]*r+a?[mt]|al+a+ra*n",
     "status": r"[ei]*st+e?[aei]*t+[aeo]+s", "repair": r"r[iey]+p+[aeiy]+r|s[aeo]*r+[wvbp][iey]+s", "machine": r"m[aeiy]*(?:s+h?|ch)[iey]+n|mi+shan",
     "insurance": r"[iae]+n+[cs]+h?[uoy]*r+[aeiyou]*n+s|p[oa]+l+[ai]+[sc]+[iey]", "claim": r"k+l+[aeiy]+m|k+l+e+i?n$", "loom": r"l+[uo]+(?:m|n$)",
     "blower": r"[bp][aeu]*l+[ou]+[wvbyu]*[aeiy]*r", "sensor": r"[sc]h?[aeiy]+n+[sc]+h?[ae]*r", "factory": r"ph?[aeiy]*k+[aeiy]*t+[aeiou]*r", "temperature": r"[td][ae]+m+[bp][aeiy]*r+[aeiy]*c",
