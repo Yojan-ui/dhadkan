@@ -3,8 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 test("an old browser gets Array.at and Object.hasOwn, and they behave like the real ones", async () => {
-  const at = Object.getOwnPropertyDescriptor(Array.prototype, "at")!;
-  const hasOwn = Object.getOwnPropertyDescriptor(Object, "hasOwn")!;
+  const at = Object.getOwnPropertyDescriptor(Array.prototype, "at") ?? {};
+  const hasOwn = Object.getOwnPropertyDescriptor(Object, "hasOwn") ?? {};
   Reflect.deleteProperty(Array.prototype, "at");
   Reflect.deleteProperty(Object, "hasOwn");
   try {

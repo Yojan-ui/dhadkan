@@ -74,9 +74,11 @@
     gap: 8px 20px;
     flex-wrap: wrap;
   }
+}
+@media (max-width: 767px), (pointer: coarse) {
   .mill-controls button,
   .mill-side button {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 .card {
