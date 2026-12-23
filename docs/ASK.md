@@ -59,6 +59,12 @@ anything. On the site the microphone uses the same engines where the server has 
 (in Chrome that sends the recording to Google; the button says who is listening). Where neither can hear a language there
 is no microphone.
 
+A speech engine knows a language, not this shed: "Loom 4" comes back as "लूमचार", "லூம் நாளுக்கு" ("loom, for a day") or
+"रूम चाल". `server/ask/heard.py` puts such a name right before the question is read. It compares sounds, and it knows which
+machines the owner has: with one loom, "loom" and a garbled number mean that one. With two pumps and a number past
+guessing, the chat asks which pump. A number that was heard clearly is never changed, so "Loom 6" still gets "there is no
+Loom 6". Every answer names its machine, so a wrong guess can be seen.
+
 Speech has no question mark, and few owners type one. While an alert is open, "is everything fine in the factory today" must
 not pass for a "yes", so `kb/ask/asks.yaml` lists the words and endings that ask, per language. `.\dev.ps1 ask-voice-eval` (or
 `make ask-voice-eval`) speaks questions with this machine's voices, sends them in as WhatsApp voice notes and checks the
