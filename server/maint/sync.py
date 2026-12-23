@@ -16,10 +16,11 @@ Rules:
 """
 
 import json
-import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+from edge.shared_db import open_db
 
 from .store import Store, _hash
 
@@ -30,8 +31,7 @@ class Cloud:
     """The server side (FastAPI wraps it). SQLite so it survives restarts."""
 
     def __init__(self, path: str | Path = ":memory:") -> None:
-        self.db = sqlite3.connect(str(path), check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
+        self.db = open_db(path)
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS events (node TEXT, seq INTEGER, ts REAL, case_id TEXT, actor TEXT, event TEXT,
           detail TEXT, prev TEXT, hash TEXT, PRIMARY KEY (node, seq));

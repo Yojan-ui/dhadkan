@@ -17,12 +17,13 @@ it (bad payload): the item moves to `rejected` and is not retried.
 """
 
 import json
-import sqlite3
 import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+from .shared_db import open_db
 
 Send = Callable[[str, dict[str, Any]], dict[str, Any]]
 
@@ -38,8 +39,7 @@ OFFLINE = (ConnectionError, OSError, TimeoutError)
 
 class Outbox:
     def __init__(self, path: str | Path, send: Send, clock: Callable[[], float] = time.time) -> None:
-        self.db = sqlite3.connect(path, check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
+        self.db = open_db(path)
         self.db.executescript(SCHEMA)
         self.send, self.clock = send, clock
 

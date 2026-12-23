@@ -22,6 +22,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from edge.shared_db import open_db
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS machines (
   machine TEXT PRIMARY KEY, name TEXT, factory TEXT, preset TEXT, mtype TEXT, hp REAL, kind TEXT);
@@ -75,8 +77,7 @@ def _hash(prev: str, ts: float, case_id: str | None, actor: str, event: str, det
 
 class Store:
     def __init__(self, path: str | Path, clock: Any = time.time) -> None:
-        self.db = sqlite3.connect(str(path), check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
+        self.db = open_db(path)
         self.db.executescript(SCHEMA)
         if "payload_sha" not in {r[1] for r in self.db.execute("PRAGMA table_info(approvals)")}:
             self.db.execute("ALTER TABLE approvals ADD COLUMN payload_sha TEXT")  # what exactly was approved

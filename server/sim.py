@@ -24,6 +24,7 @@ import numpy as np
 
 from edge import data, embed, features
 from edge.runtime import EdgeModel
+from edge.shared_db import open_db
 
 from . import registry
 from .config import CLUSTER, NODE_DB, REGISTRY_DB
@@ -59,8 +60,7 @@ class Cluster:
         self.cfg = cluster or load_cluster()
         self.machines = {m["id"]: m for m in self.cfg["machines"]}
         self.factories = {f["id"]: f for f in self.cfg["factories"]}
-        self.db = sqlite3.connect(node_db, check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
+        self.db = open_db(node_db)
         self.db.executescript(SCHEMA)
         with contextlib.suppress(sqlite3.OperationalError):  # databases from before per-machine onset speed
             self.db.execute("ALTER TABLE state ADD COLUMN step REAL")
