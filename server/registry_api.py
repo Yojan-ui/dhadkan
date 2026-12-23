@@ -109,7 +109,10 @@ def create_app(db_path: Path = REGISTRY_DB, llm: folk.LLM | None = None) -> Fast
         with tempfile.NamedTemporaryFile(suffix=Path(audio.filename or "n.wav").suffix) as tmp:
             tmp.write(audio.file.read())
             tmp.flush()
-            text, lang = folk.transcribe(tmp.name)
+            try:
+                text, lang = folk.transcribe(tmp.name)
+            except folk.NoEars as e:
+                raise HTTPException(503, str(e)) from e
         return _label(text, lang, factory, machine)
 
     app.state.db = db

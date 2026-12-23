@@ -4,11 +4,12 @@ every owner language; the echo back; and that only the owner's confirmation book
 import hashlib
 import hmac
 import json
+import sys
 from string import Formatter
 
 import pytest
 
-from server import diagnosis, regional, stt, voice_reply
+from server import diagnosis, folk, regional, stt, voice_reply
 from server.voice_reply import understand
 from tests.conftest import OWNER_A, ims_world, needs_ims
 
@@ -100,6 +101,34 @@ def test_a_failing_engine_falls_through(monkeypatch, tmp_path):
     got = stt.transcribe(tmp_path / "x.ogg", "hi")
     assert got["text"] == "haan bulao" and got["engine"] == "whisper"
     assert got["tried"][0]["engine"] == "indic-conformer" and "error" in got["tried"][0]
+
+
+def test_a_small_host_never_loads_whisper(monkeypatch, tmp_path):
+    """Whisper needs more memory than a free host has: loading it there would take the whole site down."""
+    monkeypatch.setenv("DHADKAN_STT_WHISPER", "")
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.setattr(folk, "memory_mb", lambda: None)
+    assert folk.whisper_on() and "whisper" in stt.engines("en")  # a laptop, an own server
+    for room, on in ((512, False), (4096, True)):
+        monkeypatch.setattr(folk, "memory_mb", lambda room=room: room)
+        assert folk.whisper_on() is on
+    monkeypatch.setattr(folk, "memory_mb", lambda: None)
+    monkeypatch.setenv("RENDER", "true")
+    assert not folk.whisper_on() and stt.engines("en") == [] and not stt.can_hear("en")
+    monkeypatch.setitem(sys.modules, "faster_whisper", None)  # an import would raise ImportError, not NoEars
+    with pytest.raises(folk.NoEars):
+        folk.transcribe(tmp_path / "x.ogg", "en")
+    assert stt.transcribe(tmp_path / "x.ogg", "en")["tried"] == []
+    monkeypatch.setenv("DHADKAN_STT_WHISPER", "1")  # a bigger Render plan
+    assert folk.whisper_on()
+
+
+def test_the_memory_a_container_may_use(tmp_path):
+    assert folk.memory_mb(tmp_path) is None
+    (tmp_path / "memory.max").write_text("max\n", encoding="utf-8")
+    assert folk.memory_mb(tmp_path) is None
+    (tmp_path / "memory.max").write_text("536870912\n", encoding="utf-8")
+    assert folk.memory_mb(tmp_path) == 512
 
 
 def test_babble_counts_as_not_heard(monkeypatch, tmp_path):

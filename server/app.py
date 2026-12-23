@@ -35,7 +35,7 @@ import librosa
 import numpy as np
 import soundfile as sf
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -1267,6 +1267,11 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
             answer(live, "How is Loom 4?", client=False)
 
     app = FastAPI(title="Dhadkan live", lifespan=lifespan)
+
+    @app.exception_handler(folk.NoEars)
+    async def no_ears(_: Request, e: folk.NoEars) -> JSONResponse:
+        return JSONResponse({"detail": str(e)}, status_code=503)
+
     app.state.live = live
     from . import cc_api, ingest, mill_api, phone
     from .brain import Brain
@@ -2060,6 +2065,8 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
 
         if lang not in diagnosis.LANGS:
             raise HTTPException(400, "unknown language")
+        if not stt.can_hear(lang):
+            raise HTTPException(503, folk.NO_EARS)
         raw = await request.body()
         if not raw or len(raw) > 8_000_000:
             raise HTTPException(400, "send 1 byte to 8 MB of audio")

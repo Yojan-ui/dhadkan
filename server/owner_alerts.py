@@ -759,7 +759,8 @@ class OwnerAlerts:
         vr = voice_reply.VoiceReplies(self)
         if not text.strip():  # nothing heard: say so, never silence
             self.live.event("owner_voice_unheard", tried=heard_["tried"])
-            deaf = bool(heard_["tried"]) and all("error" in t for t in heard_["tried"])
+            tried = heard_["tried"]
+            deaf = all("error" in t for t in tried) if tried else not stt.can_hear(lang)
             if owner and lang and deaf:  # no speech-to-text on this server
                 self.notifier.send(machine="-", factory=owner, severity="info", to=phone, lang=lang, body=tell("no_ears", lang),
                                    kind="chat")  # fmt: skip

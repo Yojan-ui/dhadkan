@@ -187,6 +187,19 @@ def test_without_speech_to_text_the_owner_is_told_to_type(world, monkeypatch):
     assert len(sent.sent) == n + 1 and _alerts(live) == before
 
 
+@needs_ims
+def test_a_small_host_asks_to_type_and_leaves_listening_to_the_browser(world, monkeypatch):
+    _, client, live, sent = world
+    monkeypatch.setenv("DHADKAN_STT_WHISPER", "0")
+    before, n = _alerts(live), len(sent.sent)
+    assert live.alerts.on_voice(OWNER_A, b"OggS-fake")["voice_reply"] == "no_ears"
+    assert len(sent.sent) == n + 1 and _alerts(live) == before
+    assert all(client.get(f"/api/agent/ask/start?lang={x}").json()["hears"] is False for x in ("en", "ta"))
+    for path in ("/api/voice/try?lang=ta", "/api/agent/voice"):
+        got = client.post(path, content=b"RIFF-fake")
+        assert got.status_code == 503 and "type" in got.json()["detail"], path
+
+
 def test_each_phone_has_its_own_conversation(live):
     chat = Chat()
     chat.reply(live, OWNER_A, "how is pump 1?", "A", "en", "A-G1")

@@ -26,6 +26,8 @@ services:
         value: "0"          # the full app: every visitor watches, your owner code drives (server/auth.py)
       - key: DHADKAN_LLM
         value: "0"          # rules plan; Granite stays on your Mac
+      - key: DHADKAN_STT_WHISPER
+        value: "0"          # speech-to-text needs more than 512 MB; the browser listens instead (docs/HOSTING.md)
       - key: DHADKAN_WA_WEB_INSIDE
         value: "1"
       - key: WHATSAPP_PROVIDER
