@@ -508,8 +508,10 @@ def log_incoming(
     db.commit()
 
 
-def thread(db: Any, phone: str, limit: int = 40) -> list[dict[str, Any]]:
-    """One phone's conversation: what Dhadkan sent (alerts table) and what came back (wa_inbox), in order."""
+def thread(db: Any, phone: str, limit: int = 40, since: float = 0) -> list[dict[str, Any]]:
+    """One phone's conversation: what Dhadkan sent (alerts table) and what came back (wa_inbox), in order.
+    `since`: from then on (Demo mode clears its alerts at every start, so older answers would stand there alone).
+    """
     db.executescript(INBOX)
     d = digits(phone)
     out = [{"ts": r["created"], "dir": "out", "text": r["body"], "kind": r["kind"], "status": r["status"]}
@@ -518,7 +520,7 @@ def thread(db: Any, phone: str, limit: int = 40) -> list[dict[str, Any]]:
     out += [{"ts": r["ts"], "dir": "in", "text": r["text"], "kind": r["kind"], "media": bool(r["media"]),
              "simulated": bool(r["simulated"])}
             for r in db.execute("SELECT * FROM wa_inbox ORDER BY id DESC LIMIT 400") if digits(r["phone"]) == d]  # fmt: skip
-    return sorted(out, key=lambda x: x["ts"])[-limit:]
+    return sorted((x for x in out if x["ts"] >= since), key=lambda x: x["ts"])[-limit:]
 
 
 def iso(ts: float | None) -> str | None:

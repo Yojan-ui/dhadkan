@@ -162,6 +162,8 @@ class Live:
         self._ims_saved: dict[str, Any] | None = None
         self._ims_names: dict[str, dict[str, Any]] = {}
         self.cache = {}  # machine -> analysis of its latest reading
+        # Demo mode's machine -> what belongs to earlier runs (_close_demo_repairs)
+        self.earlier: dict[str, dict[str, Any]] = {}
         self._ranked: tuple[Any, list[dict[str, Any]]] | None = None  # see ranking()
         self._readings: dict[tuple[str, int], dict[str, Any]] = {}  # rebuilt past readings (LRU-ish)
         self._explained: dict[tuple[str, int], dict[str, Any]] = {}
@@ -677,7 +679,7 @@ class Live:
 
         jobs = [a for a in self.alerts.notifier.recent(50) if a["machine"] == mid and a["kind"] == "job"]
         try:
-            recs = prove.records(self, mid)
+            recs = prove.records(self, mid)[self.earlier.get(mid, {}).get("records", 0) :]
         except Exception:
             recs = []
         last = recs[-1]["record"] if recs else None
@@ -950,7 +952,10 @@ class Live:
         return diagnosis.load()["faults"][key]["name"] if key else None
 
     def _close_demo_repairs(self, mid: str) -> None:
-        """A new Demo-mode run starts from nothing: a repair the last run's owner started on this machine is closed."""
+        """A new Demo-mode run starts from nothing: a repair the last run's owner started on this machine is closed.
+        Stop does the same."""
+        from . import prove
+
         brain = getattr(self, "brain", None)
         if brain is None:
             return
@@ -961,6 +966,13 @@ class Live:
                     brain.store.db.execute("UPDATE mech_jobs SET status='cancelled' WHERE case_id=? AND status IN "
                                            "('sent','accepted','on_the_way')", (c["id"],))  # fmt: skip
                     brain.store.db.commit()
+            # Repairs, signed records and messages are kept; the screens show this run's only.
+            # A case still open is an alarm nobody answered: this run's yes takes it over, so it is not an earlier one.
+            self.earlier[mid] = {
+                "cases": {c["id"] for c in brain.store.cases(mid) if c["state"] == "closed"},
+                "records": len(prove.records(self, mid)),
+                "messages": time.time(),
+            }
 
     def _end_ims(self) -> None:
         if self._ims_saved is not None:
@@ -1496,11 +1508,12 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
                 with suppress(asyncio.CancelledError):
                     await t
         if not body.on:
+            await asyncio.to_thread(live._close_demo_repairs, IMS_MACHINE)
             # On a hosted site, Stop keeps the readings so visitors never land on an empty plant;
             # Start always begins from a clean plant (run_ims_demo resets).
             if env.get("DHADKAN_KEEP_READINGS", "").strip() != "1":
                 await asyncio.to_thread(live.reset)
-            live.demo.update(on=False, phase="stopped")
+            live.demo.update(on=False, hold=False, phase="stopped")
             live.version += 1
             return {"on": False}
         if not (MODELS / "ims_replay.json").exists():
@@ -2048,8 +2061,15 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         mid = live.demo.get("machine")
         with live.lock:
             asks = loop.replans.owner_asks(mid) if loop is not None and mid else None  # type: ignore[attr-defined]
-            return {**ph, "owner_asks": asks, "owner_thread": thread(live.c.db, ph["owner"] or "") if ph["owner"] else [],
-                    "mechanic_thread": thread(live.c.db, ph["mechanic"] or "") if ph["mechanic"] else []}  # fmt: skip
+            began = max(
+                (e["messages"] for m, e in live.earlier.items() if live.c.machines[m]["factory"] == factory),
+                default=0,
+            )
+            both = {
+                f"{who}_thread": thread(live.c.db, ph[who], since=began) if ph[who] else []
+                for who in ("owner", "mechanic")
+            }
+            return {**ph, "owner_asks": asks, **both}
 
     @app.post("/api/wa/simulate", dependencies=[Depends(auth.owner)])
     async def wa_simulate(body: WaSimIn) -> dict[str, Any]:

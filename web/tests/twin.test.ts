@@ -68,7 +68,11 @@ const leg = (machine: string, passed: boolean) => ({
 });
 const plan = (...legs: ReturnType<typeof leg>[]) =>
   ({ technician: "Ramesh Patil", legs }) as unknown as Route;
-const ask = (machine: string, approved: number | null) => ({ machine, approved });
+const ask = (machine: string, approved: number | null) => ({
+  machine,
+  approved,
+  ts: "2004-02-17T08:12",
+});
 const sick = [{ id: "A-G1", status: "alarm" as const }];
 
 test("a visit nobody has answered waits for the owner's yes, also once its time has gone by", () => {
@@ -87,6 +91,17 @@ test("after the yes the visit is booked, with its time while that is still ahead
   assert.equal(topVisit(plan(leg("A-G1", true)), [ask("A-G1", 1)], sick)?.words, "visit booked");
   const well = [{ id: "A-G1", status: "ok" as const }];
   assert.equal(topVisit(plan(leg("A-G1", true)), [ask("A-G1", 1)], well), null); // done with
+});
+
+test("once the repair is done, its visit is no longer announced, though the last sound is still the old one", () => {
+  const after = (at: string) => {
+    const last_repair = { at, outcome: "fixed" };
+    return [{ ...sick[0], maintenance: { job_booked: true, job_status: "sent", last_repair } }];
+  };
+  for (const passed of [false, true])
+    assert.equal(topVisit(plan(leg("A-G1", passed)), [ask("A-G1", 1)], after("2004-02-17T22:52")), null);
+  const earlier = topVisit(plan(leg("A-G1", true)), [ask("A-G1", 1)], after("2004-02-01T10:00"));
+  assert.equal(earlier?.words, "visit booked"); // a repair from before this alert changes nothing
 });
 
 test("a no takes the visit off the bar, and the latest answer counts", () => {

@@ -141,17 +141,19 @@ class Store:
 
     def open_case(self, machine: str) -> dict[str, Any] | None:
         r = self.db.execute(
-            "SELECT id FROM cases WHERE machine=? AND closed IS NULL ORDER BY opened DESC LIMIT 1", (machine,)
+            "SELECT id FROM cases WHERE machine=? AND closed IS NULL ORDER BY rowid DESC LIMIT 1", (machine,)
         ).fetchone()
         return self.case(r["id"]) if r else None
 
     def cases(self, machine: str | None = None, open_only: bool = False) -> list[dict[str, Any]]:
+        """Oldest first, in the order they were made. Not by `opened`: Demo mode's clock begins again with every run,
+        so a repair of an earlier run can carry the same hour as the one going on now, or a later one."""
         q, args = "SELECT id FROM cases WHERE 1=1", []
         if machine:
             q, args = q + " AND machine=?", [machine]
         if open_only:
             q += " AND closed IS NULL"
-        return [self.case(r["id"]) for r in self.db.execute(q + " ORDER BY opened", args)]
+        return [self.case(r["id"]) for r in self.db.execute(q + " ORDER BY rowid", args)]
 
     def create_case(self, case_id: str, machine: str, urgency: str, severity: str, plan: list[str],
                     context: dict[str, Any]) -> dict[str, Any]:  # fmt: skip

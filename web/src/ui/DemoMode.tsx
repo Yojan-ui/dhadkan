@@ -183,7 +183,7 @@ function BearingDemo({ state }: { state: State }) {
   const link = state.whatsapp.link;
   const alert = state.alerts.find((a) => a.machine === (d.machine ?? "A-G1") && a.kind === "alert");
   const factory = state.machines.find((m) => m.id === (d.machine ?? "A-G1"))?.factory ?? "A";
-  // the replay's clock waits for the repair, and starting again would close it
+  // the replay's clock waits for the repair; starting again closes it, and so does Stop, which brings the setup back
   const repairing = !d.on && d.phase.startsWith("repair under way");
   const busy = d.on || repairing;
   const visitor = useVisitor(); // the phones are the owner's to read
@@ -254,7 +254,7 @@ function BearingDemo({ state }: { state: State }) {
               ? "Start again"
               : `Start Demo mode in ${langName(lang).split(" (")[0]}`}
         </button>
-        <button className="btn ghost" onClick={() => start(false)} disabled={!d.on}>
+        <button className="btn ghost" onClick={() => start(false)} disabled={!busy}>
           Stop
         </button>
       </div>

@@ -135,17 +135,23 @@ export function answerFor(messages: Pick<Message, "machine" | "approved">[], mac
  * never a "missed" visit: Demo mode's clock runs a day in seconds, so its time goes by before anyone can answer. */
 export function topVisit(
   route: Route | null,
-  messages: Pick<Message, "machine" | "approved">[],
-  machines: Pick<Machine, "id" | "status">[],
+  messages: Pick<Message, "machine" | "approved" | "ts">[],
+  machines: Pick<Machine, "id" | "status" | "maintenance">[],
 ): { machine: string; factory: string; words: string } | null {
   if (!route) return null;
   const said = (l: Leg) => answerFor(messages, l.machine);
   const wrong = (l: Leg) =>
     ["alarm", "early_match", "watch"].includes(machines.find((m) => m.id === l.machine)?.status ?? "");
+  const repaired = (l: Leg) => {
+    const at = machines.find((m) => m.id === l.machine)?.maintenance?.last_repair?.at;
+    const ask = messages.filter((x) => x.machine === l.machine).at(-1);
+    return !!at && !!ask && at >= ask.ts; // both on the plant's clock: that visit has been made
+  };
+  const legs = route.legs.filter((l) => !repaired(l));
   const leg =
-    route.legs.find((l) => !l.passed && said(l) !== "no") ??
-    route.legs.find((l) => said(l) === "asked") ??
-    route.legs.find((l) => said(l) === "yes" && wrong(l)); // booked, and the machine still needs it
+    legs.find((l) => !l.passed && said(l) !== "no") ??
+    legs.find((l) => said(l) === "asked") ??
+    legs.find((l) => said(l) === "yes" && wrong(l)); // booked, and the machine still needs it
   if (!leg) return null;
   const now = said(leg);
   const word =
