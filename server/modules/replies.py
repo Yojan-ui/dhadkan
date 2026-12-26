@@ -195,6 +195,8 @@ class Replies:
             )
             self._reply(phone, factories[0], "\n".join([head, *lines]), send)
             return {"module_question": None, "open": [q["ref"] for q in mine]}
+        if self.r.brain.live.alerts.notifier.answered_on_screen(phone, t):
+            return self._answer(phone, mine[0], 0, send)  # maybe a late yes to the alert: ask for the code
         return self._answer(phone, mine[0], int(bare.group(1)), send)
 
     def _coded(

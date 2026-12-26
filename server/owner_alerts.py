@@ -477,6 +477,29 @@ class OwnerAlerts:
                          {"text": text, "choice": choice, "channel": "whatsapp", "alert": a["id"], **(extra or {})})  # fmt: skip
         return {"alert": a["id"], "choice": choice}
 
+    def on_screen(self, message_id: int, text: str) -> dict[str, Any]:
+        """The home screen's Haan / Nahi card. The answer is logged as always; in Demo mode it also does what the
+        same answer on WhatsApp does: the alert counts as answered, and a yes starts the repair (which holds the
+        replay's fast clock). Pressing it again, or a 1 sent afterwards, starts nothing twice.
+        """
+        out = self.live.reply(message_id, text)
+        if out["approved"] is None:
+            return out
+        row = self.notifier.db.execute(
+            "SELECT * FROM alerts WHERE message_id=? AND kind='alert' AND choice IS NULL ORDER BY id DESC LIMIT 1",
+            (message_id,),
+        ).fetchone()
+        if row is None or row["machine"] not in self.live.c.ims:
+            return out
+        self.notifier.db.execute(
+            "UPDATE alerts SET reply=?, choice=?, replied_at=?, last_reply=NULL WHERE id=?",
+            (text, "book" if out["approved"] else "later", self.notifier.clock(), row["id"]),
+        )
+        self.notifier.db.commit()
+        if out["approved"]:
+            self.hand_to_agent(self.notifier.alert(int(row["id"])), "screen")
+        return out
+
     def on_message(self, phone: str, text: str) -> dict[str, Any] | None:
         """Any text: a mechanic with a job (server/wa_loops.MechanicDesk) first; a question in the owner's own words
         (server/ask), in any of the languages; the owner's short commands ("status", "band karo"); then a reply to

@@ -1509,7 +1509,7 @@ body:has(.lite) {
   grid-template-rows: auto minmax(0, 1fr);
   border: 1px solid #3a3d43;
   border-radius: 10px;
-  background: rgba(11, 11, 12, 0.96);
+  background: rgb(11, 11, 12);
   overflow: hidden;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
 }
@@ -3118,5 +3118,73 @@ summary.agroup-head:hover {
   .phone-switch .btn {
     padding: 0 6px;
     font-size: 12px;
+  }
+}
+
+/* ---------- the demo path (23 Dec) ---------- */
+/* a machine's tag opens that machine: a tap on it used to fall through to whatever stood behind it */
+button.alert-tag,
+button.mtag {
+  font-family: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+button.mtag-offline {
+  color: #b8bbc0;
+}
+button.alert-tag:hover,
+button.mtag:hover {
+  border-color: #fff;
+}
+button.mtag:hover {
+  border-left-color: var(--tc);
+}
+.pin-gone * {
+  pointer-events: none !important;
+}
+.phone-3d button.alert-tag {
+  position: relative;
+}
+/* a finger-sized target around the small tag */
+.phone-3d button.alert-tag::after {
+  content: "";
+  position: absolute;
+  inset: -8px -6px;
+}
+/* the reason a machine is flagged is never cut off, and the numbers keep clear of the lines between them */
+.arow-why {
+  white-space: normal;
+}
+.facts {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.facts > div {
+  padding-right: 6px;
+}
+.facts dd {
+  font-size: 17px;
+}
+.p-inside {
+  width: 100%;
+}
+/* Look inside on a phone held upright: the machine on top, its parts and repair steps under it */
+@media (max-width: 767px) and (orientation: portrait) {
+  .phone-3d .inside {
+    inset: 0;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    z-index: 41;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .phone-3d .inside-side {
+    border-left: 0;
+    border-top: 1px solid var(--line2);
+  }
+  .phone-3d .inside-x {
+    min-width: 40px;
   }
 }

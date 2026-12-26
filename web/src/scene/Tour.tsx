@@ -1,6 +1,6 @@
 // "How it works": a short guided walk through the twin. Each step flies the camera somewhere, may switch the
 // connections view on, and says in two sentences what is happening and why it helps the owner. It never
-// sends a message or changes anything on the server; "Start the demo" only does what the Demo button does.
+// sends a message or changes anything on the server; "Open Demo mode" only does what the Demo button does.
 // Skip (or Esc) puts the view back where it was.
 import { useEffect } from "react";
 import type { Machine, Meta } from "../api";
@@ -48,7 +48,7 @@ export const STEPS: TourStep[] = [
   },
   {
     title: "Something changes",
-    body: "When the score climbs, the machine shakes harder here, its ring turns amber then orange, and the diagnosis names the part (for example a worn motor bearing). Start the demo to watch a real recorded fault develop.",
+    body: "When the score climbs, the machine shakes harder here, its ring turns amber then orange, and the diagnosis names the part (for example a worn motor bearing). Open Demo mode to watch a real recorded fault develop.",
     view: (c) => ({ kind: "machine", id: faultM(c) ?? "A-P1", close: true }),
     demo: true,
   },
@@ -123,7 +123,7 @@ export function Tour({
         </button>
         {s.demo && !demoOn && (
           <button className="btn" onClick={onDemo} title="the same as the Demo button (D)">
-            Start the demo
+            Open Demo mode
           </button>
         )}
         <span className="grow" />

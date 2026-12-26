@@ -15,7 +15,17 @@ import { get, store, useConnected, useLive, useMeta, type Machine, type PastRead
 import { SceneGuard } from "./scene/SceneGuard";
 import type { View } from "./scene/CameraRig";
 import { saved } from "./saved";
-import { fmtClock, fmtT, inr, PHONE, twinState, usePhone, useReducedMotion, useTouch } from "./theme";
+import {
+  fmtClock,
+  fmtT,
+  inr,
+  PHONE,
+  topVisit,
+  twinState,
+  usePhone,
+  useReducedMotion,
+  useTouch,
+} from "./theme";
 import { ApprovalBar } from "./ui/ApprovalBar";
 import { AskPanel, useAsk } from "./ui/Ask";
 import { prime } from "./ui/speech";
@@ -121,6 +131,7 @@ function Main() {
   // phone 3D: the machine panel starts low so the 3D machine stays in view; tap the grip for the whole panel
   const [sheetFull, setSheetFull] = useState(false);
   useEffect(() => setSheetFull(false), [selId]);
+  const [inside, setInside] = useState(false); // phone 3D: the opened-up machine takes the panel's place
   const tick = state?.tick ?? -1;
   const hist = useHistory(selId, tick);
   const histRows = useMemo(
@@ -299,6 +310,7 @@ function Main() {
   if (!state || !meta) return <BootSkeleton phone={phone} connected={connected} />;
 
   const replay = state.replay;
+  const openDemo = () => setDrawer("demo");
   const seeding = replay.on && replay.t === null && (replay.progress ?? 1) < 1;
   const panel = sel && (
     <MachinePanel
@@ -316,6 +328,14 @@ function Main() {
       tick={state.tick}
       version={state.version}
       onAsk={askAbout}
+      onInside={
+        phone
+          ? () => {
+              pickPhoneView(true);
+              setView({ kind: "machine", id: sel.id, close: true });
+            }
+          : undefined
+      }
       hotBands={
         idx === null && ex.data?.status === "ok" ? [ex.data.lo_band ?? 0, ex.data.hi_band ?? 0] : null
       }
@@ -412,12 +432,14 @@ function Main() {
                   hover={hover}
                   onHover={setHover}
                   onView={setView}
+                  onDemo={openDemo}
+                  onInside={setInside}
                   lite
                   touch
                 />
               </Suspense>
             </SceneGuard>
-            {right && (
+            {right && !(inside && right === panel) && (
               <section className={`sheet ${sheetFull ? "full" : ""}`} aria-label={sel ? sel.name : "panel"}>
                 <button
                   className="sheet-grip"
@@ -485,6 +507,7 @@ function Main() {
                 hover={hover}
                 onHover={setHover}
                 onView={setView}
+                onDemo={openDemo}
                 touch={touch}
                 lite={
                   touch
@@ -529,11 +552,7 @@ function TopBar({
     (m) => m.operating?.running === false || m.operating?.sensor === "lost",
   ).length;
   const rupees = state.machines.reduce((a, m) => a + m.rupees_at_risk, 0);
-  const legs = state.route?.legs ?? [];
-  const next = legs.find((l) => !l.passed);
-  const unanswered = (l: (typeof legs)[number]) =>
-    state.messages.some((x) => x.machine === l.machine && x.approved === null);
-  const leg = next ?? legs.find(unanswered); // no visit left on the clock: the one nobody answered in time
+  const leg = topVisit(state.route, state.messages, state.machines);
   const legMachine = leg && state.machines.find((m) => m.id === leg.machine);
   const legFactory = leg && meta.factories.find((f) => f.id === leg.factory);
   const repair = state.machines.find((m) => m.maintenance?.visit); // a repair the owner said yes to goes first
@@ -619,11 +638,7 @@ function TopBar({
                     ? `${legMachine?.name ?? leg.machine} · ${legFactory?.name.split(" ")[0] ?? leg.factory}`
                     : "No visit planned"}
                 </span>
-                <span className="kpi-label">
-                  {leg
-                    ? `${next ? `${state.route?.technician.split(" ")[0]}'s next stop` : "visit missed"} · ${fmtClock(leg.arrive)}`
-                    : "technician"}
-                </span>
+                <span className="kpi-label">{leg ? leg.words : "technician"}</span>
               </div>
             </>
           )}

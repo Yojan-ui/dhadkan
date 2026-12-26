@@ -44,6 +44,8 @@ ENV DHADKAN_LOW_MEM=1 MALLOC_ARENA_MAX=2 DHADKAN_KEEP_READINGS=1
 ARG DEMO_DATA=1
 RUN mkdir -p data/raw && cp -a data/demo_clips/. data/raw/ && rm -f data/raw/README.md \
     && if [ "$DEMO_DATA" = "1" ]; then python -m data.real demo || echo "demo clips not downloaded; continuing"; fi
+# ... and score them now, on the build machine: the first 15 readings took such a host 5 minutes (server/clip_scores.py)
+RUN python -m server.clip_scores || echo "clips not scored ahead; the server scores them as they play"; rm -f data/ingest.db*
 RUN useradd --create-home dhadkan && mkdir -p /app/keys /app/tools/wa-web/auth /home/dhadkan/.cache \
     && chown -R dhadkan /app /home/dhadkan
 # Starts as root only to hand a host's disk or volume to the dhadkan user; everything then runs as dhadkan

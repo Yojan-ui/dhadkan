@@ -126,6 +126,21 @@ def test_kannada_demo_sends_only_kannada_to_the_judge(demo_kn):
     assert all(s["lang"] == "kn" for s in rec.sent if JUDGE.lstrip("+") in s["to"].replace("+", ""))
 
 
+@needs_ims
+@pytest.mark.parametrize(("picked", "card"), [("mr", "mr"), ("en", "en"), ("kn", "hi"), ("hi_latn", "hi")])
+def test_the_yes_no_card_on_the_screen_is_in_the_picked_language_too(demo_kn, monkeypatch, picked, card):
+    """23 Dec: with Marathi picked, the messages were Marathi and the card on the screen was Hindi."""
+    from server import agent
+
+    c = demo_kn[2].c
+    assert c.card_lang == {MID: "kn"}, "Demo mode sets it"
+    monkeypatch.setitem(c.card_lang, MID, picked)
+    c.db.execute("DELETE FROM messages")
+    out = agent.Tools(c, "t", "live").draft_owner_alert(MID, "rising", "Tuesday")
+    assert out["language"] == card
+    assert {"mr": "मंगळवारी", "en": "on Tuesday", "hi": "मंगलवार"}[card] in out["text"]
+
+
 def every_follow_up(live, lang: str) -> list[str]:
     """Every message the flow can send about the demo machine, in the language Demo mode picked."""
     f = live.flow

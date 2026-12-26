@@ -334,7 +334,9 @@ export function AskPanel({
             </p>
             {t.a ? (
               <div className={`ask-a ${t.a.known ? "" : "unknown"}`}>
-                {t.a.read_as && <p className="tiny ask-read">I read this as: {t.a.read_as}</p>}
+                {t.a.read_as && t.a.read_as !== t.q && (
+                  <p className="tiny ask-read">I read this as: {t.a.read_as}</p>
+                )}
                 <p dir={dirOf(t.a.said_in)} lang={t.a.said_in.replace("_latn", "-Latn")}>
                   {t.a.reply}
                 </p>

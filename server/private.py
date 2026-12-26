@@ -31,6 +31,8 @@ PHONE = re.compile(
 ASCII_DIGITS = {
     c: str(d) for c in range(0x80, 0xABFA) if (d := unicodedata.decimal(chr(c), None)) is not None
 }
+# in raw JSON a new line is the two characters \ and n: that n must not look like a letter stuck to the number after it
+ESCAPE = re.compile(r"\\[bfnrt]")
 TEXT = ("application/json", "text/plain", "text/html")
 SEES_NUMBERS = ("owner", "technician")
 
@@ -57,7 +59,7 @@ def hide(value: Any) -> Any:
 def hide_body(body: bytes, content_type: str) -> bytes:
     text = body.decode("utf-8", "replace")
     if not PHONE.search(
-        text.translate(ASCII_DIGITS)
+        ESCAPE.sub("  ", text.translate(ASCII_DIGITS))
     ):  # nearly every answer: nothing to do, and not a byte changes
         return body
     if content_type.startswith("application/json"):

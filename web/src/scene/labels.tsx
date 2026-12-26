@@ -111,6 +111,7 @@ export function LabelProjector() {
           a.hidden = behind;
           a.flip = 0;
           a.el.style.opacity = a.hidden ? "0" : "1";
+          a.el.classList.toggle("pin-gone", a.hidden); // a tag nobody can see must not catch a tap
         }
       }
     }

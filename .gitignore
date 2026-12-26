@@ -5,6 +5,7 @@ __pycache__/
 .ruff_cache/
 data/raw/
 data/raw_compressor/
+clip_scores.json.gz
 data/*.db
 data/*.db-journal
 edge/models/*/model.keras

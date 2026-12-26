@@ -1,8 +1,8 @@
 // The twin's visual state comes only from backend fields; a lost sensor is never shown as stopped.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayRange, isRunning, twinState, twinWords } from "../src/theme.ts";
-import type { Machine } from "../src/api.ts";
+import { dayRange, isRunning, sourceWord, topVisit, twinState, twinWords } from "../src/theme.ts";
+import type { Machine, Route } from "../src/api.ts";
 
 const base = {
   id: "A-P1",
@@ -55,4 +55,55 @@ test("a day range that ends today says so, and an open range has no invented end
   assert.equal(dayRange(0.2, 4.8), "0.2–4.8 d");
   assert.equal(dayRange(6, null), ">6 d");
   assert.equal(dayRange(1, 3, " days"), "1–3 days");
+});
+
+// The visit in the top bar (theme.ts topVisit): what the owner has not answered is a question, never "missed".
+const leg = (machine: string, passed: boolean) => ({
+  machine,
+  factory: machine[0],
+  xy_km: [0, 0] as [number, number],
+  arrive: "2004-02-17T09:09",
+  leave: "2004-02-17T10:09",
+  passed,
+});
+const plan = (...legs: ReturnType<typeof leg>[]) =>
+  ({ technician: "Ramesh Patil", legs }) as unknown as Route;
+const ask = (machine: string, approved: number | null) => ({ machine, approved });
+const sick = [{ id: "A-G1", status: "alarm" as const }];
+
+test("a visit nobody has answered waits for the owner's yes, also once its time has gone by", () => {
+  for (const passed of [false, true])
+    assert.equal(
+      topVisit(plan(leg("A-G1", passed)), [ask("A-G1", null)], sick)?.words,
+      "waiting for the owner's yes",
+    );
+});
+
+test("after the yes the visit is booked, with its time while that is still ahead", () => {
+  assert.equal(
+    topVisit(plan(leg("A-G1", false)), [ask("A-G1", 1)], sick)?.words,
+    "visit booked · Tue 17 Feb 09:09",
+  );
+  assert.equal(topVisit(plan(leg("A-G1", true)), [ask("A-G1", 1)], sick)?.words, "visit booked");
+  const well = [{ id: "A-G1", status: "ok" as const }];
+  assert.equal(topVisit(plan(leg("A-G1", true)), [ask("A-G1", 1)], well), null); // done with
+});
+
+test("a no takes the visit off the bar, and the latest answer counts", () => {
+  assert.equal(topVisit(plan(leg("A-G1", false)), [ask("A-G1", 0)], sick), null);
+  assert.equal(
+    topVisit(plan(leg("A-G1", false)), [ask("A-G1", 0), ask("A-G1", null)], sick)?.words,
+    "waiting for the owner's yes",
+  );
+  assert.equal(topVisit(null, [], sick), null);
+});
+
+test("a planned stop nobody had to approve is the technician's next stop", () => {
+  const v = topVisit(plan(leg("B-P1", true), leg("C-P1", false)), [], []);
+  assert.deepEqual([v?.machine, v?.words], ["C-P1", "Ramesh's next stop · Tue 17 Feb 09:09"]);
+});
+
+test("Demo mode's bearing is named as the NASA recording it is", () => {
+  const m = { ...base, name: "Loom 4", source: "ims/2nd_test/1" } as unknown as Machine;
+  assert.match(sourceWord(m), /^NASA IMS test 2, bearing 1 .*Loom 4/);
 });

@@ -6,6 +6,8 @@ import type { Loaded } from "./hooks";
 import { playClip } from "./hooks";
 
 const hz = (f?: number) => (f == null ? "" : f >= 1000 ? `${(f / 1000).toFixed(1)} kHz` : `${f} Hz`);
+/** "300 Hz–1.2 kHz"; a narrow band whose ends read the same is one figure. */
+const band = (lo?: number, hi?: number) => (hz(lo) === hz(hi) ? `around ${hz(lo)}` : `${hz(lo)}–${hz(hi)}`);
 
 export function ExplainCard({ id, ex }: { id: string; ex: Loaded<Explanation> }) {
   const [err, setErr] = useState<string | null>(null);
@@ -36,7 +38,7 @@ export function ExplainCard({ id, ex }: { id: string; ex: Loaded<Explanation> })
       {e.status === "ok" ? (
         <>
           <p className="why-head">
-            {e.word} ({hz(e.lo_hz)}–{hz(e.hi_hz)}){" "}
+            {e.word} ({band(e.lo_hz, e.hi_hz)}){" "}
             <span className="accent">
               {(e.change_pct ?? 0) >= 0 ? "up" : "down"} {Math.abs(e.change_pct ?? 0)}%
             </span>{" "}

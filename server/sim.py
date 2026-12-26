@@ -26,7 +26,7 @@ from edge import data, embed, features
 from edge.runtime import EdgeModel
 from edge.shared_db import open_db
 
-from . import registry
+from . import clip_scores, registry
 from .config import CLUSTER, NODE_DB, REGISTRY_DB
 
 ONSET_STEP = 0.1  # onset strength added per tick (3 ticks a day -> ~3 days to full)
@@ -75,8 +75,15 @@ class Cluster:
         # one reading at a time, and each recorded clip is scored once (its score never changes).
         self.low_mem = os.environ.get("DHADKAN_LOW_MEM", "").strip() == "1"
         self._clip_scores: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self.clip_views: dict[tuple[str, str, str], str] = {}  # the screen's view of the same clips, as JSON
+        # Scored when the image was built (server/clip_scores.py); without that file, on first use.
+        if self.low_mem:
+            self._clip_scores, self.clip_views = clip_scores.load()
         self._pool = ThreadPoolExecutor(max_workers=1 if self.low_mem else 8)
         self._pools = None
+        self.card_lang: dict[str, str] = (
+            {}
+        )  # Demo mode's language, for this machine's yes/no card on the screen
         self._normals: dict[str, Path] = {}  # source -> the healthy clip "Play its normal" plays
         self.on_step: list[Any] = []  # callbacks(tick, {machine: (audio, result)}) after every reading
         # callbacks(machine, audio, result) while a sound is scored: they add what they measured to the result,
@@ -241,26 +248,31 @@ class Cluster:
             "modes": {mid: self.next_mode(mid) for mid in live},
         }
 
+    def clip_key(self, mid: str, clip: str, mode: str) -> tuple[str, str, str] | None:
+        """What a small server may remember this reading by. None: every reading is new (always so on a computer)."""
+        if not self.low_mem or mid in self.ims or mode == "onset":  # onset mixes change every reading
+            return None
+        return (self.machines[mid]["source"], clip, mode)
+
+    def hear(self, mid: str, tick: int, audio: np.ndarray) -> dict[str, Any]:
+        """Score one 10 s sound, and let the listeners measure it."""
+        ims = self.ims.get(mid)
+        r = ims.result(tick) if ims else self.scorer(mid).score_audio(audio, self.machines[mid]["source"])
+        for listen in self.on_sound:
+            listen(mid, audio, r)
+        return r
+
     def play(self, plan: dict[str, Any]) -> dict[str, tuple[str, np.ndarray, dict[str, Any]]]:
         """{machine: (clip, audio, result)}. Sound and models only: no database, nothing shared is changed."""
 
         def one(item: tuple[str, tuple[str, float]]) -> tuple[str, np.ndarray, dict[str, Any]]:
             mid, (mode, mix) = item
             audio, clip = self.audio(mid, plan["tick"], mode, mix)
-            src = self.machines[mid]["source"]
-
-            def heard() -> dict[str, Any]:
-                ims = self.ims.get(mid)
-                r = ims.result(plan["tick"]) if ims else self.scorer(mid).score_audio(audio, src)
-                for listen in self.on_sound:
-                    listen(mid, audio, r)
-                return r
-
-            if not self.low_mem or mid in self.ims or mode == "onset":  # onset mixes change every reading
-                return clip, audio, heard()
-            key = (src, clip, mode)
+            key = self.clip_key(mid, clip, mode)
+            if key is None:
+                return clip, audio, self.hear(mid, plan["tick"], audio)
             if key not in self._clip_scores:
-                self._clip_scores[key] = heard()
+                self._clip_scores[key] = self.hear(mid, plan["tick"], audio)
             return clip, audio, copy.deepcopy(self._clip_scores[key])
 
         return dict(zip(plan["modes"], self._pool.map(one, plan["modes"].items()), strict=True))
@@ -318,6 +330,14 @@ class Cluster:
         return out
 
     # -- queries ----------------------------------------------------------
+    def changes(self) -> tuple[Any, ...]:
+        """Different whenever a reading, a state, a fingerprint or the clock's setup has changed, whichever connection
+        wrote it: what was worked out for one value holds until the next (server/app.py, Live.ranking)."""
+        marks = [v for db in (self.db, self.reg)
+                 for v in (db.total_changes, db.execute("PRAGMA data_version").fetchone()[0])]  # fmt: skip
+        return (*marks, *(self.cfg.get(k) for k in ("start", "tick_hours", "learning_days")), len(self.ims),
+                *((m["source"], m["name"]) for m in self.machines.values()))  # fmt: skip
+
     def history(self, mid: str, last: int | None = None) -> list[dict[str, Any]]:
         q = "SELECT * FROM readings WHERE machine=? ORDER BY tick"
         rows = [dict(r) for r in self.db.execute(q, (mid,))]
