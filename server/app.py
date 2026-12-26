@@ -663,7 +663,10 @@ class Live:
         except Exception:
             recs = []
         last = recs[-1]["record"] if recs else None
+        brain = getattr(self, "brain", None)
+        loop = brain.modules.modules.get("repair") if brain is not None else None
         return {"job_booked": bool(jobs), "job_status": jobs[0]["status"] if jobs else None,
+                "visit": loop.replans.visit(mid) if loop is not None else None,
                 "last_repair": last and {"at": last.get("repaired_at"),
                                          "outcome": (last.get("verification") or {}).get("outcome")}}  # fmt: skip
 
@@ -952,10 +955,26 @@ class Live:
             self._ims_names or {}
         ).items():  # Demo mode's display name ("Loom 4") back to the cluster's
             self.c.machines[mid].update(names)
+            self._agent_calls_it(mid)
         self._ims_names = {}
         self.alerts.contact_override.clear()
         self.alerts.lang_override.clear()
         self.alerts.classified.clear()
+
+    def _rehearsal_phone(self, mid: str) -> str | None:
+        """No number was given and none is set, and nothing is really sent (dry run): the owner is the demo phone
+        (+0 ..., nobody's number), so the alert can be answered on the screen."""
+        from .notify.service import is_demo_number
+        from .wa_loops import owner_phone
+
+        phone = owner_phone(self.alerts, self.c.machines[mid]["factory"], machine=mid)
+        return phone if phone and is_demo_number(phone) else None
+
+    def _agent_calls_it(self, mid: str) -> None:
+        """The agent keeps its own list of machines: it uses the name the screen shows."""
+        brain = getattr(self, "brain", None)
+        if brain is not None:
+            brain.store.rename_machine(mid, self.c.machines[mid]["name"])
 
     async def run_ims_demo(
         self, to: str | None, lang: str | None = None, tick_s: float | None = None, day_seconds: float = 5.0
@@ -995,6 +1014,8 @@ class Live:
             if name:  # shown as "Loom 4, Shed A" in Demo mode (data/sim/cluster.json)
                 self._ims_names = {mid: {k: m[k] for k in name if k in m}}
                 m.update(name)
+                self._agent_calls_it(mid)
+            to = to or self._rehearsal_phone(mid)
             if to:
                 self.alerts.contact_override[mid] = to
             if lang:
@@ -2004,8 +2025,11 @@ def create_app(node_db: Path | None = None, registry_db: Path | None = None, str
         if factory not in live.c.factories:
             raise HTTPException(404, "unknown factory")
         ph = _phones(factory)
+        loop = brain.modules.modules.get("repair")
+        mid = live.demo.get("machine")
         with live.lock:
-            return {**ph, "owner_thread": thread(live.c.db, ph["owner"] or "") if ph["owner"] else [],
+            asks = loop.replans.owner_asks(mid) if loop is not None and mid else None  # type: ignore[attr-defined]
+            return {**ph, "owner_asks": asks, "owner_thread": thread(live.c.db, ph["owner"] or "") if ph["owner"] else [],
                     "mechanic_thread": thread(live.c.db, ph["mechanic"] or "") if ph["mechanic"] else []}  # fmt: skip
 
     @app.post("/api/wa/simulate", dependencies=[Depends(auth.owner)])

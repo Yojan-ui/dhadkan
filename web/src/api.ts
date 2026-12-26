@@ -67,6 +67,8 @@ export interface Machine {
   maintenance?: {
     job_booked: boolean;
     job_status: string | null;
+    /** the open repair: who comes and when ("today"); who is null while nobody is booked */
+    visit?: { who: string | null; when: string | null } | null;
     last_repair: { at: string | null; outcome: string | null } | null;
   };
 }

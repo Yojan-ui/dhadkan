@@ -179,6 +179,7 @@ class MaintenanceAgent:
         self.parts_hook: Any = None  # (case) -> dict
         self.replay_hook: Any = None  # (case) -> (before_risk, after_risk, note)
         self.owner_text: Any = None  # (case, purpose, english_text) -> text or None
+        self.part_rows: Any = None  # (case, fault) -> the dealer rows of the part this repair needs, or None
 
     def emit(self, type_: str, **kw: Any) -> None:
         """Tell the planner what happened. Never fails the step that emits."""
@@ -387,7 +388,8 @@ class MaintenanceAgent:
         c = self.s.case(cid)
         ctx = c["context"]
         declined = sorted({*ctx.get("declined", []), technician})
-        ctx = ctx | {"declined": declined, "booked": False, "visit_day": None, "technician": None}
+        ctx = ctx | {"declined": declined, "booked": False, "visit_day": None, "technician": None,
+                     "refusals": {**ctx.get("refusals", {}), technician: why}}  # fmt: skip
         self.s.update_case(cid, c["version"], context=ctx)
         if not self._planner_driven(c):
             for st in self.s.steps(cid):
@@ -809,33 +811,59 @@ class MaintenanceAgent:
             "approval": aid,
         }
 
-    def _step_find_technician(self, c: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
+    def technician_options(self, c: dict[str, Any]) -> dict[str, Any]:
+        """Everyone who could still take this visit, each with their earliest free day, best first by the fixed
+        rules (earliest day, then who fixed this machine before, then the nearest); and why each other mechanic
+        cannot. Read only."""
         ctx = c["context"]
         skill = ctx.get("fault") or "inspection"
         reps = self.s.repairs(c["machine"])
+        good = {r["technician"] for r in reps if r["outcome"] == "fixed"}
         bad = {r["technician"] for r in reps if r["outcome"] in ("failed",)}
-        exclude = set(ctx.get("declined", [])) | bad
-        today = datetime.fromtimestamp(self.clock()).date()
-        start = ctx.get("plan", {}).get("earliest_day")
-        if start and start > today.isoformat():  # the planning agent put this case behind more urgent ones
-            today = datetime.fromisoformat(start).date()
+        declined = set(ctx.get("declined", []))
+        exclude = declined | bad
+        start = datetime.fromtimestamp(self.clock()).date()
+        # the planning agent put this case behind more urgent ones; a visit before its part has arrived is no use
+        for later in (ctx.get("plan", {}).get("earliest_day"), ctx.get("part_day")):
+            if later and later > start.isoformat():
+                start = datetime.fromisoformat(later).date()
+        avoid = set(ctx.get("avoid_days", []))
+        options: list[dict[str, Any]] = []
         for d in range(self.a["search_days"] + 1):
-            day = today + timedelta(days=d)
-            found = self.t.technicians.find(skill, day, exclude)
-            avoid = set(ctx.get("avoid_days", []))
-            found = [p for p in found if f"{p['id']}:{day.isoformat()}" not in avoid]
-            if found:
-                good = {r["technician"] for r in reps if r["outcome"] == "fixed"}
-                found.sort(key=lambda p: (p["id"] not in good, p["km"]))
-                tech = found[0]
-                ctx = self.s.case(c["id"])["context"] | {
-                    "technician": tech["id"],
-                    "visit_day": day.isoformat(),
-                }
-                self.s.update_case(c["id"], self.s.case(c["id"])["version"], context=ctx)
-                return {"technician": tech["id"], "name": tech["name"], "day": day.isoformat(),
-                        "why": "worked here before and fixed it" if tech["id"] in good else "nearest who works that day",
-                        "excluded": sorted(exclude), "source": tech["source"]}  # fmt: skip
+            day = (start + timedelta(days=d)).isoformat()
+            seen = {o["id"] for o in options}
+            found = self.t.technicians.find(skill, start + timedelta(days=d), exclude)
+            options += [{"id": p["id"], "name": p["name"], "day": day, "km": p["km"], "rating": p.get("rating"),
+                         "fixed_here": p["id"] in good, "source": p["source"]}
+                        for p in found if p["id"] not in seen and f"{p['id']}:{day}" not in avoid]  # fmt: skip
+        options.sort(key=lambda o: (o["day"], not o["fixed_here"], o["km"]))
+        can = {o["id"] for o in options}
+        ruled_out = [{"id": p["id"], "name": p["name"],
+                      "why": ctx.get("refusals", {}).get(p["id"], "cannot do this visit") if p["id"] in declined
+                      else "an earlier repair here did not hold" if p["id"] in bad
+                      else "does not do this kind of repair" if skill not in p["skills"]
+                      else f"not free in the next {self.a['search_days']} days"}
+                     for p in self.t.technicians.people if p["id"] not in can]  # fmt: skip
+        return {"options": options, "ruled_out": ruled_out, "excluded": sorted(exclude)}
+
+    def _step_find_technician(self, c: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
+        ctx = c["context"]
+        # server/modules/replan.py: a choice is running
+        if float(ctx.get("choosing_until") or 0) > time.time():
+            raise Waiting("choosing the next mechanic")
+        got = self.technician_options(c)
+        exclude = got["excluded"]
+        if got["options"]:
+            # chosen after a re-plan, and still possible: else the fixed rules' first
+            pick = ctx.get("pick") or {}
+            chosen = next((o for o in got["options"] if [o["id"], o["day"]] == [pick.get("id"), pick.get("day")]), None)  # fmt: skip
+            tech = chosen or got["options"][0]
+            cur = self.s.case(c["id"])
+            self.s.update_case(c["id"], cur["version"], context=cur["context"] | {
+                "technician": tech["id"], "visit_day": tech["day"]})  # fmt: skip
+            why = "worked here before and fixed it" if tech["fixed_here"] else "nearest who works that day"
+            return {"technician": tech["id"], "name": tech["name"], "day": tech["day"],
+                    "why": pick["why"] if chosen else why, "excluded": exclude, "source": tech["source"]}  # fmt: skip
         self._owner(c, f"no_technician:{len(exclude)}",
                     f"No mechanic for {self._name(c)} found in the next {self.a['search_days']} days. "
                     "Do you know someone? I will keep looking.")  # fmt: skip
@@ -846,7 +874,8 @@ class MaintenanceAgent:
         faults = [c["context"]["fault"]] if c["context"].get("fault") else self._likely_faults(m)
         out = []
         for f in faults:
-            rows = self.t.parts.stock(OWNER_WORD.get(f, f), m["mtype"])
+            rows = self.part_rows(c, f) if self.part_rows is not None else None
+            rows = self.t.parts.stock(OWNER_WORD.get(f, f), m["mtype"]) if rows is None else rows
             out.append(
                 {
                     "fault": f,

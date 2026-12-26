@@ -320,7 +320,8 @@ class MechanicDesk:
             self._tell_owner(job, say(OWN, "on_the_way", olang, name=name, eta=eta_w))
             self._text_to(phone, job["machine"], job["factory"], lang, say(J, "ok", lang), "mechanic")
             return out | {"eta_min": eta}
-        if job["status"] != "sent" or word not in ("accept", "decline", "another"):
+        cancels = job["status"] == "accepted" and word in ("decline", "another")  # said yes, now cannot come
+        if not cancels and (job["status"] != "sent" or word not in ("accept", "decline", "another")):
             if word is None:
                 self._text_to(
                     phone, job["machine"], job["factory"], lang, say(J, "unknown", lang), "mechanic"

@@ -231,7 +231,8 @@ class _Messages:
 
     def create(self, *, messages: list[dict[str, Any]], model: str | None = None, system: Any = None,
                tools: list[dict[str, Any]] | None = None, max_tokens: int = 4000,
-               output_config: dict[str, Any] | None = None, **_ignored: Any) -> SimpleNamespace:  # fmt: skip
+               output_config: dict[str, Any] | None = None, timeout: float | None = None,
+               **_ignored: Any) -> SimpleNamespace:  # fmt: skip
         model = model or chat_model()
         oc = output_config or {}
         body: dict[str, Any] = {"model": model, "messages": to_ollama(system, messages), "stream": False,
@@ -243,7 +244,7 @@ class _Messages:
         if fmt.get("type") == "json_schema" and fmt.get("schema"):
             body["format"] = fmt["schema"]
         body["think"] = oc.get("effort") == "high" and env.get("DHADKAN_GRANITE_THINK") == "1"
-        raw = _http("/api/chat", body, timeout=float(env.get("DHADKAN_LLM_TIMEOUT_S") or 180))
+        raw = _http("/api/chat", body, timeout=timeout or float(env.get("DHADKAN_LLM_TIMEOUT_S") or 180))
         self.c.calls += 1
         return from_ollama(raw, model)
 

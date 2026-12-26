@@ -121,6 +121,11 @@ class Store:
                         (machine, name, factory, preset, mtype, hp, kind))  # fmt: skip
         self.db.commit()
 
+    def rename_machine(self, machine: str, name: str) -> None:
+        """What the agent calls it from now on (Demo mode's "Loom 4", and back)."""
+        self.db.execute("UPDATE machines SET name=? WHERE machine=?", (name, machine))
+        self.db.commit()
+
     def machine(self, machine: str) -> dict[str, Any]:
         r = self.db.execute("SELECT * FROM machines WHERE machine=?", (machine,)).fetchone()
         if r is None:

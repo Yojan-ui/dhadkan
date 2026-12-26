@@ -7,6 +7,7 @@
       -> ask_parts: the part, the dealer (MOCK) and the typical price (faults.yaml); only the owner's own
          "1 <code>" orders it (a purchase approval bound to that exact part and dealer)
       -> follow_up(): a mechanic who has not answered is reminded once; no answer at all re-plans
+      -> choosing again (server/modules/replan.py): the mechanic says no, or the dealer has run out of the part
       -> verify: the readings after the repair against the machine's own normal (Demo mode: the healthy start of
          the same NASA IMS run, labelled), the signed record, and a line in the machine's khata
       -> the owner is told the result in their language; "khata" on WhatsApp shows the history.
@@ -17,7 +18,7 @@ part and dealer from the MOCK dealer list (data/sim/parts_mock.json); orders go 
 
 import re
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
@@ -26,7 +27,7 @@ from server.maint.agent import payload_sha
 from server.maint.tools import OWNER_WORD, cost_range
 from server.notify import env
 
-from . import say
+from . import replan, say
 from .base import Intent, Module, Said
 
 SCHEMA = """
@@ -39,7 +40,7 @@ CREATE TABLE IF NOT EXISTS mod_repair_orders (
   high_inr INTEGER, approval TEXT, label TEXT);
 CREATE TABLE IF NOT EXISTS mod_repair_nudges (case_id TEXT, technician TEXT, day TEXT, at REAL,
   PRIMARY KEY (case_id, technician, day));
-"""
+""" + replan.SCHEMA
 KHATA_WORDS = re.compile(
     r"^\s*(khata|khaata|khatha|खाता|हिसाब|hisab|hisaab|ledger|repair history)\s*[?!.]*\s*$", re.I
 )
@@ -70,9 +71,13 @@ class RepairModule(Module):
         def on_verified(c: dict[str, Any], res: dict[str, Any], repair_id: int, after: list[float]) -> Any:
             rec = signed(c, res, repair_id, after) if signed is not None else None
             self.write_khata(c, res, rec)
+            demo = self.b.live.demo
+            if demo.get("hold") and demo.get("machine") == c["machine"]:
+                demo["phase"] = "repair finished"
             return rec
 
         ag.on_verified = on_verified
+        self.replans = replan.Replans(self)
 
     def schema(self) -> str:
         return SCHEMA
@@ -141,6 +146,8 @@ class RepairModule(Module):
             return self.r.say("repair", "replan", lang, [*src, tech], tech=tech["name"], machine=name)
         if purpose.startswith("no_technician"):
             return self.r.say("repair", "no_mechanic", lang, src, machine=name)
+        if purpose.startswith("part_none"):
+            return self.r.say("repair", "part_none", lang, src, machine=name)
         if purpose == "verified":
             outcome = (c["context"].get("verification") or {}).get("outcome")
             if outcome not in OUTCOME:
@@ -162,6 +169,19 @@ class RepairModule(Module):
         row = pick_part(self.b.agent.t.parts, OWNER_WORD.get(fault, fault), m["mtype"], cost["part"])
         if row is None:
             return {"skipped": f"no dealer listed for {fault} on a {m['mtype']}", "part": cost["part"]}
+        q = self.ask_part(c, row)
+        if q.get("error"):
+            return {"asked": False, "why": q["error"], "approval": q["approval"]}
+        return {"asked": True, "ref": q["ref"], "approval": q["approval"], "part": row["part"], "dealer": row["dealer"],
+                "low_inr": cost["low_inr"], "high_inr": cost["high_inr"], "label": "MOCK"}  # fmt: skip
+
+    def ask_part(self, c: dict[str, Any], row: dict[str, Any], gone: dict[str, str] | None = None,
+                 cancelled: bool = False) -> dict[str, Any]:  # fmt: skip
+        """One question to the owner for one part from one dealer, with its own approval bound to exactly that.
+        gone: the part and dealer it replaces, said first (and that their MOCK order is cancelled, if there was one).
+        """
+        m = self.b.store.machine(c["machine"])
+        cost = cost_range(c["context"]["fault"], m["hp"])
         payload = {"machine": c["machine"], "part": row["part"], "dealer": row["dealer"],
                    "low_inr": cost["low_inr"], "high_inr": cost["high_inr"], "label": "MOCK"}  # fmt: skip
         aid = f"{c['id']}:purchase:{payload_sha('order_part', payload)[:8]}"
@@ -170,26 +190,34 @@ class RepairModule(Module):
                                       payload_sha=payload_sha("order_part", payload))  # fmt: skip
         lang, name = self._lang(c), self._name(c)
         lead = int(row.get("lead_days") or 0)
-        stock_w = say.render("repair", "in_stock" if row["in_stock"] else "lead", lang, n=lead)
+        stock_w = say.render("repair", "in_stock" if row["in_stock"] else "lead_1" if lead == 1 else "lead", lang, n=lead)  # fmt: skip
         text = say.render("repair", "part_q", lang, machine=name, part=row["part"], dealer=row["dealer"],
                           lo=cost["low_inr"], hi=cost["high_inr"], stock=stock_w)  # fmt: skip
+        if gone:
+            first = [say.render("repair", "part_gone", lang, **gone)]
+            first += [say.render("repair", "order_cancelled", lang)] if cancelled else []
+            text = " ".join([*first, text])
+        # a mechanic found later than this must not come before the part does
+        arrives = (datetime.fromtimestamp(self.b.clock()).date() + timedelta(days=lead)).isoformat()
+        cur = self.b.store.case(c["id"])
+        self.b.store.update_case(c["id"], cur["version"], context=cur["context"] | {"part_day": arrives})
         f = self.b.c.machines[c["machine"]]["factory"]
         q = self.r.replies.ask(module="repair", factory=f, key=f"part:{c['id']}", text=text,
                                options=[{"label": say.render("repair", "opt_order", lang), "means": "approve"},
                                         {"label": say.render("repair", "opt_skip", lang), "means": "decline"}],
-                               payload=payload, sources=[cost, row, {"machine": name, "lead": lead}], case_id=c["id"],
-                               approval=aid, phone=c["context"].get("phone"), lang=lang)  # fmt: skip
-        if q.get("error"):
-            return {"asked": False, "why": q["error"], "approval": aid}
-        return {"asked": True, "ref": q["ref"], "approval": aid, "part": row["part"], "dealer": row["dealer"],
-                "low_inr": cost["low_inr"], "high_inr": cost["high_inr"], "label": "MOCK"}  # fmt: skip
+                               payload=payload, sources=[cost, row, {"machine": name, "lead": lead}, gone or {}],
+                               case_id=c["id"], approval=aid, phone=c["context"].get("phone"), lang=lang)  # fmt: skip
+        return {**q, "approval": aid}
 
     def answered(self, question: dict[str, Any], option: dict[str, Any]) -> str | None:
         """The owner answered the parts question. Yes: order through the gate (the approval is for this payload)."""
         p, lang = question["payload"], question["lang"]
-        if option["means"] != "approve":
-            return say.render("repair", "part_no", lang)
         cid = _case_of(question)
+        if option["means"] != "approve":
+            with self.r.lock:  # no part to wait for: the visit may be on any day again
+                cur = self.b.store.case(cid)
+                self.b.store.update_case(cid, cur["version"], context=cur["context"] | {"part_day": None})
+            return say.render("repair", "part_no", lang)
         try:
             with self.r.lock:
                 res = self.b.agent.act(
@@ -232,9 +260,7 @@ class RepairModule(Module):
         m = self.b.store.machine(mid)
         fault = ctx.get("fault")
         cost = cost_range(fault, m["hp"]) if fault else None
-        order = self.b.store.db.execute(
-            "SELECT * FROM mod_repair_orders WHERE case_id=? ORDER BY id DESC LIMIT 1", (c["id"],)
-        ).fetchone()
+        order = self.replans.order(c["id"])  # not one that was cancelled because the dealer ran out
         sim = ctx.get("verify") == "replay" or mid in self.b.c.ims
         self.b.store.db.execute(
             "INSERT INTO mod_repair_khata (created, day, machine, factory, case_id, technician, work, fault, part, order_ref,"
@@ -330,7 +356,9 @@ class RepairModule(Module):
                 "audit": [{"ts": a["ts"], "actor": a["actor"], "event": a["event"], "detail": a["detail"]}
                           for a in st.audit(cid)],
                 "jobs": self.b.desk.jobs(cid),
-                "orders": [dict(r) for r in st.db.execute("SELECT * FROM mod_repair_orders WHERE case_id=?", (cid,))],
+                "orders": [dict(r) for r in st.db.execute(
+                    "SELECT o.*, x.why AS cancelled FROM mod_repair_orders o LEFT JOIN mod_repair_cancelled x"
+                    " ON x.order_id=o.id WHERE o.case_id=? ORDER BY o.id", (cid,))],
                 "khata": [r for r in self.khata_rows(machine=c["machine"]) if r["case_id"] == cid]}  # fmt: skip
 
     def router(self) -> Any:
@@ -342,6 +370,12 @@ class RepairModule(Module):
                 "rows": self.khata_rows(machine, factory),
                 "note": "DEMO rows were verified on replayed readings",
             }
+
+        @r.get("/plan")
+        def plan(machine: str) -> dict[str, Any]:
+            """Who comes, which part, and every time the plan changed, with the reason and who chose."""
+            with self.r.lock:
+                return self.replans.plan(machine)
 
         @r.get("/cases")
         def cases() -> list[dict[str, Any]]:

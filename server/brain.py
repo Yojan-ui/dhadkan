@@ -98,7 +98,7 @@ class Brain:
         self.agent.emit_hook = self.bus.emit
         tech = cfg.get("technician", {})
         self.planner = Planner(self.store, self.agent, self.bus, client=planner_llm.make_client(),
-                               factories=self.factories, health_of=self.health.get, live=live,
+                               factories=self.factories, health_of=self._health_for_planner, live=live,
                                route_cfg={"start_xy": tech.get("xy_km", [0, 0]), "hours": tech.get("hours_per_day", 7),
                                           "kmph": cfg.get("road_kmph", 22)},
                                lock=self.lock, rules_reply=self._rules_reply, score_audio=self._score_audio,
@@ -142,14 +142,28 @@ class Brain:
 
     # ------------------------------------------------------------------ planner plumbing
     def _planner_worker(self) -> None:
-        """With an LLM: events are handled here, so a slow model call never holds the tick lock."""
+        """With an LLM: events are handled here, so a slow model call never holds the tick lock. What they changed is
+        carried out at once: Demo mode holds its clock during a repair, so no next reading would do it."""
         while not self._stop.is_set():
             self.bus.wake.wait(5.0)
             self.bus.wake.clear()
             with contextlib.suppress(Exception):
                 if self.bus.drain():
-                    self.version += 1
-                    self.live.version += 1
+                    self._carry_on()
+
+    def _carry_on(self) -> None:
+        with self.lock:
+            self.agent.tick()
+            self.version += 1
+            self.live.version += 1
+
+    def _handle_now(self, ev: Event) -> None:
+        """A re-plan somebody waits for: beside the worker, which may be in the middle of a slow model turn. The bus
+        lets one thread have an event; whichever it is, the case then goes on."""
+        with contextlib.suppress(Exception):  # recorded on the event
+            self.bus.handle(ev)
+        with contextlib.suppress(Exception):
+            self._carry_on()
 
     def ingest(self, type_: str, **kw: Any) -> dict[str, Any] | None:
         """An event from outside the tick (owner reply, voice note, mechanic). Without an LLM it is handled
@@ -159,6 +173,8 @@ class Brain:
             return None
         self.planner.act_now(ev)  # an alarm's owner alert goes out now (recorded as a decision)
         if self.planner.llm_on:
+            if self.planner.loop is not None and self.planner.loop.waited_for(ev):
+                threading.Thread(target=self._handle_now, args=(ev,), name="replan", daemon=True).start()
             return {"queued": ev.idem}
         out = self.bus.handle(ev)
         with self.lock:  # what it set off (an investigation_result, a re-plan's events) runs now too
@@ -730,6 +746,10 @@ class Brain:
                 "note": "Demo mode: judged on the recorded bearing's own vibration score",
             }  # fmt: skip
         return out
+
+    def _health_for_planner(self, mid: str) -> dict[str, Any] | None:
+        """The planner judges Demo mode's bearing as the screens show it, not as a machine nobody has heard."""
+        return self._shown_health().get(mid) if mid in self.c.ims else self.health.get(mid)
 
     def machine_rows(self) -> list[dict[str, Any]]:
         rpm = self.c.cfg.get("nominal_rpm", {})

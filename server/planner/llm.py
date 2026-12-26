@@ -87,6 +87,13 @@ def tokens(usage: Any) -> tuple[int, int]:
     return inp, int(getattr(usage, "output_tokens", 0) or 0)
 
 
+def pick(client: Any, model: str, system: str, question: str, schema: dict[str, Any], timeout: float) -> Any:
+    """One short structured answer (no tools), for a choice somebody is waiting for: raises when it is late."""
+    return client.messages.create(model=model, max_tokens=120, tools=[], system=system, timeout=timeout,
+                                  messages=[{"role": "user", "content": question}],
+                                  output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}})  # fmt: skip
+
+
 def request(client: Any, model: str, effort: str, system: str, tools: list[dict[str, Any]],
             messages: list[dict[str, Any]], max_tokens: int = 4000) -> Any:  # fmt: skip
     return client.messages.create(model=model, max_tokens=max_tokens, tools=tools, messages=messages,
@@ -112,11 +119,12 @@ Dispatch = Callable[[str, dict[str, Any]], dict[str, Any]]
 
 def run_loop(client: Any, model: str, effort: str, system: str, tools: list[dict[str, Any]],
              messages: list[dict[str, Any]], dispatch: Dispatch, *, max_turns: int = 6, nudge: str | None = None,
-             max_out: int | None = None,
+             max_out: int | None = None, before: Callable[[], Any] | None = None,
              max_tokens: int = 40000, cost_cap_inr: float | None = None, spent_inr: float = 0.0) -> LoopResult:  # fmt: skip
     """Call the model, run the tools it chose (through `dispatch`), repeat until it stops or a bound is hit.
 
-    All tool results of one turn go back in one user message; a failed tool comes back as is_error.
+    All tool results of one turn go back in one user message; a failed tool comes back as is_error. `before` runs
+    ahead of every model call (one local model serves everything: a re-plan somebody waits for goes first).
     Thinking blocks are passed back unchanged (the assistant content is appended as returned)."""
     out = LoopResult(model=model)
     t0 = time.perf_counter()
@@ -127,6 +135,8 @@ def run_loop(client: Any, model: str, effort: str, system: str, tools: list[dict
         if cost_cap_inr is not None and spent_inr + out.cost_inr >= cost_cap_inr:
             out.stop = "cost"
             break
+        if before is not None:
+            before()
         resp = request(client, model, effort, system, tools, messages,
                        max_tokens=max_out or max(1000, min(8000, max_tokens - out.input_tokens - out.output_tokens)))  # fmt: skip
         out.turns += 1
