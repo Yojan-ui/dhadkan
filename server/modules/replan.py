@@ -507,10 +507,12 @@ class Replans:
         }
         if mid not in self.b.c.machines:
             return out
-        mine = [c for c in self.b.store.cases(mid) if self.owns(c)]
+        # in Demo mode, this run's only: the last run's plan is not what the screen is showing now
+        earlier = self.b.live.earlier.get(mid, {}).get("cases", ())
+        mine = [c for c in self.b.store.cases(mid) if self.owns(c) and c["id"] not in earlier]
         if not mine:
             return out
-        c = max(mine, key=lambda x: x["opened"])
+        c = mine[-1]
         ctx, cid = c["context"], c["id"]
         rows = [dict(r) for r in self.db.execute("SELECT * FROM mod_repair_replans WHERE case_id=? AND status!='dropped' "
                                                  "ORDER BY id DESC", (cid,))]  # fmt: skip

@@ -4,6 +4,7 @@ out of the part. With the fixed rules, and with a scripted stand-in for Granite 
 Same world as tests/test_repair_loop.py: Demo mode's real NASA IMS replay on A-G1, a demo mechanic, MOCK dealers.
 """
 
+import asyncio
 import json
 import threading
 import time
@@ -304,6 +305,82 @@ def test_the_demo_drawer_offers_only_what_the_owner_can_answer_now(world):
     assert asks() == []
     ball(client, "part_out_of_stock")
     assert asks() == [f"1 {ref(app)}", f"2 {ref(app)}"]
+
+
+def again(live):
+    """Start pressed once more, on the same data folder. The replay's clock begins at the same hour every time."""
+    asyncio.run(live.run_ims_demo(None, None, tick_s=0))
+
+
+def test_a_second_run_shows_its_own_repair_not_the_last_ones(world):
+    """26 Dec: every run opens its repair at the same replayed hour, and the card kept showing the first run's."""
+    app, client, live, _rec = world
+    store = app.state.brain.store
+    owner(client, "1")
+    first = plan(client)["case"]
+    store.db.execute(
+        "UPDATE cases SET opened=opened+86400 WHERE id=?", (first,)
+    )  # answered later in that run
+    again(live)
+    assert plan(client)["case"] is None, "nobody has said yes in this run"
+    owner(client, "1")
+    second = store.open_case(DEMO)["id"]
+    assert second != first and plan(client)["case"] == second and not plan(client)["closed"]
+    assert now(client)["Part"][1].endswith("waiting for the owner's yes")
+    ball(client, "mechanic_no")
+    assert len(plan(client)["changes"]) == 1
+    assert [c["id"] for c in store.cases(DEMO)][
+        -1
+    ] == second, "the newest is last, whatever the replay's clock said"
+
+
+def test_an_alarm_nobody_answered_in_the_last_run_does_not_hide_this_runs_repair(world):
+    """26 Dec: Start pressed again before the yes. The alarm's own case is still open and this run's yes takes it over."""
+    app, client, live, _rec = world
+    store = app.state.brain.store
+    if store.open_case(DEMO) is None:  # the alarm opens it when the replay runs at its real pace
+        store.create_case(
+            f"{DEMO}#1", DEMO, "maintenance", "repair_soon", ["await_owner_answer"], {"history": []}
+        )
+    again(live)
+    assert plan(client)["case"] is None
+    owner(client, "1")
+    assert plan(client)["case"] == store.open_case(DEMO)["id"]
+    ball(client, "mechanic_no")
+    assert len(plan(client)["changes"]) == 1
+
+
+def test_a_finished_repair_of_the_last_run_is_not_ticked_in_the_next(world):
+    """The signed record and the messages are kept, but "Repair verified" must not be true at the next run's alarm."""
+    app, client, live, _rec = world
+
+    def screens():
+        m = next(m for m in client.get("/api/state").json()["machines"] if m["id"] == DEMO)
+        return m["maintenance"], client.get("/api/wa/phones?factory=A").json()["mechanic_thread"]
+
+    before, heard = screens()
+    assert before["last_repair"] is None and heard == []
+    owner(client, "1")
+    owner(client, f"1 {ref(app)}")
+    mechanic(client, "1")
+    mechanic(client, None, image_b64=PNG, mime="image/png")
+    mechanic(client, "ho gaya: bearing badla")
+    after, heard = screens()
+    assert after["last_repair"]["outcome"] == "fixed" and len(heard) >= 3
+    again(live)
+    assert screens() == (before, [])
+    assert plan(client)["case"] is None, "the last run's result is not beside the new alert"
+    assert len(client.get(f"/api/records?machine={DEMO}").json()) == 1, "the record itself stays"
+
+
+def test_stop_during_a_repair_closes_it(world):
+    """So a new number or language can be set before the next Start."""
+    app, client, live, _rec = world
+    owner(client, "1")
+    assert live.demo["hold"] and app.state.brain.store.open_case(DEMO)
+    assert client.post("/api/demo", json={"on": False}).json() == {"on": False}
+    assert app.state.brain.store.open_case(DEMO) is None and plan(client)["case"] is None
+    assert live.demo["phase"] == "stopped" and not live.demo["hold"]
 
 
 # ---------------------------------------------------------------------------------------------- a model that chooses
